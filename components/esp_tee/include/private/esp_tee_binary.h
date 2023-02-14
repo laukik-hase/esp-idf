@@ -63,6 +63,12 @@ void esp_tee_pms_ram_config(void);
 void esp_tee_pms_pif_config(void);
 
 /**
+ * @brief Configure Permission Controller to protect the flash region, that contains the TEE code, from
+ *        direct access from non-secure world.
+ */
+void esp_tee_pms_flash_config(void);
+
+/**
  * @brief Entry point to the TEE binary during secure service call. It decipher the call and dispatch it
  *         to corresponding Secure Service API in secure world.
  *

@@ -89,6 +89,15 @@ void *tee_heap_malloc(size_t size)
     return result;
 }
 
+void *tee_heap_calloc(size_t n, size_t size)
+{
+    void *ptr = tee_heap_malloc(n * size);
+    if (ptr != NULL) {
+        bzero(ptr, n * size);
+    }
+    return ptr;
+}
+
 void tee_heap_free(void *p)
 {
     if (tee_heap == NULL || p == NULL) {
@@ -100,4 +109,19 @@ void tee_heap_free(void *p)
     tee_heap->free_bytes += tlsf_block_size(p);
     tee_heap->free_bytes += tlsf_alloc_overhead();
     tlsf_free(tee_heap->heap_data, p);
+}
+
+void *malloc(size_t size)
+{
+    return tee_heap_malloc(size);
+}
+
+void *calloc(size_t n, size_t size)
+{
+    return tee_heap_calloc(n, size);
+}
+
+void free(void *ptr)
+{
+    tee_heap_free(ptr);
 }

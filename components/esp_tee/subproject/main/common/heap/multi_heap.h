@@ -41,6 +41,8 @@ typedef struct multi_heap_info *multi_heap_handle_t;
  */
 void *tee_heap_malloc(size_t size);
 
+void *tee_heap_calloc(size_t n, size_t size);
+
 /** @brief free() a buffer in a given heap.
  *
  * Semantics are the same as standard free(), only the argument 'p' must be NULL or have been allocated in the specified heap.

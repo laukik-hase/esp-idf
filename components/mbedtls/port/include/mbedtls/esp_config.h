@@ -25,9 +25,43 @@
 #ifndef ESP_CONFIG_H
 #define ESP_CONFIG_H
 
+#if defined(ESP_TEE_BUILD)
+
+#define MBEDTLS_NO_PLATFORM_ENTROPY
+#define MBEDTLS_HAVE_TIME
+#define MBEDTLS_PLATFORM_MS_TIME_ALT
+#undef MBEDTLS_TIMING_C
+#define MBEDTLS_PLATFORM_C
+
+#define MBEDTLS_CIPHER_C
+#define MBEDTLS_AES_C
+#define MBEDTLS_GCM_C
+
+#define MBEDTLS_ASN1_WRITE_C
+#define MBEDTLS_ASN1_PARSE_C
+#define MBEDTLS_BIGNUM_C
+#define MBEDTLS_ECP_DP_SECP256R1_ENABLED
+#define MBEDTLS_ECP_C
+#define MBEDTLS_ECDSA_C
+
+#define MBEDTLS_SHA1_C
+#define MBEDTLS_SHA224_C
+#define MBEDTLS_SHA256_C
+#define MBEDTLS_ENTROPY_C
+
+/*
+#define MBEDTLS_PLATFORM_MEMORY
+
+#define MBEDTLS_PLATFORM_STD_CALLOC		tee_heap_calloc
+#define MBEDTLS_PLATFORM_STD_FREE		tee_heap_free
+*/
+
+#else
+
 #include "sdkconfig.h"
 #include "mbedtls/mbedtls_config.h"
 #include "soc/soc_caps.h"
+
 
 /**
  * \name SECTION: System support
@@ -3005,5 +3039,7 @@
 /* This flag makes sure that we are not using
  * any functino that is deprecated by mbedtls */
 #define MBEDTLS_DEPRECATED_REMOVED
+
+#endif /* ESP_TEE_BUILD */
 
 #endif /* ESP_CONFIG_H */

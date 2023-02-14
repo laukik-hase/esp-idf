@@ -160,3 +160,16 @@ IRAM_ATTR void esp_tee_pms_pif_int_enable(int core)
     permc_ll_pif_enable_int(core);
     esp_tee_int_register((void *)&pif_vd);
 }
+
+IRAM_ATTR void esp_tee_pms_flash_int_enable(int core)
+{
+    struct vector_desc_t flash_vd = { 0, NULL, NULL, NULL};
+
+    flash_vd.source = permc_ll_flash_cache_get_int_source_num(core);
+    flash_vd.isr = esp_tee_isr;
+
+    permc_ll_flash_icache_enable_int(core);
+    permc_ll_flash_dcache_enable_int(core);
+
+    esp_tee_int_register((void *)&flash_vd);
+}

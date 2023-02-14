@@ -916,6 +916,86 @@ static void set_cache_and_start_app(
     cache_ll_l1_enable_bus(1, bus_mask);
 #endif
 
+#if CONFIG_SECURE_ENABLE_TEE
+    {
+        uint32_t drom_addr = 0;
+        uint32_t drom_load_addr = 0;
+        uint32_t drom_size = 0;
+        uint32_t irom_addr = 0;
+        uint32_t irom_load_addr = 0;
+        uint32_t irom_size = 0;
+
+        // Find DROM & IROM addresses, to configure cache mappings
+        for (int i = 0; i < tee_data.image.segment_count; i++) {
+            const esp_image_segment_header_t *header = &tee_data.segments[i];
+            if (header->load_addr >= SOC_DROM_LOW && header->load_addr < SOC_DROM_HIGH) {
+                if (drom_addr != 0) {
+                    ESP_LOGE(TAG, MAP_ERR_MSG, "TEE DROM");
+                } else {
+                    ESP_LOGW(TAG, "Mapping segment %d as %s", i, "TEE DROM");
+                }
+                drom_addr = tee_data.segment_data[i];
+                drom_load_addr = header->load_addr;
+                drom_size = header->data_len;
+            }
+            if (header->load_addr >= SOC_IROM_LOW && header->load_addr < SOC_IROM_HIGH) {
+                if (irom_addr != 0) {
+                    ESP_LOGE(TAG, MAP_ERR_MSG, "TEE IROM");
+                } else {
+                    ESP_LOGW(TAG, "Mapping segment %d as %s", i, "TEE IROM");
+                }
+                irom_addr = tee_data.segment_data[i];
+                irom_load_addr = header->load_addr;
+                irom_size = header->data_len;
+            }
+        }
+
+        uint32_t actual_mapped_len = 0;
+        if (drom_addr != 0) {
+            uint32_t drom_load_addr_aligned = drom_load_addr & MMU_FLASH_MASK;
+            uint32_t drom_addr_aligned = drom_addr & MMU_FLASH_MASK;
+            ESP_EARLY_LOGW(TAG, "rodata starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", drom_addr, drom_load_addr, drom_size);
+            //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
+            drom_size = (drom_load_addr - drom_load_addr_aligned) + drom_size;
+            mmu_hal_map_region(0, MMU_TARGET_FLASH0, drom_load_addr_aligned, drom_addr_aligned, drom_size, &actual_mapped_len);
+            ESP_EARLY_LOGW(TAG, "after mapping rodata, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", drom_addr_aligned, drom_load_addr_aligned, actual_mapped_len);
+        }
+
+        if (irom_addr != 0) {
+            uint32_t irom_load_addr_aligned = irom_load_addr & MMU_FLASH_MASK;
+            uint32_t irom_addr_aligned = irom_addr & MMU_FLASH_MASK;
+            ESP_EARLY_LOGW(TAG, "text starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", irom_addr, irom_load_addr, irom_size);
+            //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
+            irom_size = (irom_load_addr - irom_load_addr_aligned) + irom_size;
+
+            mmu_hal_map_region(0, MMU_TARGET_FLASH0, irom_load_addr_aligned, irom_addr_aligned, irom_size, &actual_mapped_len);
+            ESP_EARLY_LOGW(TAG, "after mapping text, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", irom_addr_aligned, irom_load_addr_aligned, actual_mapped_len);
+        }
+
+        if (drom_load_addr_aligned != 0) {
+            cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(0, drom_load_addr_aligned, drom_size);
+            cache_ll_l1_enable_bus(0, bus_mask);
+        }
+
+        if (irom_load_addr_aligned != 0) {
+            bus_mask = cache_ll_l1_get_bus(0, irom_load_addr_aligned, irom_size);
+            cache_ll_l1_enable_bus(0, bus_mask);
+        }
+
+#if !CONFIG_FREERTOS_UNICORE
+        if (drom_load_addr_aligned != 0) {
+            bus_mask = cache_ll_l1_get_bus(1, drom_load_addr_aligned, drom_size);
+            cache_ll_l1_enable_bus(1, bus_mask);
+        }
+
+        if (irom_load_addr_aligned != 0) {
+            bus_mask = cache_ll_l1_get_bus(1, irom_load_addr_aligned, irom_size);
+            cache_ll_l1_enable_bus(1, bus_mask);
+        }
+#endif
+    }
+#endif
+
     //----------------------Enable Cache----------------
 #if CONFIG_IDF_TARGET_ESP32
     // Application will need to do Cache_Flush(1) and Cache_Read_Enable(1)

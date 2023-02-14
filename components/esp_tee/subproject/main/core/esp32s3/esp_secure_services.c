@@ -300,6 +300,7 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     if (!_pms_isr_init[core]) {
         esp_tee_pms_sram_int_enable(core);
         esp_tee_pms_pif_int_enable(core);
+        esp_tee_pms_flash_int_enable(core);
         _pms_isr_init[core] = 1;
     }
 

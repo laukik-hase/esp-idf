@@ -12,6 +12,11 @@
 #include "esp_tee_int.h"
 #include "hal/cpu_ll.h"
 #include "permc_ll.h"
+#include "rom/cache.h"
+
+#define TEE_FLASH_OFFSET          0x10000
+#define TEE_FLASH_SIZE            0x20000
+#define FLASH_CACHE_PAGE_SIZE       0x10000
 
 extern uint32_t _w0_lowint1_context_restore;
 extern uint32_t _tee_vec_start;
@@ -405,6 +410,8 @@ void esp_tee_pms_pif_config(void)
     tee_protect_isr_source(ETS_CORE1_DRAM0_PMS_INTR_SOURCE);
     tee_protect_isr_source(ETS_CORE1_PIF_PMS_INTR_SOURCE);
     tee_protect_isr_source(ETS_CORE1_PIF_PMS_SIZE_INTR_SOURCE);
+    tee_protect_isr_source(ETS_CACHE_CORE0_ACS_INTR_SOURCE);
+    tee_protect_isr_source(ETS_CACHE_CORE1_ACS_INTR_SOURCE);
     tee_protect_isr_source(ETS_AES_INTR_SOURCE);
     tee_protect_isr_source(ETS_SHA_INTR_SOURCE);
     /* TODO: IDF-7352- Disabling the RSA Interrupt source
@@ -413,4 +420,51 @@ void esp_tee_pms_pif_config(void)
      */
     // tee_protect_isr_source(ETS_RSA_INTR_SOURCE);
 
+}
+
+IRAM_ATTR void esp_tee_pms_flash_config(void)
+{
+    uint32_t tee_addr, tee_size;
+    tee_addr = TEE_FLASH_OFFSET;
+    tee_size = TEE_FLASH_SIZE;
+
+    /* Invalidate Cache */
+    uint32_t autoload = Cache_Suspend_DCache();
+    Cache_WriteBack_All();
+    Cache_Invalidate_DCache_All();
+    Cache_Invalidate_ICache_All();
+
+    /* Total addressable space is 1GB
+     *
+     * TEE must be placed right after the partition table
+     */
+    uint32_t remaining_size = 0x40000000 - (tee_addr + tee_size);
+
+    uint32_t line0_start_addr = 0x0;
+    uint32_t line1_start_addr = tee_addr;
+    uint32_t line2_start_addr = tee_addr + tee_size;
+    uint32_t line3_start_addr = tee_addr + tee_size + (remaining_size / 2);
+
+    /* Configure cache */
+    permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_0, line0_start_addr, tee_addr / FLASH_CACHE_PAGE_SIZE);
+    permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_1, line1_start_addr, (tee_addr + tee_size) / FLASH_CACHE_PAGE_SIZE);
+    permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_2, line2_start_addr, remaining_size / (2 * FLASH_CACHE_PAGE_SIZE));
+    permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_3, line3_start_addr, remaining_size / (2 * FLASH_CACHE_PAGE_SIZE));
+
+    /*
+     * AREA_0: Region beginning from 0x0 to TEE start (contains bootloader and partition table) (W0: RWX, W1: None)
+     * AREA_1: TEE binary region (W0: RWX, W1: None)
+     * AREA_2: Rest of the flash (W0: RWX, W1: RWX)
+     */
+    permc_ll_flash_cache_set_perm(PERMC_AREA_0, PERMC_WORLD_0, PERMC_ACCESS_ALL);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_1, PERMC_WORLD_0, PERMC_ACCESS_ALL);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_2, PERMC_WORLD_0, PERMC_ACCESS_ALL);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_3, PERMC_WORLD_0, PERMC_ACCESS_ALL);
+
+    permc_ll_flash_cache_set_perm(PERMC_AREA_0, PERMC_WORLD_1, PERMC_ACCESS_NONE);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_1, PERMC_WORLD_1, PERMC_ACCESS_NONE);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_2, PERMC_WORLD_1, PERMC_ACCESS_ALL);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_3, PERMC_WORLD_1, PERMC_ACCESS_ALL);
+
+    Cache_Resume_DCache(autoload);
 }

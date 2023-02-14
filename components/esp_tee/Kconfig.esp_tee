@@ -69,7 +69,7 @@ config SECURE_TEE_STACK_SIZE
     int "ESP-TEE: Stack size"
     depends on SECURE_ENABLE_TEE
     default 4096
-    range 3072 8192
+    range 2048 8192
     help
             This configuration sets the stack size for the TEE module.
             The TEE stack will be allocated from the TEE DRAM region.

@@ -4,7 +4,7 @@ idf_build_get_property(python PYTHON)
 if(NOT ${IDF_TARGET} STREQUAL "linux")
 set(priv_requires soc esp_hw_support)
 
-if(NOT BOOTLOADER_BUILD)
+if(NOT BOOTLOADER_BUILD AND NOT ESP_TEE_BUILD)
     list(APPEND priv_requires esp_pm)
 endif()
 endif()
@@ -12,9 +12,13 @@ endif()
 set(mbedtls_srcs "")
 set(mbedtls_include_dirs "port/include" "mbedtls/include" "mbedtls/library")
 
+if(NOT ESP_TEE_BUILD)
+
 if(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE)
     list(APPEND mbedtls_srcs "esp_crt_bundle/esp_crt_bundle.c")
     list(APPEND mbedtls_include_dirs "esp_crt_bundle/include")
+endif()
+
 endif()
 
 idf_component_register(SRCS "${mbedtls_srcs}"
@@ -31,6 +35,7 @@ else()
 endif()
 
 
+if(NOT ESP_TEE_BUILD)
 if(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE)
     set(bundle_name "x509_crt_bundle")
     set(DEFAULT_CRT_DIR ${COMPONENT_DIR}/esp_crt_bundle)
@@ -72,6 +77,7 @@ if(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE)
         APPEND PROPERTY ADDITIONAL_CLEAN_FILES
         "${crt_bundle}")
 endif()
+endif()
 
 
 # Only build mbedtls libraries
@@ -91,6 +97,7 @@ include_directories("${COMPONENT_DIR}/port/include")
 # Import mbedtls library targets
 add_subdirectory(mbedtls)
 
+if(NOT ESP_TEE_BUILD)
 # Use port specific implementation of net_socket.c instead of one from mbedtls
 get_target_property(src_tls mbedtls SOURCES)
 list(REMOVE_ITEM src_tls net_sockets.c)
@@ -311,4 +318,15 @@ endif()
 # Link esp-cryptoauthlib to mbedtls
 if(CONFIG_ATCA_MBEDTLS_ECDSA)
     idf_component_optional_requires(PRIVATE espressif__esp-cryptoauthlib esp-cryptoauthlib)
+endif()
+
+else()
+set(mbedtls_targets mbedcrypto)
+
+foreach(target ${mbedtls_targets})
+    target_compile_definitions(${target} PUBLIC -DMBEDTLS_CONFIG_FILE="mbedtls/esp_config.h")
+endforeach()
+
+target_link_libraries(${COMPONENT_LIB} ${linkage_type} ${mbedtls_targets})
+
 endif()

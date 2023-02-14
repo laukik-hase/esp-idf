@@ -32,6 +32,8 @@ void esp_tee_pms_sram_int_enable(int core);
 
 void esp_tee_pms_pif_int_enable(int core);
 
+void esp_tee_pms_flash_int_enable(int core);
+
 #ifdef __cplusplus
 }
 #endif

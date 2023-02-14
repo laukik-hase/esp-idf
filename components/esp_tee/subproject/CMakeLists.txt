@@ -39,6 +39,7 @@ idf_build_set_property(__OUTPUT_SDKCONFIG 0)
 idf_build_set_property(__BUILD_COMPONENT_DEPGRAPH_ENABLED 1)
 idf_build_set_property(COMPILE_DEFINITIONS "-DESP_TEE_BUILD=1" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-fno-stack-protector" APPEND)
+#idf_build_set_property(COMPILE_DEFINITIONS "-DMBEDTLS_CONFIG_FILE=\"mbedtls/esp_config.h\"" APPEND)
 
 project(esp_tee)
 

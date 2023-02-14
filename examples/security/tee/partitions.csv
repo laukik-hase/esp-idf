@@ -1,6 +1,6 @@
 # ESP-IDF Partition Table
 # Name,   Type, SubType, Offset, Size, Flags
+tee,      tee,  tee,           , 128K,
 nvs,      data, nvs,           , 24K,
 phy_init, data, phy,           , 4K,
 factory,  app,  factory,       , 1M,
-tee,      tee,  tee,           , 48K,

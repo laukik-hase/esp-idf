@@ -14,7 +14,7 @@
 #include "esp_tee.h"
 
 #define TEE_SECURE_INT_MASK_1  (0x00040010)
-#define TEE_SECURE_INT_MASK_2  (0x3FF07000)
+#define TEE_SECURE_INT_MASK_2  (0xFFF07000)
 
 /*
 --------------------------------------------------------------------------------

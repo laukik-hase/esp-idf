@@ -75,6 +75,9 @@ void esp_tee_init(uint32_t w1_entry_addr)
     /* PMS configuration for SRAM separation between worlds. */
     esp_tee_pms_ram_config();
 
+    /* PMS configuration for flash access between worlds. */
+    esp_tee_pms_flash_config();
+
     /* PMS configuration for Peripherals separation between worlds. */
     esp_tee_pms_pif_config();
 

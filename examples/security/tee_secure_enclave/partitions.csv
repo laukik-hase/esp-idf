@@ -1,0 +1,9 @@
+# ESP-IDF Partition Table
+# Name, Type, SubType, Offset, Size, Flags
+tee,tee,tee,,128K
+nvs,data,nvs,,24K,
+phy_init,data,phy,,4K,
+pre_prov,data,nvs,,0x3000,
+factory,app,factory,,1M,
+secure_enclave, data,undefined,,4K
+scratch, data, undefined, ,4k

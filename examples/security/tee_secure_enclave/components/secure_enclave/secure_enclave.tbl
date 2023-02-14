@@ -1,0 +1,5 @@
+# SS no.    API type    Function                                Args
+201         custom      esp_secure_enclave_init                 0
+202         custom      esp_secure_enclave_gen_key              0
+203         custom      esp_secure_enclave_get_signature        0
+204         custom      esp_secure_enclave_get_pubkey           0
