@@ -1,4 +1,5 @@
 idf_build_get_property(target IDF_TARGET)
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
 
 # On Linux, we only support a few features, hence this simple component registration
 if(${target} STREQUAL "linux")
@@ -14,6 +15,11 @@ set(srcs "esp_err.c")
 
 if(CONFIG_IDF_ENV_FPGA)
     list(APPEND srcs "fpga_overrides.c")
+endif()
+
+if(esp_tee_build)
+    idf_component_register(SRCS "${srcs}" REQUIRES spi_flash)
+    return()
 endif()
 
 if(BOOTLOADER_BUILD)

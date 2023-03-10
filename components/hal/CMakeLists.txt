@@ -1,4 +1,6 @@
 idf_build_get_property(target IDF_TARGET)
+idf_build_get_property(idf_path IDF_PATH)
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
 
 # On Linux, there is currently no HAL, hence this simple component registration
 if(${target} STREQUAL "linux")
@@ -33,7 +35,7 @@ if(CONFIG_SOC_LP_TIMER_SUPPORTED)
     list(APPEND srcs "lp_timer_hal.c")
 endif()
 
-if(NOT BOOTLOADER_BUILD)
+if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
     list(APPEND srcs
         "rtc_io_hal.c"
         "gpio_hal.c"
@@ -209,6 +211,9 @@ if(NOT BOOTLOADER_BUILD)
             "xt_wdt_hal.c"
             "esp32s3/touch_sensor_hal.c"
             "esp32s3/rtc_cntl_hal.c")
+        if(CONFIG_SECURE_ENABLE_TEE)
+            list(APPEND includes "${idf_path}/components/esp_tee/include")
+        endif()
     endif()
 
     if(${target} STREQUAL "esp32c3")

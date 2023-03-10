@@ -1,3 +1,10 @@
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+
+if(esp_tee_build)
+    idf_component_register(REQUIRES bootloader)
+    return()
+endif()
+
 idf_component_register(REQUIRES bootloader PRIV_REQUIRES partition_table)
 
 if(NOT BOOTLOADER_BUILD)

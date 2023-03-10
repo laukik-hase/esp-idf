@@ -9,7 +9,10 @@
 #include <sys/param.h>
 #include <sys/lock.h>
 
+#ifndef ESP_TEE_BUILD
 #include "freertos/FreeRTOS.h"
+#endif
+
 #include "esp_attr.h"
 #include "soc/rtc.h"
 #include "soc/soc_caps.h"
@@ -46,7 +49,9 @@
 // g_ticks_us defined in ROMs for PRO and APP CPU
 extern uint32_t g_ticks_per_us_pro;
 
+#ifndef ESP_TEE_BUILD
 static portMUX_TYPE s_esp_rtc_time_lock = portMUX_INITIALIZER_UNLOCKED;
+#endif
 
 #if SOC_RTC_MEM_SUPPORTED
 typedef struct {
@@ -102,6 +107,7 @@ int IRAM_ATTR esp_clk_xtal_freq(void)
     return rtc_clk_xtal_freq_get() * MHZ;
 }
 
+#ifndef ESP_TEE_BUILD
 uint64_t esp_rtc_get_time_us(void)
 {
     portENTER_CRITICAL_SAFE(&s_esp_rtc_time_lock);
@@ -155,6 +161,7 @@ uint64_t esp_rtc_get_time_us(void)
     return esp_rtc_time_us;
 #endif
 }
+#endif
 
 void esp_clk_slowclk_cal_set(uint32_t new_cal)
 {
@@ -208,6 +215,7 @@ uint64_t esp_clk_rtc_time(void)
 #endif
 }
 
+#ifndef ESP_TEE_BUILD
 void esp_clk_private_lock(void)
 {
     portENTER_CRITICAL(&s_esp_rtc_time_lock);
@@ -217,3 +225,4 @@ void esp_clk_private_unlock(void)
 {
     portEXIT_CRITICAL(&s_esp_rtc_time_lock);
 }
+#endif

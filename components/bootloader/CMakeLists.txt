@@ -1,7 +1,13 @@
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+
 idf_component_register(PRIV_REQUIRES partition_table esptool_py)
 
 # Do not generate flash file when building bootloader or is in early expansion of the build
 if(BOOTLOADER_BUILD OR NOT CONFIG_APP_BUILD_BOOTLOADER)
+    return()
+endif()
+
+if(esp_tee_build)
     return()
 endif()
 

@@ -4,6 +4,7 @@
 idf_build_get_property(target IDF_TARGET)
 idf_build_get_property(python PYTHON)
 idf_build_get_property(idf_path IDF_PATH)
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
 
 set(chip_model ${target})
 
@@ -48,7 +49,7 @@ if(NOT CONFIG_APP_BUILD_TYPE_RAM AND CONFIG_APP_BUILD_GENERATE_BINARIES)
 
     set(MMU_PAGE_SIZE ${CONFIG_MMU_PAGE_MODE})
 
-    if(NOT BOOTLOADER_BUILD)
+    if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
         list(APPEND esptool_elf2image_args --elf-sha256-offset 0xb0)
         # For chips that support configurable MMU page size feature
         # If page size is configured to values other than the default "64KB" in menuconfig,
@@ -59,7 +60,7 @@ if(NOT CONFIG_APP_BUILD_TYPE_RAM AND CONFIG_APP_BUILD_GENERATE_BINARIES)
     endif()
 
     if(NOT CONFIG_SECURE_BOOT_ALLOW_SHORT_APP_PARTITION AND
-        NOT BOOTLOADER_BUILD)
+        NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
         if(CONFIG_SECURE_SIGNED_APPS_ECDSA_SCHEME)
             list(APPEND esptool_elf2image_args --secure-pad)
         elseif(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME OR CONFIG_SECURE_SIGNED_APPS_ECDSA_V2_SCHEME)
@@ -122,7 +123,7 @@ idf_build_get_property(build_dir BUILD_DIR)
 idf_build_get_property(elf_name EXECUTABLE_NAME GENERATOR_EXPRESSION)
 idf_build_get_property(elf EXECUTABLE GENERATOR_EXPRESSION)
 
-if(CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES AND NOT BOOTLOADER_BUILD)
+if(CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES AND NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
     set(unsigned_project_binary "${elf_name}-unsigned.bin")
 else()
     set(unsigned_project_binary "${elf_name}.bin")
@@ -162,7 +163,7 @@ elseif(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME OR CONFIG_SECURE_SIGNED_APPS_ECDSA_V
     set(secure_boot_version "2")
 endif()
 
-if(NOT BOOTLOADER_BUILD AND CONFIG_SECURE_SIGNED_APPS)
+if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build AND CONFIG_SECURE_SIGNED_APPS)
     if(CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES)
         # for locally signed secure boot image, add a signing step to get from unsigned app to signed app
         get_filename_component(secure_boot_signing_key "${CONFIG_SECURE_BOOT_SIGNING_KEY}"
@@ -489,7 +490,7 @@ function(esptool_py_custom_target target_name flasher_filename dependencies)
     endif()
 endfunction()
 
-if(NOT BOOTLOADER_BUILD)
+if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
     set(flash_deps "")
 
     if(CONFIG_APP_BUILD_TYPE_APP_2NDBOOT)

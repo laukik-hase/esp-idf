@@ -1,4 +1,6 @@
-if(BOOTLOADER_BUILD)
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+
+if(BOOTLOADER_BUILD OR esp_tee_build)
     # bootloader only needs FreeRTOS for config, not for anything else
     idf_component_register()
     return()

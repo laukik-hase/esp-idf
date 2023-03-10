@@ -1,3 +1,5 @@
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+
 target_include_directories(${COMPONENT_LIB} PUBLIC .)
 
 set(srcs
@@ -9,7 +11,7 @@ set(srcs
     "chip_info.c"
     )
 
-if(NOT BOOTLOADER_BUILD)
+if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
     list(APPEND srcs "esp_crypto_lock.c"
                      "sar_periph_ctrl.c")
 

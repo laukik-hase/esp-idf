@@ -1,4 +1,6 @@
 idf_build_get_property(target IDF_TARGET)
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+
 set(srcs "log.c" "log_buffers.c")
 set(priv_requires "")
 if(${target} STREQUAL "linux")
@@ -14,7 +16,7 @@ idf_component_register(SRCS ${srcs}
 
 if(NOT ${target} STREQUAL "linux")
     # Ideally, FreeRTOS shouldn't be included into bootloader build, so the 2nd check should be unnecessary
-    if(freertos IN_LIST BUILD_COMPONENTS AND NOT BOOTLOADER_BUILD)
+    if(freertos IN_LIST BUILD_COMPONENTS AND NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
         target_sources(${COMPONENT_TARGET} PRIVATE log_freertos.c)
     else()
         target_sources(${COMPONENT_TARGET} PRIVATE log_noos.c)
