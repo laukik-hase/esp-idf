@@ -26,6 +26,9 @@ typedef struct {
     esp_partition_pos_t ota_info;
     esp_partition_pos_t factory;
     esp_partition_pos_t test;
+#ifdef CONFIG_SECURE_ENABLE_TEE
+    esp_partition_pos_t tee;
+#endif
     esp_partition_pos_t ota[MAX_OTA_SLOTS];
     uint32_t app_count;
     uint32_t selected_subtype;

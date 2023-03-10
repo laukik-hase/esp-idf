@@ -22,6 +22,9 @@
 #include "esp32s2/rom/secure_boot.h"
 #elif CONFIG_IDF_TARGET_ESP32S3
 #include "esp32s3/rom/secure_boot.h"
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#include "soc/world_controller_reg.h"
+#endif
 #elif CONFIG_IDF_TARGET_ESP32C3
 #include "esp32c3/rom/efuse.h"
 #include "esp32c3/rom/crc.h"
@@ -82,6 +85,10 @@
 #include "bootloader_soc.h"
 #include "esp_efuse.h"
 #include "esp_fault.h"
+
+#ifdef CONFIG_SECURE_ENABLE_TEE
+extern esp_image_metadata_t tee_data;
+#endif
 
 static const char *TAG = "boot";
 
@@ -232,6 +239,19 @@ bool bootloader_utility_load_partition_table(bootloader_state_t *bs)
                 break;
             }
             break; /* PARTITION_USAGE_DATA */
+
+#ifdef CONFIG_SECURE_ENABLE_TEE
+        case PART_TYPE_TEE: /* TEE partition */
+            switch (partition->subtype) {
+            case PART_SUBTYPE_TEE_TW: /* tee binary */
+                bs->tee = partition->pos;
+                partition_usage = "tee app";
+                break;
+            default:
+                partition_usage = "Unknown app";
+                break;
+            }
+#endif
         default: /* other partition type */
             break;
         }
@@ -906,12 +926,26 @@ static void set_cache_and_start_app(
 
     ESP_LOGD(TAG, "start: 0x%08"PRIx32, entry_addr);
     bootloader_atexit();
+
+#ifdef CONFIG_SECURE_ENABLE_TEE
+    ESP_LOGI(TAG, "WORLD register value: 0x%"PRIx32, READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+    /* TEE initialization and preparation for first switch to World1.
+     * This call will not return back. After TEE initialization,
+     * it will switch to World1 and execute App image.
+     */
+    typedef void (*esp_tee_init_t)(uint32_t) __attribute__((noreturn));
+    esp_tee_init_t esp_tee_init = ((esp_tee_init_t) tee_data.image.entry_addr);
+
+    ESP_LOGI(TAG, "esp_tee_init : 0x%"PRIx32, (uint32_t)esp_tee_init);
+    (*esp_tee_init)(entry_addr);
+#else
     typedef void (*entry_t)(void) __attribute__((noreturn));
     entry_t entry = ((entry_t) entry_addr);
 
     // TODO: we have used quite a bit of stack at this point.
     // use "movsp" instruction to reset stack back to where ROM stack starts.
     (*entry)();
+#endif
 }
 
 void bootloader_reset(void)

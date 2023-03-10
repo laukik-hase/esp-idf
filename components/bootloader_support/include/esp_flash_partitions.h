@@ -29,6 +29,11 @@ extern "C" {
 #define PART_SUBTYPE_DATA_NVS_KEYS 0x04
 #define PART_SUBTYPE_DATA_EFUSE_EM 0x05
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#define PART_TYPE_TEE 0x02
+#define PART_SUBTYPE_TEE_TW  0x00
+#endif
+
 #define PART_TYPE_END 0xff
 #define PART_SUBTYPE_END 0xff
 
