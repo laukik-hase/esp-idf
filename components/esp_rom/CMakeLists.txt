@@ -1,4 +1,5 @@
 idf_build_get_property(target IDF_TARGET)
+idf_build_get_property(idf_path IDF_PATH)
 
 set(include_dirs "include" "include/${target}")
 
@@ -38,6 +39,8 @@ else()
     list(APPEND private_required_comp soc hal)
 endif()
 
+set(includes "${target}" "include" "include/${target}")
+
 if(CONFIG_IDF_TARGET_ARCH_XTENSA)
     list(APPEND sources "patches/esp_rom_longjmp.S")
 endif()
@@ -56,6 +59,10 @@ endif()
 
 if(CONFIG_ESP_ROM_HAS_CACHE_WRITEBACK_BUG)
     list(APPEND sources "patches/esp_rom_cache_writeback_esp32s3.S")
+endif()
+
+if(CONFIG_SECURE_ENABLE_TEE)
+    list(APPEND include_dirs "${idf_path}/components/esp_tee/include")
 endif()
 
 idf_component_register(SRCS ${sources}
