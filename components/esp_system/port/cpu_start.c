@@ -45,6 +45,10 @@
 #include "soc/system_reg.h"
 #include "esp32s3/rom/opi_flash.h"
 #include "hal/cache_hal.h"
+#if CONFIG_SECURE_ENABLE_TEE
+#include "soc/world_controller_reg.h"
+#include "esp_tee.h"
+#endif
 #elif CONFIG_IDF_TARGET_ESP32C3
 #include "esp32c3/rtc.h"
 #include "esp32c3/rom/cache.h"
@@ -401,7 +405,7 @@ void IRAM_ATTR call_start_cpu0(void)
     Cache_Enable_DCache(0);
 #endif
 
-#if CONFIG_IDF_TARGET_ESP32S3
+#if CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_SECURE_ENABLE_TEE
     /* Configure the mode of instruction cache : cache size, cache line size. */
     extern void rom_config_instruction_cache_mode(uint32_t cfg_cache_size, uint8_t cfg_cache_ways, uint8_t cfg_cache_line_size);
     rom_config_instruction_cache_mode(CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE, CONFIG_ESP32S3_ICACHE_ASSOCIATED_WAYS, CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_SIZE);
@@ -702,6 +706,15 @@ void IRAM_ATTR call_start_cpu0(void)
         esp_rom_delay_us(100);
     }
 #endif
+
+#if CONFIG_SECURE_ENABLE_TEE && !NDEBUG
+    if (esp_tee_app_config.magic_word != ESP_TEE_CONFIG_MAGIC_WORD) {
+        ESP_EARLY_LOGE(TAG, "TEE config access is not configured correctly");
+        abort();
+    }
+    ESP_EARLY_LOGI(TAG, "TEE Initialized Version: Major %d Minor %d",
+        esp_tee_app_config.api_major_version, esp_tee_app_config.api_minor_version);
+#endif // CONFIG_SECURE_ENABLE_TEE && !NDEBUG
 
     SYS_STARTUP_FN();
 }

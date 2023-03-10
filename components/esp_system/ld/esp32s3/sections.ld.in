@@ -177,13 +177,23 @@ SECTIONS
     _invalid_pc_placeholder = ABSOLUTE(.);
     *(.*Vector.literal)
 
-    *(.UserEnter.literal);
-    *(.UserEnter.text);
-    . = ALIGN (16);
-    *(.entry.text)
+    /* TEE config data. If present then must be placed at this fixed location in each app.
+     *
+     * TEE reads this config data from this fixed address and then write-protects the Vectors,
+     * the tee_config structure and the _xt_nmi handler from being changed by the app.
+     */
+     _tee_config = ABSOLUTE(.);
+    *libesp_tee.a:(.tee_config);
+    *libesp_tee.a:(.esp_tee_xt_nmi.*);
+    /* Align to the next PMS spitline, TEE will write-protect this entire section of IRAM */
+    ASSERT(ABSOLUTE(.) - _tee_config  < 0x100,
+                       "tee_config & NMI trampoline must fit in 256 bytes to match _w1_Vector_config_end in esp_w1_vector.ld");
+    . = ALIGN(0x100);
+
     *(.init.literal)
     *(.init)
     _init_end = ABSOLUTE(.);
+
   } > iram0_0_seg
 
   .iram0.text :

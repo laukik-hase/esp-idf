@@ -139,9 +139,17 @@ menu "ESP System Settings"
                 for the data part (above the splitting address). The memory protection is effective
                 on all access through the IRAM0 and DRAM0 buses.
 
+        config ESP_SYSTEM_MEMPROT_FEATURE_VIA_TEE
+            bool "Enable memory protection (via TEE)"
+            depends on SECURE_ENABLE_TEE
+            help
+                This option enables the default memory protection provided by TEE.
+
         config ESP_SYSTEM_MEMPROT_FEATURE
             bool "Enable memory protection"
-            depends on SOC_MEMPROT_SUPPORTED
+            # NOTE: Memprot feature cannot be used alongside TEE as the PMS peripheral is
+            # configured and employed by TEE and thus cannot be used by the memprot utility
+            depends on SOC_MEMPROT_SUPPORTED && !SECURE_ENABLE_TEE
             default "y"
             help
                 If enabled, the permission control module watches all the memory access and fires the panic handler

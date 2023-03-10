@@ -194,17 +194,28 @@
 
 
 //First and last words of the D/IRAM region, for both the DRAM address as well as the IRAM alias.
+#if CONFIG_SECURE_ENABLE_TEE && !defined(ESP_TEE_BUILD)
+#define SOC_DIRAM_IRAM_LOW    0x4037C000
+#define SOC_DIRAM_IRAM_HIGH   0x403E0000
+#define SOC_DIRAM_DRAM_LOW    0x3FC8C000
+#define SOC_DIRAM_DRAM_HIGH   0x3FCF0000
+#else
 #define SOC_DIRAM_IRAM_LOW    0x40378000
 #define SOC_DIRAM_IRAM_HIGH   0x403E0000
 #define SOC_DIRAM_DRAM_LOW    0x3FC88000
 #define SOC_DIRAM_DRAM_HIGH   0x3FCF0000
+#endif
 
 #define SOC_I_D_OFFSET (SOC_DIRAM_IRAM_LOW - SOC_DIRAM_DRAM_LOW)
 #define MAP_DRAM_TO_IRAM(addr) (addr + SOC_I_D_OFFSET)
 #define MAP_IRAM_TO_DRAM(addr) (addr - SOC_I_D_OFFSET)
 
 // Region of memory accessible via DMA in internal memory. See esp_ptr_dma_capable().
+#if CONFIG_SECURE_ENABLE_TEE
+#define SOC_DMA_LOW  0x3FC8C000
+#else
 #define SOC_DMA_LOW  0x3FC88000
+#endif
 #define SOC_DMA_HIGH 0x3FD00000
 
 // Region of memory accessible via DMA in external memory. See esp_ptr_dma_ext_capable().

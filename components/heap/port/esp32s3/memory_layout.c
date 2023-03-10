@@ -14,6 +14,18 @@
 #include "heap_memory_layout.h"
 #include "esp_heap_caps.h"
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#define SRAM_IRAM_TEE_ORG               (SOC_IRAM_LOW + CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE)
+#define SRAM_IRAM_TEE_END               (SRAM_IRAM_TEE_ORG + CONFIG_SECURE_TEE_IRAM_SIZE)
+
+#if (CONFIG_ESP32S3_DATA_CACHE_16KB) || (CONFIG_ESP32S3_DATA_CACHE_32KB)
+#define SRAM_DRAM_TEE_ORG               (SOC_DIRAM_DRAM_HIGH)
+#elif (CONFIG_ESP32S3_DATA_CACHE_64KB)
+#define SRAM_DRAM_TEE_ORG               (0xDEADBEEF)  /* Not supported yet - TODO: IDF-7106 */
+#endif
+#define SRAM_DRAM_TEE_END               (SRAM_DRAM_TEE_ORG + CONFIG_SECURE_TEE_DRAM_SIZE)
+#endif
+
 /**
  * @brief Memory type descriptors. These describe the capabilities of a type of memory in the SoC.
  * Each type of memory map consists of one or more regions in the address space.
@@ -130,6 +142,18 @@ SOC_RESERVE_MEMORY_REGION((intptr_t)&_iram_start - I_D_OFFSET, (intptr_t)&_iram_
 
 #if CONFIG_ESP32S3_INSTRUCTION_CACHE_16KB
 SOC_RESERVE_MEMORY_REGION((intptr_t)&_iram_start, (intptr_t)&_iram_end, iram_code_2);
+#endif
+
+#ifdef CONFIG_SECURE_ENABLE_TEE
+SOC_RESERVE_MEMORY_REGION((intptr_t)SRAM_DRAM_TEE_ORG, (intptr_t)(SRAM_DRAM_TEE_END), tee_dram);
+SOC_RESERVE_MEMORY_REGION((intptr_t)MAP_IRAM_TO_DRAM(SRAM_IRAM_TEE_ORG), (intptr_t)MAP_IRAM_TO_DRAM(SRAM_IRAM_TEE_END), tee_iram);
+#ifdef CONFIG_ESP32S3_INSTRUCTION_CACHE_16KB
+SOC_RESERVE_MEMORY_REGION((intptr_t)SRAM_IRAM_TEE_ORG, (intptr_t)SRAM_IRAM_TEE_END, tee_iram_2);
+#endif
+/* Not supported yet - TODO: IDF-7103 and IDF-7105 */
+#if CONFIG_ESP32S3_DATA_CACHE_16KB
+SOC_RESERVE_MEMORY_REGION((intptr_t)0x3C000000, (intptr_t)(0x3C000000 + 0x4000), unused_dcache_as_dram);
+#endif
 #endif
 
 #ifdef CONFIG_SPIRAM

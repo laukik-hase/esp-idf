@@ -73,10 +73,14 @@ menu "Cache config"
 
         config ESP32S3_DATA_CACHE_16KB
             bool "16KB"
+            # TODO: Not supported yet - IDF-7103 and IDF-7105
+            depends on !SECURE_ENABLE_TEE
         config ESP32S3_DATA_CACHE_32KB
             bool "32KB"
         config ESP32S3_DATA_CACHE_64KB
             bool "64KB"
+            # TODO: Not supported yet - IDF-7106
+            depends on !SECURE_ENABLE_TEE
     endchoice
 
     config ESP32S3_DATA_CACHE_SIZE
