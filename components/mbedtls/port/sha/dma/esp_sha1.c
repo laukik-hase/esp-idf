@@ -32,6 +32,10 @@
 
 #include "sha/sha_dma.h"
 
+#if CONFIG_SECURE_ENABLE_TEE
+#include "esp_tee.h"
+#endif
+
 /* Implementation that should never be optimized out by the compiler */
 static void mbedtls_zeroize( void *v, size_t n )
 {
@@ -81,7 +85,6 @@ int mbedtls_sha1_starts( mbedtls_sha1_context *ctx )
 {
     ctx->total[0] = 0;
     ctx->total[1] = 0;
-
     memset( ctx, 0, sizeof( mbedtls_sha1_context ) );
     ctx->mode = SHA1;
 
@@ -97,13 +100,6 @@ static void esp_internal_sha_update_state(mbedtls_sha1_context *ctx)
         ctx->first_block = false;
         esp_sha_write_digest_state(ctx->mode, ctx->state);
     }
-}
-
-static int esp_internal_sha1_dma_process(mbedtls_sha1_context *ctx,
-        const uint8_t *data, size_t len,
-        uint8_t *buf, size_t buf_len)
-{
-    return esp_sha_dma(SHA1, data, len, buf, buf_len, ctx->first_block);
 }
 
 int mbedtls_internal_sha1_process( mbedtls_sha1_context *ctx, const unsigned char data[64] )
@@ -123,10 +119,26 @@ int mbedtls_internal_sha1_process( mbedtls_sha1_context *ctx, const unsigned cha
     return ret;
 }
 
+#if CONFIG_SECURE_ENABLE_TEE
+int mbedtls_sha1_update( mbedtls_sha1_context *ctx, const unsigned char *input, size_t ilen )
+{
+    return esp_tee_service_call(4, TEE_ESP_SHA1_UPDATE,
+                   (uint32_t)ctx, (uint32_t)input,
+                   (uint32_t)ilen);
+}
+#else
+static int esp_internal_sha1_dma_process(mbedtls_sha1_context *ctx,
+        const uint8_t *data, size_t len,
+        uint8_t *buf, size_t buf_len)
+{
+    return esp_sha_dma(SHA1, data, len, buf, buf_len, ctx->first_block);
+}
+
 int mbedtls_sha1_update( mbedtls_sha1_context *ctx, const unsigned char *input, size_t ilen )
 {
     size_t fill;
     uint32_t left, len, local_len = 0;
+
 
     if ( !ilen || (input == NULL)) {
         return 0;
@@ -176,7 +188,18 @@ int mbedtls_sha1_update( mbedtls_sha1_context *ctx, const unsigned char *input, 
 
     return 0;
 }
+#endif //TEE
 
+/*
+ * SHA-1 final digest
+ */
+#if CONFIG_SECURE_ENABLE_TEE
+int mbedtls_sha1_finish( mbedtls_sha1_context *ctx, unsigned char output[20] )
+{
+    return esp_tee_service_call(3, TEE_ESP_SHA1_FINISH,
+                   (uint32_t)ctx, (uint32_t)output);
+}
+#else
 static const unsigned char sha1_padding[64] = {
     0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -184,9 +207,6 @@ static const unsigned char sha1_padding[64] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-/*
-* SHA-1 final digest
- */
 int mbedtls_sha1_finish( mbedtls_sha1_context *ctx, unsigned char output[20] )
 {
     int ret = -1;
@@ -216,5 +236,6 @@ int mbedtls_sha1_finish( mbedtls_sha1_context *ctx, unsigned char output[20] )
 
     return ret;
 }
+#endif //TEE
 
 #endif /* MBEDTLS_SHA1_C && MBEDTLS_SHA1_ALT */

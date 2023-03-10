@@ -32,6 +32,10 @@
 
 #include "sha/sha_dma.h"
 
+#if CONFIG_SECURE_ENABLE_TEE
+#include "esp_tee.h"
+#endif
+
 /* Implementation that should never be optimized out by the compiler */
 static void mbedtls_zeroize( void *v, size_t n )
 {
@@ -132,6 +136,16 @@ int mbedtls_internal_sha256_process( mbedtls_sha256_context *ctx, const unsigned
 /*
  * SHA-256 process buffer
  */
+#if CONFIG_SECURE_ENABLE_TEE
+
+int mbedtls_sha256_update( mbedtls_sha256_context *ctx, const unsigned char *input,
+                               size_t ilen )
+{
+    return esp_tee_service_call(4, TEE_ESP_SHA256_UPDATE,
+                   (uint32_t)ctx, (uint32_t)input,
+                   (uint32_t)ilen);
+}
+#else
 int mbedtls_sha256_update( mbedtls_sha256_context *ctx, const unsigned char *input,
                                size_t ilen )
 {
@@ -186,7 +200,18 @@ int mbedtls_sha256_update( mbedtls_sha256_context *ctx, const unsigned char *inp
 
     return 0;
 }
+#endif //TEE
 
+/*
+ * SHA-256 final digest
+ */
+#if CONFIG_SECURE_ENABLE_TEE
+int mbedtls_sha256_finish( mbedtls_sha256_context *ctx, unsigned char *output )
+{
+    return esp_tee_service_call(3, TEE_ESP_SHA256_FINISH,
+                   (uint32_t)ctx, (uint32_t)output);
+}
+#else
 static const unsigned char sha256_padding[64] = {
     0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -226,5 +251,6 @@ int mbedtls_sha256_finish( mbedtls_sha256_context *ctx, unsigned char *output )
 
     return ret;
 }
+#endif //TEE
 
 #endif /* MBEDTLS_SHA256_C && MBEDTLS_SHA256_ALT */

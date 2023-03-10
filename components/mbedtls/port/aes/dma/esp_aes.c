@@ -48,6 +48,9 @@
 #include "esp32s2/rom/cache.h"
 #elif CONFIG_IDF_TARGET_ESP32S3
 #include "esp32s3/rom/cache.h"
+#if CONFIG_SECURE_ENABLE_TEE
+#include "esp_tee.h"
+#endif
 #endif
 
 #include "freertos/FreeRTOS.h"
@@ -709,6 +712,118 @@ void esp_aes_decrypt(esp_aes_context *ctx,
 }
 
 
+#if CONFIG_SECURE_ENABLE_TEE
+
+/*
+ * AES-ECB block encryption/decryption
+ */
+int esp_aes_crypt_ecb(esp_aes_context *ctx,
+                      int mode,
+                      const unsigned char input[16],
+                      unsigned char output[16] )
+{
+    return esp_tee_service_call(5, TEE_ESP_AES_CRYPT_ECB,
+                          (uint32_t)ctx, (uint32_t)mode,
+                          (uint32_t)input, (uint32_t)output);
+}
+
+/*
+ * AES-CBC buffer encryption/decryption
+ */
+int esp_aes_crypt_cbc(esp_aes_context *ctx,
+                      int mode,
+                      size_t length,
+                      unsigned char iv[16],
+                      const unsigned char *input,
+                      unsigned char *output )
+{
+    int r = 0;
+
+    r = esp_tee_service_call(7, TEE_ESP_AES_CRYPT_CBC, (uint32_t)ctx,
+                  mode, length, iv, (uint32_t)input, (uint32_t)output);
+
+    return r;
+}
+
+/*
+ * AES-CFB8 buffer encryption/decryption
+ */
+int esp_aes_crypt_cfb8(esp_aes_context *ctx,
+                       int mode,
+                       size_t length,
+                       unsigned char iv[16],
+                       const unsigned char *input,
+                       unsigned char *output )
+{
+    int r = 0;
+
+    r = esp_tee_service_call(7, TEE_ESP_AES_CRYPT_CFB8, (uint32_t)ctx,
+                    mode, length, iv, (uint32_t)input, (uint32_t)output);
+
+    return r;
+}
+
+/*
+ * AES-CFB128 buffer encryption/decryption
+ */
+int esp_aes_crypt_cfb128(esp_aes_context *ctx,
+                         int mode,
+                         size_t length,
+                         size_t *iv_off,
+                         unsigned char iv[16],
+                         const unsigned char *input,
+                         unsigned char *output )
+
+{
+    int r = 0;
+
+    r = esp_tee_service_call(8, TEE_ESP_AES_CRYPT_CFB128, (uint32_t)ctx,
+             mode, length, iv_off, iv, (uint32_t)input, (uint32_t)output);
+
+    return r;
+}
+
+/*
+ * AES-OFB (Output Feedback Mode) buffer encryption/decryption
+ */
+
+int esp_aes_crypt_ofb(esp_aes_context *ctx,
+                      size_t length,
+                      size_t *iv_off,
+                      unsigned char iv[16],
+                      const unsigned char *input,
+                      unsigned char *output )
+{
+    int r = 0;
+
+    r = esp_tee_service_call(7, TEE_ESP_AES_CRYPT_OFB, (uint32_t)ctx, length,
+                                 iv_off, iv, (uint32_t)input, (uint32_t)output);
+
+    return r;
+}
+
+/*
+ * AES-CTR buffer encryption/decryption
+ */
+int esp_aes_crypt_ctr(esp_aes_context *ctx,
+                      size_t length,
+                      size_t *nc_off,
+                      unsigned char nonce_counter[16],
+                      unsigned char stream_block[16],
+                      const unsigned char *input,
+                      unsigned char *output )
+{
+    int r = 0;
+
+    r = esp_tee_service_call(8, TEE_ESP_AES_CRYPT_CTR, (uint32_t)ctx, length,
+                         nc_off, nonce_counter, stream_block, (uint32_t)input,
+                         (uint32_t)output);
+
+    return r;
+}
+
+#else
+
 /*
  * AES-ECB block encryption/decryption
  */
@@ -961,7 +1076,6 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
 /*
  * AES-OFB (Output Feedback Mode) buffer encryption/decryption
  */
-
 int esp_aes_crypt_ofb(esp_aes_context *ctx,
                       size_t length,
                       size_t *iv_off,
@@ -1090,6 +1204,7 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
 
     return 0;
 }
+#endif
 
 static bool s_check_dma_capable(const void *p)
 {

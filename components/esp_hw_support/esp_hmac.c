@@ -21,6 +21,11 @@
 #include "esp_private/periph_ctrl.h"
 #endif
 
+#if CONFIG_SECURE_ENABLE_TEE
+#include "esp_tee.h"
+#include "esp32s3/rom/sha.h"
+#endif
+
 #define SHA256_BLOCK_SZ 64
 #define SHA256_PAD_SZ 8
 
@@ -139,6 +144,19 @@ esp_err_t esp_hmac_calculate(hmac_key_id_t key_id,
 
     return ESP_OK;
 }
+
+#ifdef CONFIG_SECURE_ENABLE_TEE
+esp_err_t esp_tee_hmac_calculate(hmac_key_id_t key_id,
+                             esp_sha_type sha_type,
+                             const void *message,
+                             size_t message_len,
+                             uint8_t *hmac)
+{
+    return esp_tee_service_call(6, TEE_ESP_HMAC, (uint32_t)key_id, (uint32_t)sha_type,
+                   (uint32_t)message, (uint32_t)message_len,
+                   (uint32_t)hmac);
+}
+#endif //CONFIG_SECURE_ENABLE_TEE
 
 static ets_efuse_block_t convert_key_type(hmac_key_id_t key_id) {
     return ETS_EFUSE_BLOCK_KEY0 + (ets_efuse_block_t) key_id;
