@@ -5,3 +5,8 @@ examples/security/flash_encryption:
     - if: IDF_TARGET in ["esp32s2", "esp32s3", "esp32c6", "esp32h2", "esp32c2"]
       temporary: true
       reason: lack of runners
+
+examples/security/tee:
+  enable:
+    - if: IDF_TARGET == "esp32s3"
+      reason: only supported with esp32s3 for now
