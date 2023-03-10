@@ -1,0 +1,103 @@
+/*
+ * SPDX-FileCopyrightText: 2015-2021 Espressif Systems (Shanghai) CO LTD
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#include "multi_heap.h"
+
+/* Handle to a registered TEE heap */
+static multi_heap_handle_t tee_heap = NULL;
+
+typedef struct multi_heap_info heap_t;
+
+inline static void multi_heap_assert(bool condition, const char *format, int line, intptr_t address)
+{
+    /* Can't use libc assert() here as it calls printf() which can cause another malloc() for a newlib lock.
+       Also, it's useful to be able to print the memory address where corruption was detected.
+    */
+    (void) condition;
+}
+
+#define MULTI_HEAP_ASSERT(CONDITION, ADDRESS) \
+    multi_heap_assert((CONDITION), "CORRUPT HEAP: multi_heap.c:%d detected at 0x%08x\n", \
+                        __LINE__, (intptr_t)(ADDRESS))
+
+/* Return true if this block is free. */
+static inline bool is_free(const block_header_t *block)
+{
+    return ((block->size & 0x01) != 0);
+}
+
+/* Data size of the block (excludes this block's header) */
+static inline size_t block_data_size(const block_header_t *block)
+{
+    return (block->size & ~0x03);
+}
+
+/* Check a block is valid for this heap. Used to verify parameters. */
+static void assert_valid_block(const heap_t *heap, const block_header_t *block)
+{
+    pool_t pool = tlsf_get_pool(heap->heap_data);
+    void *ptr = block_to_ptr(block);
+
+    MULTI_HEAP_ASSERT((ptr >= pool) &&
+                    (ptr < pool + heap->pool_size),
+                    (uintptr_t)ptr);
+}
+
+int tee_heap_register(void *start_ptr, size_t size)
+{
+    assert(start_ptr);
+    if(size < (tlsf_size() + tlsf_block_size_min() + sizeof(heap_t))) {
+        //Region too small to be a heap.
+        return -1;
+    }
+
+    heap_t *result = (heap_t *)start_ptr;
+    size -= sizeof(heap_t);
+
+    result->heap_data = tlsf_create_with_pool(start_ptr + sizeof(heap_t), size);
+    if(!result->heap_data) {
+        return -1;
+    }
+
+    result->lock = NULL;
+    result->free_bytes = size - tlsf_size();
+    result->pool_size = size;
+    result->minimum_free_bytes = result->free_bytes;
+
+    tee_heap = (multi_heap_handle_t)result;
+
+    return 0;
+}
+
+void *tee_heap_malloc(size_t size)
+{
+    if (size == 0 || tee_heap == NULL) {
+        return NULL;
+    }
+
+    void *result = tlsf_malloc(tee_heap->heap_data, size);
+    if(result) {
+        tee_heap->free_bytes -= tlsf_block_size(result);
+        tee_heap->free_bytes -= tlsf_alloc_overhead();
+        if (tee_heap->free_bytes < tee_heap->minimum_free_bytes) {
+            tee_heap->minimum_free_bytes = tee_heap->free_bytes;
+        }
+    }
+
+    return result;
+}
+
+void tee_heap_free(void *p)
+{
+    if (tee_heap == NULL || p == NULL) {
+        return;
+    }
+
+    assert_valid_block(tee_heap, block_from_ptr(p));
+
+    tee_heap->free_bytes += tlsf_block_size(p);
+    tee_heap->free_bytes += tlsf_alloc_overhead();
+    tlsf_free(tee_heap->heap_data, p);
+}

@@ -1,0 +1,45 @@
+cmake_minimum_required(VERSION 3.16)
+
+set(srcs "esp_tee_init.c"
+         "esp_tee_secure_config.c"
+         "esp_tee_secure_services.c"
+         "esp_tee_secure_entry.S"
+         "esp_tee_vector.S"
+         "esp_tee_secure_timer.c"
+         "xtensa_intr_asm.S"
+         "esp_tee_pms_int.c"
+         "esp_tee_int.c"
+         "esp_tee_aes.c"
+         "esp_tee_aes_gdma_impl.c"
+         "esp_tee_example.c"
+         "esp_tee_sha.c"
+         "esp_tee_sha_dma.c"
+         "esp_tee_hmac.c"
+         "esp_tee_random.c"
+         "heap/heap_tlsf.c"
+         "heap/multi_heap.c"
+         "esp_tee_panic.c")
+
+if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
+    list(APPEND srcs "test/esp_tee_test_app.c"
+                     "test/esp_tee_interrupt_test.c")
+endif()
+
+list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"
+                 "$ENV{IDF_PATH}/components/hal/sha_hal.c"
+                 "$ENV{IDF_PATH}/components/soc/dport_access_common.c"
+                 "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c")
+
+set(include "include")
+
+idf_component_register(SRCS "${srcs}"
+                       INCLUDE_DIRS ${include})
+
+set(EXTRA_LINK_FLAGS "-u sec_srv_rcv")
+list(APPEND EXTRA_LINK_FLAGS "-u _world0_entry")
+list(APPEND EXTRA_LINK_FLAGS "-u _W0_NMIExceptionVector")
+list(APPEND EXTRA_LINK_FLAGS "-u esp_aes_crypt_cbc")
+list(APPEND EXTRA_LINK_FLAGS "-nostdlib")
+target_link_libraries(${COMPONENT_LIB} INTERFACE "${EXTRA_LINK_FLAGS}")
+
+include(${CMAKE_CURRENT_LIST_DIR}/ld/esp_tee_ld.cmake)

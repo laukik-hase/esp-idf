@@ -1,0 +1,53 @@
+config SECURE_ENABLE_TEE
+    bool "Enable Trusted Execution Environment (TEE)"
+    depends on IDF_TARGET_ESP32S3
+    select ESP_SYSTEM_MEMPROT_FEATURE_VIA_TEE
+    help
+            This configuration enables the Trusted Execution Environment (TEE) feature for the ESP32-S3 SoC,
+            based on the World Controller and Permission Controller peripherals.
+
+config SECURE_TEE_DEBUG_MODE_ENABLE
+    bool "ESP-TEE: Enable Debug Mode"
+    depends on SECURE_ENABLE_TEE
+    help
+            This configuration enables the logging from the TEE module.
+
+config SECURE_TEE_TEST_MODE_ENABLE
+    bool "ESP-TEE: Enable Test Mode"
+    depends on SECURE_ENABLE_TEE
+    help
+            This configuration enables the unit tests for the TEE module.
+
+config SECURE_TEE_IRAM_SIZE
+    int "ESP-TEE: IRAM region size"
+    depends on SECURE_ENABLE_TEE
+    default 32768
+    range 32768 65536
+    help
+            This configuration sets the IRAM size for the TEE module.
+
+config SECURE_TEE_DRAM_SIZE
+    int "ESP-TEE: DRAM region size"
+    depends on SECURE_ENABLE_TEE
+    default 32768
+    range 16384 32768
+    help
+            This configuration sets the DRAM size for the TEE module.
+
+config SECURE_TEE_STACK_SIZE
+    int "ESP-TEE: Stack size"
+    depends on SECURE_ENABLE_TEE
+    default 4096
+    range 3072 8192
+    help
+            This configuration sets the stack size for the TEE module.
+            The TEE stack will be allocated from the TEE DRAM region.
+
+config SECURE_TEE_INTR_STACK_SIZE
+    int "ESP-TEE: Interrupt Stack size"
+    depends on SECURE_ENABLE_TEE
+    default 2048
+    range 1024 3072
+    help
+            This configuration sets the interrupt stack size for the TEE module.
+            The TEE stack interrupt will be allocated from the TEE DRAM region.

@@ -148,6 +148,13 @@ xtensa:
     - Apache-2.0    #Files added to the xtensa component by us
     - MIT           #Cadence sources
 
+esp_tee:
+  include:
+    - 'components/esp_tee/**'
+  allowed_licenses:
+    - Apache-2.0    #Files added to the xtensa component by us
+    - MIT           #Cadence sources
+
 tinyusb:
   include:
     - 'examples/peripherals/usb/device/tusb_midi/'
