@@ -33,10 +33,12 @@ __version__ = '1.2'
 
 APP_TYPE = 0x00
 DATA_TYPE = 0x01
+TEE_TYPE = 0x02
 
 TYPES = {
     'app': APP_TYPE,
     'data': DATA_TYPE,
+    'tee': TEE_TYPE,
 }
 
 
@@ -70,6 +72,9 @@ SUBTYPES = {
         'spiffs': 0x82,
         'littlefs': 0x83,
     },
+    TEE_TYPE: {
+        'tee': 0x00,
+    },
 }
 
 
@@ -87,6 +92,7 @@ def get_subtype_as_int(ptype, subtype):
 ALIGNMENT = {
     APP_TYPE: 0x10000,
     DATA_TYPE: 0x1000,
+    TEE_TYPE: 0x10000,
 }
 
 
