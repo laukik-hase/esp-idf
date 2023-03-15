@@ -31,6 +31,14 @@
 #include "xtensa_rtos.h"
 #include "sdkconfig.h"
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#include "soc/soc.h"
+#include "soc/world_controller_reg.h"
+#endif
+
+#define TEE_IRAM_START  (SOC_IRAM_LOW + CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE)
+#define TEE_IRAM_END    (SOC_IRAM_LOW + CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE + CONFIG_SECURE_TEE_IRAM_SIZE)
+
 #define TOPOFSTACK_OFFS                 0x00    /* StackType_t *pxTopOfStack */
 
 .extern pxCurrentTCB
@@ -116,6 +124,9 @@ _frxt_setup_switch:
 *
 *******************************************************************************
 */
+#ifdef CONFIG_SECURE_ENABLE_TEE
+    .global _tee_frxt_int_enter
+#endif
     .globl  _frxt_int_enter
     .type   _frxt_int_enter,@function
     .align  4
@@ -130,6 +141,11 @@ _frxt_int_enter:
 
     /* Save the rest of the interrupted context (preserves A12-13). */
     call0   _xt_context_save
+
+#ifdef CONFIG_SECURE_ENABLE_TEE
+    /* TEE: Incase coming from secure world, skip _xt_context_save call. */
+_tee_frxt_int_enter:
+#endif
 
     /*
     Save interrupted task's SP in TCB only if not nesting.
@@ -258,6 +274,16 @@ _frxt_int_exit:
     In either case there's no need to load the SP.
     */
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+    /* TEE: Incase of coming from secure world, skip call to _xt_context_restore. */
+    l32i    a0, a1, XT_STK_EXIT
+    movi    a2, TEE_IRAM_START
+    bltu    a0, a2, 2f
+    movi    a2, TEE_IRAM_END
+    bltu    a0, a2, 3f
+
+2:
+#endif
     /* Restore full context from interrupt stack frame */
     call0   _xt_context_restore
 
@@ -267,6 +293,7 @@ _frxt_int_exit:
     stack frame is deallocated in the exit dispatcher.
     */
     l32i    a0,  a1, XT_STK_EXIT
+3:
     ret
 
 

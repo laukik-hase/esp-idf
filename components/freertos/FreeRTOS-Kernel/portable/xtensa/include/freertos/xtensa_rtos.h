@@ -131,7 +131,10 @@ RTOS port can call0 _xt_context_save to save the rest of the context.
 May only be called from assembly code by the 'call0' instruction.
 */
 // void XT_RTOS_INT_ENTER(void)
-#define XT_RTOS_INT_ENTER   _frxt_int_enter
+#define XT_RTOS_INT_ENTER       _frxt_int_enter
+#if CONFIG_SECURE_ENABLE_TEE
+#define XT_TEE_RTOS_INT_ENTER   _tee_frxt_int_enter
+#endif
 
 /*
 Inform RTOS of completion of an interrupt handler, and give control to

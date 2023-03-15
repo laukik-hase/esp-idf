@@ -1196,6 +1196,10 @@ _xt_coproc_exc:
 */
 
     .section .iram1,"ax"
+#if CONFIG_SECURE_ENABLE_TEE
+    .global     _tee_xt_lowint1
+#endif
+    .global     _xt_lowint1
     .type       _xt_lowint1,@function
     .align      4
 
@@ -1223,7 +1227,18 @@ _xt_lowint1:
 
     /* Save rest of interrupt context and enter RTOS. */
     call0   XT_RTOS_INT_ENTER               /* common RTOS interrupt entry */
+#if CONFIG_SECURE_ENABLE_TEE
+    j       1f
 
+    /* TEE: In case cpu was in secure world, jump here. */
+_tee_xt_lowint1:
+    /* Save return address in a safe place (free a0). */
+    s32i    a0, sp, XT_STK_EXIT /* Storing the return to W0 address at stack offset. */
+    movi     a12, 1f
+    call0   XT_TEE_RTOS_INT_ENTER
+
+1:
+#endif
     /* !! We are now on the RTOS system stack !! */
 
     /* Set up PS for C, enable interrupts above this level and clear EXCM. */
@@ -1848,7 +1863,7 @@ _xt_highint4:
     .align      4
 _Level5Vector:
     wsr     a0, EXCSAVE_5                   /* preserve a0 */
-    call0   xt_highint5                    /* load interrupt handler */
+    call0   xt_highint5                   /* load interrupt handler */
     /* never returns here - call0 is used as a jump (see note at top) */
 
     .end        literal_prefix
@@ -1932,11 +1947,12 @@ _xt_highint6:
     .section    .NMIExceptionVector.text, "ax"
     .global     _NMIExceptionVector
     .type       _NMIExceptionVector,@function
-    .global     xt_nmi
+    .global     _xt_nmi
+    .weak       _xt_nmi
     .align      4
 _NMIExceptionVector:
     wsr     a0, EXCSAVE + XCHAL_NMILEVEL   /* preserve a0 */
-    call0   xt_nmi                         /* load interrupt handler */
+    call0   _xt_nmi                        /* load interrupt handler */
     /* never returns here - call0 is used as a jump (see note at top) */
 
     .end        literal_prefix
@@ -2222,9 +2238,3 @@ _WindowUnderflow12:
     rfwu
 
 #endif /* XCHAL_HAVE_WINDOWED */
-
-    .section    .UserEnter.text, "ax"
-    .global     call_user_start
-    .type       call_user_start,@function
-    .align      4
-    .literal_position

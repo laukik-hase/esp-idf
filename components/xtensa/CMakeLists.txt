@@ -8,7 +8,7 @@ endif()
 
 set(srcs "eri.c" "xt_trax.c")
 
-if(NOT BOOTLOADER_BUILD AND not esp_tee_build)
+if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
     list(APPEND srcs "xtensa_intr.c" "xtensa_intr_asm.S")
 endif()
 
