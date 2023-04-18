@@ -8,6 +8,10 @@ idf_build_get_property(project_dir PROJECT_DIR)
 idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
 idf_build_get_property(config_dir CONFIG_DIR)
 
+if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
+    set(CUSTOM_SECURE_SERVICE_TBL ${COMPONENT_DIR}/scripts/test.tbl)
+endif()
+
 if(NOT CONFIG_SECURE_ENABLE_TEE OR esp_tee_build)
     return()
 endif()

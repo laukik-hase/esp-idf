@@ -7,6 +7,7 @@
 #include "unity.h"
 #include "esp_tee.h"
 #include "soc/world_controller_reg.h"
+#include "secure_service_def.h"
 
 
 extern void timer_test_init(bool for_ns_world);
@@ -23,12 +24,12 @@ TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
     TEST_ASSERT_MESSAGE((world == 2), "Current world is not W1");
 
     /* Pass the variable to secure world to record the interrupt cvount. */
-    esp_tee_service_call(2, TEE_TEST_SEC_INT_COUNT, &lsecure_int_count);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_INT_COUNT, &lsecure_int_count);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_MESSAGE((world == 2), "World switch failed");
 
     printf("Secure timer init call:\n");
-    val = esp_tee_service_call(2, TEE_TEST_SEC_SRV_TIMER_INIT, 1);
+    val = esp_tee_service_call(2, SS_TEE_TIMER_INIT, 1);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_EQUAL_UINT32(0, val);
     TEST_ASSERT_MESSAGE((world == 2), "World switch failed");
@@ -46,7 +47,7 @@ TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
      * disable the secure timer and assert the test status.
      */
     printf("Secure timer deinit call:\n");
-    val = esp_tee_service_call(2, TEE_TEST_SEC_SRV_TIMER_INIT, 0);
+    val = esp_tee_service_call(2, SS_TEE_TIMER_INIT, 0);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_MESSAGE((world == 2), "World switch failed");
     TEST_ASSERT_EQUAL_UINT32(0, val);
@@ -67,7 +68,7 @@ TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][interrupt]")
     TEST_ASSERT_MESSAGE((world == 2), "Current world is not W1");
 
     printf("Enter in Secure World...\n");
-    cnt = esp_tee_service_call(1, TEE_TEST_SEC_SRV_SECURE_INT);
+    cnt = esp_tee_service_call(1, SS_ESP_TEE_SECURE_INT_TEST);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_EQUAL_UINT32(TEE_TEST_INT_COUNT, cnt);
     TEST_ASSERT_MESSAGE((world == 2), "World switch failed");
@@ -102,7 +103,7 @@ TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][interrupt]")
      * In secure world CPU will wait for TEE_TEST_INT_COUNT non-secure interrupts.
      */
     printf("Enter in Secure World...\n");
-    val = esp_tee_service_call(2, TEE_TEST_SEC_SRV_NON_SECURE_INT, lns_int_count);
+    val = esp_tee_service_call(2, SS_ESP_TEE_NON_SECURE_INT_TEST, lns_int_count);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_MESSAGE((world == 2), "World switch failed");
     TEST_ASSERT_EQUAL_UINT32(0, val);

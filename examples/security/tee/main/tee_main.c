@@ -13,6 +13,7 @@
 #include "esp_tee.h"
 #include "esp_tee_test.h"
 #include "aes/esp_aes.h"
+#include "secure_service_def.h"
 
 /*
  * Example to show the TEE Secure Service call form non-secure world.
@@ -45,7 +46,7 @@ void esp_aes_operation(void)
 
     /* Call TEE Secure Service for encryption. */
     for (int i = 0; i < 10000; i++) {
-        ret = esp_tee_service_call(4, TEE_TEST_AES_EXAMPLE, ESP_AES_ENCRYPT,
+        ret = esp_tee_service_call(4, SS_ESP_AES_BLOCK_OPERATION, ESP_AES_ENCRYPT,
                                    (uint32_t)input, (uint32_t)input);
     }
 
@@ -60,7 +61,7 @@ void esp_aes_operation(void)
     memset(input, 0, AES_BLOCK_BYTES);
 
     for (int i = 0; i < 10000; i++) {
-        ret = esp_tee_service_call(4, TEE_TEST_AES_EXAMPLE, ESP_AES_DECRYPT,
+        ret = esp_tee_service_call(4, SS_ESP_AES_BLOCK_OPERATION, ESP_AES_DECRYPT,
                                    (uint32_t)input, (uint32_t)input);
     }
 

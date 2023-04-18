@@ -7,6 +7,7 @@
 #include "unity.h"
 #include "esp_tee.h"
 #include "soc/world_controller_reg.h"
+#include "secure_service_def.h"
 
 
 TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee]")
@@ -20,28 +21,28 @@ TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee]")
 
     printf("Sample app call for (a + b):\n");
     lval = (a + b);
-    val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_ADD, a, b);
+    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_ADD, a, b);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_EQUAL_UINT32(lval, val);
     TEST_ASSERT_MESSAGE((world == 2), "Sample app world switch failed");
 
     printf("Sample app call for (a - b):\n");
     lval = (a - b);
-    val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_SUB, a, b);
+    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_SUB, a, b);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_EQUAL_UINT32(lval, val);
     TEST_ASSERT_MESSAGE((world == 2), "Sample app world switch failed");
 
     printf("Sample app call for (a * b):\n");
     lval = (a * b);
-    val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_MUL, a, b);
+    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_MUL, a, b);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_EQUAL_UINT32(lval, val);
     TEST_ASSERT_MESSAGE((world == 2), "Sample app world switch failed");
 
     printf("Sample app call for (a / b):\n");
     lval = (a / b);
-    val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_DIV, a, b);
+    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_DIV, a, b);
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_EQUAL_UINT32(lval, val);
     TEST_ASSERT_MESSAGE((world == 2), "Sample app world switch failed");
@@ -54,8 +55,8 @@ TEST_CASE("Test multiple calls to sample app (basic services)", "[esp_tee]")
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_MESSAGE((world == 2), "Current world is not W1");
 
-    for (int i = 0; i <= 1024; i++) {
-        val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_ADD, i, i + 1);
+    for(int i = 0; i <= 1024; i++) {
+        val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_ADD, i, i + 1);
         world |= READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
         TEST_ASSERT_EQUAL_UINT32((2 * i + 1), val);
         TEST_ASSERT_MESSAGE((world == 2), "Sample app world switch failed");

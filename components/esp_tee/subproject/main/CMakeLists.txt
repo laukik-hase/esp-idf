@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.16)
 
 set(srcs "esp_tee_init.c"
          "esp_tee_secure_config.c"
-         "esp_tee_secure_services.c"
          "esp_tee_secure_entry.S"
          "esp_tee_vector.S"
          "esp_tee_secure_timer.c"
@@ -20,6 +19,9 @@ set(srcs "esp_tee_init.c"
          "heap/multi_heap.c"
          "esp_tee_panic.c"
          "esp_tee_efuse.c")
+
+list(APPEND srcs "esp_secure_service_table.c"
+                 "esp_secure_services.c")
 
 if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
     list(APPEND srcs "test/esp_tee_test_app.c"
