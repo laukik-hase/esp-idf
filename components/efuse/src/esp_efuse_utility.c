@@ -12,8 +12,20 @@
 #include "assert.h"
 #include "sdkconfig.h"
 #include <sys/param.h>
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#include "esp_tee.h"
+#endif
 
 static const char *TAG = "efuse";
+
+#if defined(CONFIG_SECURE_TEE_TEST_MODE_ENABLE) && !defined(ESP_TEE_BUILD) && !defined(BOOTLOADER_BUILD)
+
+#undef REG_READ
+#define REG_READ(_r) ({                                                  \
+            (esp_tee_service_call((2), (TEE_ESP_EFUSE_REG_READ), (_r))); \
+        })
+
+#endif //CONFIG_SECURE_ENABLE_TEE
 
 // This counter is used to implement independent read access for efuses.
 // During the read operation, the counter should be unchanged and even.

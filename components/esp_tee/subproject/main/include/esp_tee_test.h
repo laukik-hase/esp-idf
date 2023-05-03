@@ -19,6 +19,7 @@ int esp_tee_secure_int_test(void);
 int esp_tee_non_secure_int_test(uint32_t *ns_int_count);
 int esp_tee_test_int_count(uint32_t *secure_int_count);
 int esp_aes_block_operation(int mode, const void *input, void *output);
+uint32_t tee_esp_efuse_reg_read(uint32_t reg);
 
 #ifdef __cplusplus
 }

@@ -11,6 +11,9 @@
 #include "assert.h"
 #include "sdkconfig.h"
 #include <sys/param.h>
+#if CONFIG_SECURE_ENABLE_TEE
+#include "esp_tee.h"
+#endif
 
 static const char *TAG = "efuse";
 

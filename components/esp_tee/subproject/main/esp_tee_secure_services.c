@@ -15,8 +15,12 @@
 #include "esp_tee_aes.h"
 #include "esp_tee_sha.h"
 #include "esp_tee_hmac.h"
+#include "esp_tee_efuse.h"
 #include "esp_tee_random.h"
 #include "esp_tee.h"
+#include "esp_efuse.h"
+#include "esp_flash_encrypt.h"
+#include "hal/efuse_hal.h"
 
 #define ESP_TEE_MAX_INPUT_ARG 10
 
@@ -47,6 +51,12 @@ void (*const tee_secure_service_table[])(void) =
     (void (*)(void))&esp_tee_hmac_calculate,
     (void (*)(void))&esp_random,
     (void (*)(void))&esp_fill_random,
+    (void (*)(void))&esp_efuse_read_field_blob,
+    (void (*)(void))&esp_efuse_check_secure_version,
+    (void (*)(void))&efuse_hal_chip_revision,
+    (void (*)(void))&efuse_hal_get_disable_wafer_version_major,
+    (void (*)(void))&esp_efuse_get_flash_gpio_info,
+//    (void (*)(void))&esp_flash_encryption_enabled,
 };
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
@@ -61,6 +71,7 @@ void (*const tee_test_service_table[])(void) =
     (void (*)(void))&esp_tee_secure_int_test,
     (void (*)(void))&esp_tee_non_secure_int_test,
     (void (*)(void))&esp_tee_test_int_count,
+    (void (*)(void))&tee_esp_efuse_reg_read,
 };
 #endif
 

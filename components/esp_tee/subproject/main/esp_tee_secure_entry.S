@@ -19,7 +19,7 @@ _world0_entry:
     j _w0_entry
     ret
 
-    .text
+    .section .data
     .align 4
     .global w1_sp
 w1_sp:
@@ -28,8 +28,10 @@ w1_sp:
 w1_rtn:
     .word 0
 
+    .text
     .global _w0_entry
     .align  4
+
 /* Entry point to the World0.
  * Wold be used to performed the execution environment setup for World0.
  */

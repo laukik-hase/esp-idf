@@ -18,19 +18,25 @@ set(srcs "esp_tee_init.c"
          "esp_tee_random.c"
          "heap/heap_tlsf.c"
          "heap/multi_heap.c"
-         "esp_tee_panic.c")
+         "esp_tee_panic.c"
+         "esp_tee_efuse.c")
 
 if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
     list(APPEND srcs "test/esp_tee_test_app.c"
-                     "test/esp_tee_interrupt_test.c")
+                     "test/esp_tee_interrupt_test.c"
+                     "test/esp_tee_test_efuse.c")
 endif()
 
 list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"
                  "$ENV{IDF_PATH}/components/hal/sha_hal.c"
                  "$ENV{IDF_PATH}/components/soc/dport_access_common.c"
-                 "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c")
+                 "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c"
+                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_api.c"
+                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_utility.c")
 
-set(include "include")
+set(include "include"
+            "$ENV{IDF_PATH}/components/efuse/private_include/."
+            "$ENV{IDF_PATH}/components/efuse/esp32s3/private_include/.")
 
 idf_component_register(SRCS "${srcs}"
                        INCLUDE_DIRS ${include})

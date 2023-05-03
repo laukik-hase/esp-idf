@@ -7,6 +7,7 @@
 #include "soc/world_controller_reg.h"
 #include "soc/sensitive_reg.h"
 #include "soc/system_reg.h"
+#include "soc/efuse_reg.h"
 #include "esp_tee.h"
 #include "esp_tee_int.h"
 #include "hal/cpu_ll.h"
@@ -370,6 +371,28 @@ void esp_tee_pms_pif_config(void)
     {
         REG_SET_FIELD(SENSITIVE_CORE_0_PIF_PMS_CONSTRAIN_7_REG, SENSITIVE_CORE_0_PIF_PMS_CONSTRAIN_WORLD_1_PWR, 0b00);
         REG_SET_FIELD(SENSITIVE_CORE_1_PIF_PMS_CONSTRAIN_7_REG, SENSITIVE_CORE_1_PIF_PMS_CONSTRAIN_WORLD_1_PWR, 0b00);
+    }
+
+    /* Efuse peripheral region protection. */
+    /* Core0 Region PMS configuration for efuse Register address space. */
+    {
+        REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_3_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_0,
+                      (DR_REG_EFUSE_BASE >> 2));
+        REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_4_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_1,
+                      ((EFUSE_DATE_REG+4) >> 2));
+
+        /* Core0 World1 Area0 access restricted. */
+        REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_2_REG,
+                      SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_WORLD_1_AREA_0, 0b00);
+
+        REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_3_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_0,
+                      (DR_REG_EFUSE_BASE >> 2));
+        REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_4_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_1,
+                      ((EFUSE_DATE_REG+4) >> 2));
+
+        /* Core1 World1 Area0 access restricted. */
+        REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_2_REG,
+                      SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_WORLD_1_AREA_0, 0b00);
     }
 
     tee_protect_isr_source(ETS_DMA_APBPERI_PMS_INTR_SOURCE);
