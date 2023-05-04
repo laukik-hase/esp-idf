@@ -36,6 +36,12 @@ void esp_aes_gdma_init(void)
     gdma_ll_tx_reset_channel(&GDMA, 0);
     gdma_ll_rx_reset_channel(&GDMA, 0);
 
+    gdma_ll_tx_enable_data_burst(&GDMA, 0, true);
+    gdma_ll_tx_enable_descriptor_burst(&GDMA, 0, true);
+
+    gdma_ll_rx_enable_data_burst(&GDMA, 0, false);
+    gdma_ll_rx_enable_descriptor_burst(&GDMA, 0, false);
+
     gdma_ll_tx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_AES, SOC_GDMA_TRIG_PERIPH_AES0);
     gdma_ll_rx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_AES, SOC_GDMA_TRIG_PERIPH_AES0);
 }
@@ -56,24 +62,18 @@ void esp_aes_gdma_free(void)
 
 int esp_aes_dma_start(const lldesc_t *input, const lldesc_t *output)
 {
-#if SOC_GDMA_SUPPORT_EXTMEM
-    int tx_ch_id = 0;
-    int rx_ch_id = 0;
-#endif //SOC_GDMA_SUPPORT_EXTMEM
-
     esp_aes_gdma_init();
 
-    /* Reset channels to ensure a known state */
-    gdma_ll_tx_reset_channel(&GDMA, 0);
+    gdma_ll_tx_disconnect_from_periph(&GDMA, 0);
+    gdma_ll_tx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_AES, SOC_GDMA_TRIG_PERIPH_AES0);
+
+    /* Reset RX channel to ensure a known state */
     gdma_ll_rx_reset_channel(&GDMA, 0);
 
-#if SOC_GDMA_SUPPORT_EXTMEM
-    /* An L2 FIFO bigger than 40 bytes is need when accessing external ram */
-    gdma_ll_tx_extend_fifo_size_to(&GDMA, tx_ch_id, 40);
-    gdma_ll_rx_extend_l2_fifo_size_to(&GDMA, rx_ch_id, 40);
-    gdma_ll_tx_set_block_size_psram(&GDMA, tx_ch_id, GDMA_LL_OUT_EXT_MEM_BK_SIZE_16B);
-    gdma_ll_rx_set_block_size_psram(&GDMA, rx_ch_id, GDMA_LL_OUT_EXT_MEM_BK_SIZE_16B);
-#endif //SOC_GDMA_SUPPORT_EXTMEM
+#if SOC_GDMA_SUPPORT_PSRAM
+    gdma_ll_tx_set_block_size_psram(&GDMA, 0, GDMA_LL_EXT_MEM_BK_SIZE_16B);
+    gdma_ll_rx_set_block_size_psram(&GDMA, 0, GDMA_LL_EXT_MEM_BK_SIZE_16B);
+#endif // SOC_GDMA_SUPPORT_PSRAM
 
     gdma_start((intptr_t)input, (intptr_t)output);
 

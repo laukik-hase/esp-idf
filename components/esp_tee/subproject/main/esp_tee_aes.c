@@ -14,6 +14,8 @@
  * This file is derived from components/mbedtls/port/aes/dma/esp_aes.c
  */
 
+#include <stdio.h>
+#include <ctype.h>
 #include <string.h>
 #include <sys/param.h>
 
@@ -23,13 +25,14 @@
 #include "hal/clk_gate_ll.h"
 #include "soc/periph_defs.h"
 #include "soc/lldesc.h"
+#include "soc/reg_base.h"
 
 #include "heap/multi_heap.h"
 #include "esp_tee.h"
 #include "esp_tee_aes.h"
 #include "esp_tee_int.h"
 
-#define TEE_AES_USE_INTERRUPT 1
+#include "sdkconfig.h"
 
 /* Max size of each chunk to process when output buffer is in unaligned external ram
    must be a multiple of block size
@@ -52,8 +55,22 @@ static DRAM_ATTR lldesc_t s_stream_out_desc;
 static DRAM_ATTR uint8_t s_stream_in[AES_BLOCK_BYTES];
 static DRAM_ATTR uint8_t s_stream_out[AES_BLOCK_BYTES];
 
+/* Declarations of some required functions */
 extern int esp_aes_dma_start(const lldesc_t *input, const lldesc_t *output);
+
 extern bool esp_aes_dma_done(const lldesc_t *output);
+
+static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out);
+
+static inline void esp_aes_wait_dma_done(lldesc_t *output)
+{
+    /* Wait for DMA write operation to complete */
+    while (1) {
+        if (esp_aes_dma_done(output)) {
+            break;
+        }
+    }
+}
 
 void esp_aes_acquire_hardware( void )
 {
@@ -68,12 +85,12 @@ void esp_aes_release_hardware( void )
     periph_ll_disable_clk_set_rst(PERIPH_AES_MODULE);
 }
 
-#if TEE_AES_USE_INTERRUPT
-volatile uint32_t int_flag = 0;
+#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+volatile uint32_t intr_flag = 0;
 static void esp_aes_complete_tee_isr(void *arg)
 {
     aes_hal_interrupt_clear();
-    int_flag = 0;
+    intr_flag = 0;
 }
 
 static int esp_aes_isr_initialise( void )
@@ -87,27 +104,19 @@ static int esp_aes_isr_initialise( void )
 
     aes_hal_interrupt_clear();
     aes_hal_interrupt_enable(true);
-    int_flag = 1;
+    intr_flag = 1;
 
     return 0;
 }
 #endif
 
-static inline void esp_aes_wait_dma_done(lldesc_t *output)
-{
-    /* Wait for DMA write operation to complete */
-    while (1) {
-        if (esp_aes_dma_done(output)) {
-            break;
-        }
-    }
-}
-
 /* Wait for AES hardware block operation to complete */
 static void esp_aes_dma_wait_complete(bool use_intr, lldesc_t *output_desc)
 {
     if (use_intr) {
-        while(int_flag);
+#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+        while(intr_flag);
+#endif
     }
     aes_hal_wait_done();
 
@@ -123,6 +132,76 @@ bool valid_key_length(const esp_aes_context *ctx)
 #endif
 
     return valid_len;
+}
+
+static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out, bool realloc_input, bool realloc_output)
+{
+    size_t chunk_len;
+    int ret = 0;
+    int offset = 0;
+    unsigned char *input_buf = NULL;
+    unsigned char *output_buf = NULL;
+    const unsigned char *dma_input;
+    chunk_len = MIN(AES_MAX_CHUNK_WRITE_SIZE, len);
+
+    if (realloc_input) {
+        input_buf = tee_heap_malloc(chunk_len);
+
+        if (input_buf == NULL) {
+            tee_printf("Failed to allocate memory\n");
+            ret = -1;
+            goto cleanup;
+        }
+    }
+
+    if (realloc_output) {
+        output_buf = tee_heap_malloc(chunk_len);
+
+        if (output_buf == NULL) {
+            tee_printf("Failed to allocate memory\n");
+            ret = -1;
+            goto cleanup;
+        }
+    } else {
+        output_buf = output;
+    }
+
+    while (len) {
+        chunk_len = MIN(AES_MAX_CHUNK_WRITE_SIZE, len);
+
+        /* If input needs realloc then copy it, else use the input with offset*/
+        if (realloc_input) {
+            memcpy(input_buf, input + offset, chunk_len);
+            dma_input = input_buf;
+        } else {
+            dma_input = input + offset;
+        }
+
+        if (esp_aes_process_dma(ctx, dma_input, output_buf, chunk_len, stream_out) != 0) {
+            ret = -1;
+            goto cleanup;
+        }
+
+        if (realloc_output) {
+            memcpy(output + offset, output_buf, chunk_len);
+        } else {
+            output_buf = output + offset + chunk_len;
+        }
+
+        len -= chunk_len;
+        offset += chunk_len;
+    }
+
+cleanup:
+
+    if (realloc_input) {
+        tee_heap_free(input_buf);
+    }
+    if (realloc_output) {
+        tee_heap_free(output_buf);
+    }
+
+    return ret;
 }
 
 /* Encrypt/decrypt the input using DMA */
@@ -158,7 +237,6 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
         bzero(output, len);
         return -1;
     }
-
     if (block_bytes > 0) {
         /* DMA cannot access memory in the iCache range, copy input to internal ram */
         if (!esp_ptr_dma_ext_capable(input) && !esp_ptr_dma_capable(input)) {
@@ -171,24 +249,22 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
 
         /* If either input or output is unaccessible to the DMA then they need to be reallocated */
         if (input_needs_realloc || output_needs_realloc) {
-            return -1;
+            return esp_aes_process_dma_ext_ram(ctx, input, output, len, stream_out, input_needs_realloc, output_needs_realloc);
         }
 
         /* Set up dma descriptors for input and output */
         lldesc_num = lldesc_get_required_num(block_bytes);
 
         /* Allocate both in and out descriptors to save a malloc/free per function call */
-        size_t size_bytes;
-        if (__builtin_mul_overflow(2*lldesc_num, sizeof(lldesc_t), &size_bytes)) {
-            return -1;
-        }
-        block_desc = tee_heap_malloc(size_bytes);
+        size_t size_bytes = 2 * lldesc_num * sizeof(lldesc_t);
 
+        block_desc = tee_heap_malloc(size_bytes);
         if (block_desc == NULL) {
-            tee_printf("Failed to allocate memory");
+            tee_printf("Failed to allocate memory\n");
             ret = -1;
             goto cleanup;
         }
+        memset(block_desc, 0x00, size_bytes);
 
         block_in_desc = block_desc;
         block_out_desc = block_desc + lldesc_num;
@@ -197,7 +273,7 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
         //Limit max inlink descriptor length to be 16 byte aligned, require for EDMA
         lldesc_setup_link_constrained(block_out_desc, output, block_bytes, LLDESC_MAX_NUM_PER_DESC_16B_ALIGNED, 0);
 
-        out_desc_tail = block_out_desc + lldesc_num - 1;
+        out_desc_tail = &block_out_desc[lldesc_num - 1];
     }
 
     /* Any leftover bytes which are appended as an additional DMA list */
@@ -226,11 +302,11 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     in_desc_head =  (block_bytes > 0) ? block_in_desc : &s_stream_in_desc;
     out_desc_head = (block_bytes > 0) ? block_out_desc : &s_stream_out_desc;
 
-#if TEE_AES_USE_INTERRUPT
+#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
     /* Only use interrupt for long AES operations */
     if (len > AES_DMA_INTR_TRIG_LEN) {
         use_intr = true;
-        int_flag = 1;
+        intr_flag = 1;
         if (esp_aes_isr_initialise() != 0) {
             ret = -1;
             goto cleanup;
@@ -242,7 +318,7 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     }
 
     if (esp_aes_dma_start(in_desc_head, out_desc_head) != 0) {
-        tee_printf("esp_aes_dma_start failed, no DMA channel available");
+        tee_printf("esp_aes_dma_start failed, no DMA channel available\n");
         ret = -1;
         goto cleanup;
     }
@@ -253,9 +329,8 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     aes_hal_transform_dma_finish();
 
     if (stream_bytes > 0) {
-      if(stream_out != NULL) {
-        memcpy(output + block_bytes, stream_out, stream_bytes);
-      }
+        memcpy(output + block_bytes, s_stream_out, stream_bytes);
+        memcpy(stream_out, s_stream_out, AES_BLOCK_BYTES);
     }
 
 cleanup:
@@ -267,15 +342,15 @@ static int esp_aes_validate_input(esp_aes_context *ctx, const unsigned char *inp
                                   unsigned char *output )
 {
     if (!ctx) {
-        tee_printf("No AES context supplied");
+        tee_printf("No AES context supplied\n");
         return -1;
     }
     if (!input) {
-        tee_printf("No input supplied");
+        tee_printf("No input supplied\n");
         return -1;
     }
     if (!output) {
-        tee_printf("No output supplied");
+        tee_printf("No output supplied\n");
         return -1;
     }
 
@@ -299,7 +374,7 @@ int esp_aes_crypt_cbc(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied");
+        tee_printf("No IV supplied\n");
         return -1;
     }
 
@@ -350,13 +425,18 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
         return -1;
     }
 
+    if (!stream_block) {
+        tee_printf("No stream supplied\n");
+        return -1;
+    }
+
     if (!nonce_counter) {
-        tee_printf("No nonce supplied");
+        tee_printf("No nonce supplied\n");
         return -1;
     }
 
     if (!nc_off) {
-        tee_printf("No nonce offset supplied");
+        tee_printf("No nonce offset supplied\n");
         return -1;
     }
 
@@ -420,7 +500,7 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied");
+        tee_printf("No IV supplied\n");
         return -1;
     }
 
@@ -507,12 +587,12 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied");
+        tee_printf("No IV supplied\n");
         return -1;
     }
 
     if (!iv_off) {
-        tee_printf("No IV offset supplied");
+        tee_printf("No IV offset supplied\n");
         return -1;
     }
 
@@ -591,12 +671,12 @@ int esp_aes_crypt_ofb(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied");
+        tee_printf("No IV supplied\n");
         return -1;
     }
 
     if (!iv_off) {
-        tee_printf("No IV offset supplied");
+        tee_printf("No IV offset supplied\n");
         return -1;
     }
 

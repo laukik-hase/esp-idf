@@ -4,16 +4,46 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
+#include <sys/param.h>
+
+#include "esp_attr.h"
+#include "esp_memory_utils.h"
+#include "esp_private/panic_reason.h"
+
+#include "xtensa/xtensa_context.h"
+#include "soc/periph_defs.h"
+#include "soc/world_controller_reg.h"
+#include "soc/soc_caps.h"
 
 #include "hal/clk_gate_ll.h"
-#include "soc/periph_defs.h"
+#include "hal/sha_hal.h"
+#include "hal/clk_gate_ll.h"
+#include "hal/gdma_ll.h"
 
 #include "esp_tee.h"
 #include "esp_tee_sha.h"
 
+
+/* Enable SHA peripheral */
+void esp_sha_acquire_hardware(void)
+{
+    /* Enable SHA and DMA hardware */
+    periph_ll_enable_clk_clear_rst(PERIPH_SHA_MODULE);
+}
+
+/* Disable SHA peripheral */
+void esp_sha_release_hardware(void)
+{
+    /* Disable SHA and DMA hardware */
+    periph_ll_disable_clk_set_rst(PERIPH_SHA_MODULE);
+}
+
+/* ---------------------------------------------- SHA1 Implementation ------------------------------------------------- */
+
 /*
- * Integer manipulation macros (big endian)
+ * 32-bit integer manipulation macros (big endian)
  */
+
 #ifndef PUT_UINT32_BE
 #define PUT_UINT32_BE(n,b,i)                            \
 {                                                       \
@@ -23,59 +53,6 @@
     (b)[(i) + 3] = (unsigned char) ( (n)       );       \
 }
 #endif
-
-#ifndef PUT_UINT64_BE
-#define PUT_UINT64_BE(n,b,i)                            \
-{                                                       \
-    (b)[(i)    ] = (unsigned char) ( (n) >> 56 );       \
-    (b)[(i) + 1] = (unsigned char) ( (n) >> 48 );       \
-    (b)[(i) + 2] = (unsigned char) ( (n) >> 40 );       \
-    (b)[(i) + 3] = (unsigned char) ( (n) >> 32 );       \
-    (b)[(i) + 4] = (unsigned char) ( (n) >> 24 );       \
-    (b)[(i) + 5] = (unsigned char) ( (n) >> 16 );       \
-    (b)[(i) + 6] = (unsigned char) ( (n) >>  8 );       \
-    (b)[(i) + 7] = (unsigned char) ( (n)       );       \
-}
-#endif /* PUT_UINT64_BE */
-
-static const unsigned char sha1_padding[64] = {
-    0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
-
-static const unsigned char sha256_padding[64] = {
-    0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
-
-static const unsigned char sha512_padding[128] = {
-    0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
-
-/* Enable SHA peripheral block */
-void esp_sha_acquire_hardware(void)
-{
-    /* Enable SHA and DMA hardware */
-    periph_ll_enable_clk_clear_rst(PERIPH_SHA_MODULE);
-}
-
-/* Disable SHA peripheral block */
-void esp_sha_release_hardware(void)
-{
-    /* Disable SHA and DMA hardware */
-    periph_ll_disable_clk_set_rst(PERIPH_SHA_MODULE);
-}
 
 void esp_sha1_init( esp_sha1_context *ctx )
 {
@@ -102,13 +79,6 @@ int esp_sha1_starts( esp_sha1_context *ctx )
     ctx->mode = SHA1;
 
     return 0;
-}
-
-static int esp_internal_sha1_dma_process(esp_sha1_context *ctx,
-        const uint8_t *data, size_t len,
-        uint8_t *buf, size_t buf_len)
-{
-    return esp_sha_dma(SHA1, data, len, buf, buf_len, ctx->first_block);
 }
 
 int esp_sha1_update( esp_sha1_context *ctx, const unsigned char *input, size_t ilen )
@@ -153,7 +123,7 @@ int esp_sha1_update( esp_sha1_context *ctx, const unsigned char *input, size_t i
             sha_hal_write_digest(SHA1, ctx->state);
         }
 
-        ret = esp_internal_sha1_dma_process(ctx, input, len, ctx->buffer, local_len);
+        ret = esp_sha_dma(ctx->mode, input, len,  ctx->buffer, local_len, ctx->first_block);
 
         sha_hal_read_digest(SHA1, ctx->state);
 
@@ -175,6 +145,13 @@ int esp_sha1_update( esp_sha1_context *ctx, const unsigned char *input, size_t i
 /*
  * SHA-1 final digest
  */
+static const unsigned char sha1_padding[64] = {
+    0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
 int esp_sha1_finish( esp_sha1_context *ctx, unsigned char output[20] )
 {
     int ret;
@@ -204,6 +181,31 @@ int esp_sha1_finish( esp_sha1_context *ctx, unsigned char output[20] )
 
     return ret;
 }
+
+/* ---------------------------------------------- SHA256 Implementation ------------------------------------------------- */
+
+/*
+ * 32-bit integer manipulation macros (big endian)
+ */
+#ifndef GET_UINT32_BE
+#define GET_UINT32_BE(n,b,i)                            \
+do {                                                    \
+    (n) = ( (uint32_t) (b)[(i)    ] << 24 )             \
+        | ( (uint32_t) (b)[(i) + 1] << 16 )             \
+        | ( (uint32_t) (b)[(i) + 2] <<  8 )             \
+        | ( (uint32_t) (b)[(i) + 3]       );            \
+} while( 0 )
+#endif
+
+#ifndef PUT_UINT32_BE
+#define PUT_UINT32_BE(n,b,i)                            \
+do {                                                    \
+    (b)[(i)    ] = (unsigned char) ( (n) >> 24 );       \
+    (b)[(i) + 1] = (unsigned char) ( (n) >> 16 );       \
+    (b)[(i) + 2] = (unsigned char) ( (n) >>  8 );       \
+    (b)[(i) + 3] = (unsigned char) ( (n)       );       \
+} while( 0 )
+#endif
 
 void esp_sha256_init( esp_sha256_context *ctx )
 {
@@ -296,6 +298,16 @@ int esp_sha256_update( esp_sha256_context *ctx, const unsigned char *input,
     return 0;
 }
 
+/*
+ * SHA-256 final digest
+ */
+static const unsigned char sha256_padding[64] = {
+    0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
 int esp_sha256_finish( esp_sha256_context *ctx, unsigned char output[32] )
 {
     int ret;
@@ -325,6 +337,25 @@ int esp_sha256_finish( esp_sha256_context *ctx, unsigned char output[32] )
 
     return ret;
 }
+
+/* ---------------------------------------------- SHA512 Implementation ------------------------------------------------- */
+
+/*
+ * 64-bit integer manipulation macros (big endian)
+ */
+#ifndef PUT_UINT64_BE
+#define PUT_UINT64_BE(n,b,i)                            \
+{                                                       \
+    (b)[(i)    ] = (unsigned char) ( (n) >> 56 );       \
+    (b)[(i) + 1] = (unsigned char) ( (n) >> 48 );       \
+    (b)[(i) + 2] = (unsigned char) ( (n) >> 40 );       \
+    (b)[(i) + 3] = (unsigned char) ( (n) >> 32 );       \
+    (b)[(i) + 4] = (unsigned char) ( (n) >> 24 );       \
+    (b)[(i) + 5] = (unsigned char) ( (n) >> 16 );       \
+    (b)[(i) + 6] = (unsigned char) ( (n) >>  8 );       \
+    (b)[(i) + 7] = (unsigned char) ( (n)       );       \
+}
+#endif /* PUT_UINT64_BE */
 
 void esp_sha512_init( esp_sha512_context *ctx )
 {
@@ -466,6 +497,20 @@ int esp_sha512_update( esp_sha512_context *ctx, const unsigned char *input,
     return 0;
 }
 
+/*
+ * SHA-512 final digest
+ */
+static const unsigned char sha512_padding[128] = {
+    0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
 int esp_sha512_finish( esp_sha512_context *ctx, unsigned char output[64] )
 {
     int ret;
@@ -499,6 +544,8 @@ int esp_sha512_finish( esp_sha512_context *ctx, unsigned char output[64] )
 
     return ret;
 }
+
+/* ---------------------------------------------- SHA interface Implementation ------------------------------------------------- */
 
 void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
 {

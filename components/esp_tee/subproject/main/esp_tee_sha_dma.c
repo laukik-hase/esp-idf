@@ -20,18 +20,13 @@
 #include "soc/lldesc.h"
 #include "soc/periph_defs.h"
 #include "soc/world_controller_reg.h"
+#include "soc/soc_caps.h"
 #include "xtensa/xtensa_context.h"
 
 #include "esp_tee.h"
+#include "heap/multi_heap.h"
 
-/* Max amount of bytes in a single DMA operation is 4095,
-   for SHA this means that the biggest safe amount of bytes is
-   31 blocks of 128 bytes = 3968
-*/
-#define SOC_SHA_DMA_MAX_BUFFER_SIZE     (3968)
-
-static DRAM_ATTR lldesc_t s_dma_descr_input;
-static DRAM_ATTR lldesc_t s_dma_descr_buf;
+/* ---------------------------------------------- GDMA-LL Implementations ------------------------------------------------- */
 
 static int gdma_start(intptr_t input, intptr_t output)
 {
@@ -57,6 +52,12 @@ void esp_sha_gdma_init(void)
     gdma_ll_tx_reset_channel(&GDMA, 0);
     gdma_ll_rx_reset_channel(&GDMA, 0);
 
+    gdma_ll_tx_enable_data_burst(&GDMA, 0, true);
+    gdma_ll_tx_enable_descriptor_burst(&GDMA, 0, true);
+
+    gdma_ll_rx_enable_data_burst(&GDMA, 0, false);
+    gdma_ll_rx_enable_descriptor_burst(&GDMA, 0, false);
+
     gdma_ll_tx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_SHA, SOC_GDMA_TRIG_PERIPH_SHA0);
     gdma_ll_rx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_SHA, SOC_GDMA_TRIG_PERIPH_SHA0);
 }
@@ -64,28 +65,44 @@ void esp_sha_gdma_init(void)
 //TBD: argument no should be 1(input)
 int esp_sha_dma_start(const lldesc_t *input, const lldesc_t *output)
 {
-#if SOC_GDMA_SUPPORT_EXTMEM
-    int tx_ch_id = 0;
-    int rx_ch_id = 0;
-#endif //SOC_GDMA_SUPPORT_EXTMEM
-
     esp_sha_gdma_init();
 
-    /* Reset channels to ensure a known state */
-    gdma_ll_tx_reset_channel(&GDMA, 0);
+    gdma_ll_tx_disconnect_from_periph(&GDMA, 0);
+    gdma_ll_tx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_SHA, SOC_GDMA_TRIG_PERIPH_SHA0);
+
+    /* Reset RX channel to ensure a known state */
     gdma_ll_rx_reset_channel(&GDMA, 0);
 
-#if SOC_GDMA_SUPPORT_EXTMEM
-    /* An L2 FIFO bigger than 40 bytes is need when accessing external ram */
-    gdma_ll_tx_extend_fifo_size_to(&GDMA, tx_ch_id, 40);
-    gdma_ll_rx_extend_l2_fifo_size_to(&GDMA, rx_ch_id, 40);
-    gdma_ll_tx_set_block_size_psram(&GDMA, tx_ch_id, GDMA_LL_OUT_EXT_MEM_BK_SIZE_16B);
-    gdma_ll_rx_set_block_size_psram(&GDMA, rx_ch_id, GDMA_LL_OUT_EXT_MEM_BK_SIZE_16B);
-#endif //SOC_GDMA_SUPPORT_EXTMEM
+#if SOC_GDMA_SUPPORT_PSRAM
+    gdma_ll_tx_set_block_size_psram(&GDMA, 0, GDMA_LL_EXT_MEM_BK_SIZE_16B);
+    gdma_ll_rx_set_block_size_psram(&GDMA, 0, GDMA_LL_EXT_MEM_BK_SIZE_16B);
+#endif //SOC_GDMA_SUPPORT_PSRAM
 
     gdma_start((intptr_t)input, (intptr_t)output);
 
     return 0;
+}
+
+/* ---------------------------------------------- DMA Implementations ------------------------------------------------- */
+
+/* These are static due to:
+ *  * Must be in DMA capable memory, so stack is not a safe place to put them
+ *  * To avoid having to malloc/free them for every DMA operation
+ */
+static DRAM_ATTR lldesc_t s_dma_descr_input;
+static DRAM_ATTR lldesc_t s_dma_descr_buf;
+
+static bool s_check_dma_capable(const void *p)
+{
+    bool is_capable = false;
+/* TODO: Enable SPIRAM support with TEE
+#if CONFIG_SPIRAM
+    is_capable |= esp_ptr_dma_ext_capable(p);
+#endif
+*/
+    is_capable |= esp_ptr_dma_capable(p);
+
+    return is_capable;
 }
 
 /* Return block size (in bytes) for a given SHA type */
@@ -191,6 +208,7 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
                 const void *buf, uint32_t buf_len, bool is_first_block)
 {
     int ret = 0;
+    unsigned char *dma_cap_buf = NULL;
     int dma_op_num = ( ilen / (SOC_SHA_DMA_MAX_BUFFER_SIZE + 1) ) + 1;
 
     if (buf_len > block_length(sha_type)) {
@@ -204,7 +222,8 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         return 0;
     }
 
-#if 0// (CONFIG_SPIRAM && SOC_PSRAM_DMA_CAPABLE)
+/* TODO: Enable SPIRAM support with TEE
+#if CONFIG_SPIRAM && SOC_PSRAM_DMA_CAPABLE
     if (esp_ptr_external_ram(input)) {
         Cache_WriteBack_Addr((uint32_t)input, ilen);
     }
@@ -212,20 +231,19 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         Cache_WriteBack_Addr((uint32_t)buf, buf_len);
     }
 #endif
-
-#if 0
+*/
     /* Copy to internal buf if buf is in non DMA capable memory */
-    if (!esp_ptr_dma_ext_capable(buf) && !esp_ptr_dma_capable(buf) && (buf_len != 0)) {
-        dma_cap_buf = heap_caps_malloc(sizeof(unsigned char) * buf_len, MALLOC_CAP_8BIT|MALLOC_CAP_D    MA|MALLOC_CAP_INTERNAL);
+    if (!s_check_dma_capable(buf)  && (buf_len != 0)) {
+        dma_cap_buf = tee_heap_malloc(sizeof(unsigned char) * buf_len);
         if (dma_cap_buf == NULL) {
-            ESP_LOGE(TAG, "Failed to allocate buf memory");
+            tee_printf("Failed to allocate memory\n");
             ret = -1;
             goto cleanup;
         }
+        memset(dma_cap_buf, 0x00, buf_len);
         memcpy(dma_cap_buf, buf, buf_len);
         buf = dma_cap_buf;
     }
-#endif
 
     /* The max amount of blocks in a single hardware operation is 2^6 - 1 = 63
        Thus we only do a single DMA input list + dma buf list,
@@ -241,7 +259,7 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         }
 
         ilen -= dma_chunk_len;
-        input += dma_chunk_len;
+        input = (uint8_t *)input + dma_chunk_len;
 
         // Only append buf to the first operation
         buf_len = 0;
