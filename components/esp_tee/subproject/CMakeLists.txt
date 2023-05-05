@@ -15,7 +15,8 @@ if(NOT IDF_TARGET)
         "in by the parent build process.")
 endif()
 
-set(COMPONENTS esp_tee esptool_py partition_table main)
+set(COMPONENTS esp_tee esptool_py partition_table main ${CUSTOM_SECURE_SERVICE_COMPONENT})
+list(APPEND EXTRA_COMPONENT_DIRS ${CUSTOM_SECURE_SERVICE_COMPONENT_DIR})
 set(ESP_TEE_BUILD 1)
 
 # Include sdkconfig.h derived from the parent build.
@@ -30,10 +31,10 @@ idf_build_set_property(__OUTPUT_SDKCONFIG 0)
 
 # NOTE: Helps to analyse the components built for the TEE binary by CMake Graphviz
 idf_build_set_property(__BUILD_COMPONENT_DEPGRAPH_ENABLED 1)
-project(esp_tee)
-
 idf_build_set_property(COMPILE_DEFINITIONS "-DESP_TEE_BUILD=1" APPEND)
 idf_build_set_property(COMPILE_OPTIONS "-fno-stack-protector" APPEND)
+
+project(esp_tee)
 
 if(CONFIG_SECURE_BOOT_V2_ENABLED)
     if(CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES)

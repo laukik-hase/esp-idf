@@ -1,10 +1,15 @@
 idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+idf_build_get_property(custom_secure_service_tbl CUSTOM_SECURE_SERVICE_TBL)
+idf_build_get_property(custom_secure_service_dir CUSTOM_SECURE_SERVICE_COMPONENT_DIR)
+idf_build_get_property(custom_secure_service_component CUSTOM_SECURE_SERVICE_COMPONENT)
 # headers & sources here are compiled into the app, not the esp_tee binary
 # (see subproject/ for the esp_tee binary build files)
 
 if(esp_tee_build)
     # TEE build currently only uses the shared headers.
-    idf_component_register(INCLUDE_DIRS include)
+    idf_component_register(INCLUDE_DIRS include
+                           REQUIRES ${custom_secure_service_component}
+                           )
 else()
     if(CONFIG_SECURE_ENABLE_TEE)
         if(NOT CMAKE_BUILD_EARLY_EXPANSION)
@@ -23,7 +28,9 @@ else()
                      "src/esp_tee_nmi_handler.S")
     endif()
 
-    idf_component_register(INCLUDE_DIRS include SRCS "${srcs}" PRIV_REQUIRES esp_system)
+    idf_component_register(INCLUDE_DIRS include SRCS "${srcs}"
+                           REQUIRES ${custom_secure_service_component}
+                           PRIV_REQUIRES esp_system)
 
     if(CONFIG_SECURE_ENABLE_TEE)
         # make sure the version of _xt_nmi in nmi_app_handler.S is always linked
@@ -53,7 +60,7 @@ set(secure_service_h
     ${CONFIG_DIR}/secure_service.h
     )
 
-execute_process(COMMAND cat ${COMPONENT_DIR}/scripts/secure_service.tbl ${CUSTOM_SECURE_SERVICE_TBL}
+execute_process(COMMAND cat ${COMPONENT_DIR}/scripts/secure_service.tbl ${custom_secure_service_tbl}
                 OUTPUT_FILE secure_service.tbl
                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
                 )
