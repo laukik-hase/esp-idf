@@ -52,33 +52,6 @@ extern esp_tee_config_t esp_tee_app_config;
 #define ESP_TEE_API_MAJOR_VER 1
 #define ESP_TEE_API_MINOR_VER 0
 
-/*
- * Offset for Secure Service APIs.
- */
-typedef enum {
-    TEE_ESP_AES_GDMA_INIT = 1,
-    //TEE_ESP_AES_GDMA_FREE,
-    //TEE_ESP_AES_CRYPT_CBC,
-    //TEE_ESP_AES_CRYPT_CTR,
-    //TEE_ESP_AES_CRYPT_CFB8,
-    //TEE_ESP_AES_CRYPT_CFB128,
-    //TEE_ESP_AES_CRYPT_OFB,
-    //TEE_ESP_AES_CRYPT_ECB,
-    //TEE_INTR_MATRIX_SET,
-    //TEE_TEST_AES_EXAMPLE,
-    TEE_ESP_SHA1_UPDATE = 11,
-    TEE_ESP_SHA1_FINISH,
-    TEE_ESP_SHA256_UPDATE,
-    TEE_ESP_SHA256_FINISH,
-    TEE_ESP_SHA512_UPDATE,
-    TEE_ESP_SHA512_FINISH,
-    TEE_ESP_SHA,
-    //TEE_ESP_HMAC,
-    //TEE_ESP_RANDOM,
-    //TEE_ESP_FILL_RANDOM,
-    TEE_SECURE_SERVICE_MAX,
-} tee_secure_service_t;
-
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
 #include "esp_tee_test.h"
 #endif

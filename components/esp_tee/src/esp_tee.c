@@ -7,7 +7,7 @@
 #include "esp_tee.h"
 #include <stdarg.h>
 #include <sys/lock.h>
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 
 static _lock_t tee_entry_lock;
 

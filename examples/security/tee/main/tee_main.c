@@ -13,7 +13,7 @@
 #include "esp_tee.h"
 #include "esp_tee_test.h"
 #include "aes/esp_aes.h"
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 
 /*
  * Example to show the TEE Secure Service call form non-secure world.

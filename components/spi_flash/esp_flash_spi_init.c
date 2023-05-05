@@ -25,10 +25,6 @@
 #include "esp_rom_spiflash.h"
 #include "bootloader_flash.h"
 
-#ifdef CONFIG_SECURE_ENABLE_TEE
-#include "esp_tee.h"
-#endif
-
 __attribute__((unused)) static const char TAG[] = "spi_flash";
 
 /* This pointer is defined in ROM and extern-ed on targets where CONFIG_SPI_FLASH_ROM_IMPL = y*/
@@ -351,14 +347,9 @@ esp_err_t esp_flash_init_default_chip(void)
     const esp_rom_spiflash_chip_t *legacy_chip = &g_rom_flashchip;
     memspi_host_config_t cfg = ESP_FLASH_HOST_CONFIG_DEFAULT();
 
-    #if CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32C3
-    #if CONFIG_SECURE_ENABLE_TEE
-    cfg.iomux = esp_tee_service_call(1, ESP_TEE_GET_FLASH_GPIO_INFO);
-    #else
-    // Only these chips have efuses for spi pin configuration.
+    #if !CONFIG_IDF_TARGET_ESP32 && !CONFIG_IDF_TARGET_ESP32C2
+    // For esp32s2 spi IOs are configured as from IO MUX by default
     cfg.iomux = esp_rom_efuse_get_flash_gpio_info() == 0 ?  true : false;
-    #endif
-
     #endif
 
     #if CONFIG_ESPTOOLPY_OCT_FLASH

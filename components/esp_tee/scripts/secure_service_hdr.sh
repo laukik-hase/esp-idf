@@ -1,7 +1,7 @@
 #!/bin/sh
 
 secure_service_tbl="$1"        # [in] Path to secure_service.tbl generated in build directory
-secure_service_def_h="$2"      # [out] Path to secure_service_def.h header file
+secure_service_num_h="$2"      # [out] Path to secure_service_num.h header file
 secure_service_dec_h="$3"      # [out] Path to secure_service_dec.h header file
 
 grep -E "^[0-9A-Fa-fXx]+[[:space:]]" "$secure_service_tbl" | sort -n | (
@@ -24,7 +24,7 @@ grep -E "^[0-9A-Fa-fXx]+[[:space:]]" "$secure_service_tbl" | sort -n | (
     printf "\n"
     printf "#define MAX_SECURE_SERVICES\t%s\n" "${total}"
     printf "\n"
-) > "$secure_service_def_h"
+) > "$secure_service_num_h"
 
 grep -E "^[0-9A-Fa-fXx]+[[:space:]]" "$secure_service_tbl" | sort -n | (
     printf "/**\n"

@@ -13,10 +13,6 @@
 #include "esp_secure_boot.h"
 #include "hal/efuse_hal.h"
 
-#ifdef CONFIG_SECURE_ENABLE_TEE
-#include "esp_tee.h"
-#endif
-
 #if CONFIG_IDF_TARGET_ESP32
 #define CRYPT_CNT ESP_EFUSE_FLASH_CRYPT_CNT
 #define WR_DIS_CRYPT_CNT ESP_EFUSE_WR_DIS_FLASH_CRYPT_CNT
@@ -84,17 +80,8 @@ void esp_flash_encryption_init_checks()
  * `PRIV_REQUIRES` entries.
  * Attribute IRAM_ATTR must be specified for the app build.
  */
-//TODO [IDF-7208]: Need to fix build issue around this.
-#if 0 //defined(CONFIG_SECURE_ENABLE_TEE) && !defined(ESP_TEE_BUILD)
 bool IRAM_ATTR esp_flash_encryption_enabled(void)
 {
-    return esp_tee_service_call(1, TEE_ESP_IS_FE_ENABLED);
-}
-#else
-bool IRAM_ATTR esp_flash_encryption_enabled(void)
-{
-    return false;
-
 #ifndef CONFIG_EFUSE_VIRTUAL_KEEP_IN_FLASH
     return efuse_hal_flash_encryption_enabled();
 #else
@@ -115,7 +102,6 @@ bool IRAM_ATTR esp_flash_encryption_enabled(void)
     return enabled;
 #endif // CONFIG_EFUSE_VIRTUAL_KEEP_IN_FLASH
 }
-#endif //CONFIG_SECURE_ENABLE_TEE
 
 void esp_flash_write_protect_crypt_cnt(void)
 {

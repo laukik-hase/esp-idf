@@ -7,7 +7,7 @@
 #include "unity.h"
 #include "esp_tee.h"
 #include "soc/world_controller_reg.h"
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 #include "dummy_service.h"
 
 

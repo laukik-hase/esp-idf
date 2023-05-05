@@ -38,10 +38,6 @@
 
 #include "sha/sha_dma.h"
 
-#if CONFIG_SECURE_ENABLE_TEE
-#include "esp_tee.h"
-#endif
-
 /* Implementation that should never be optimized out by the compiler */
 static void mbedtls_zeroize( void *v, size_t n )
 {
@@ -184,15 +180,6 @@ int mbedtls_internal_sha512_process( mbedtls_sha512_context *ctx, const unsigned
 /*
  * SHA-512 process buffer
  */
-#if CONFIG_SECURE_ENABLE_TEE
-int mbedtls_sha512_update( mbedtls_sha512_context *ctx, const unsigned char *input,
-                               size_t ilen )
-{
-    return esp_tee_service_call(4, TEE_ESP_SHA512_UPDATE,
-                   (uint32_t)ctx, (uint32_t)input,
-                   (uint32_t)ilen);
-}
-#else
 int mbedtls_sha512_update( mbedtls_sha512_context *ctx, const unsigned char *input,
                                size_t ilen )
 {
@@ -254,18 +241,10 @@ int mbedtls_sha512_update( mbedtls_sha512_context *ctx, const unsigned char *inp
 
     return 0;
 }
-#endif //TEE
 
 /*
  * SHA-512 final digest
  */
-#if CONFIG_SECURE_ENABLE_TEE
-int mbedtls_sha512_finish( mbedtls_sha512_context *ctx, unsigned char *output )
-{
-    return esp_tee_service_call(3, TEE_ESP_SHA512_FINISH,
-                   (uint32_t)ctx, (uint32_t)output);
-}
-#else
 static const unsigned char sha512_padding[128] = {
     0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -313,6 +292,4 @@ int mbedtls_sha512_finish( mbedtls_sha512_context *ctx, unsigned char *output )
 
     return ret;
 }
-#endif //TEE
-
 #endif /* MBEDTLS_SHA512_C && MBEDTLS_SHA512_ALT */

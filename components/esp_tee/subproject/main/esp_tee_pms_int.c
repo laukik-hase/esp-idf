@@ -15,7 +15,7 @@
 
 extern void esp_tee_isr(void *args);
 
-IRAM_ATTR char *esp_tee_int_type_to_str(esp_tee_int_t int_type)
+IRAM_ATTR const char *esp_tee_int_type_to_str(esp_tee_int_t int_type)
 {
     switch (int_type) {
     case TEE_IRAM_INT:

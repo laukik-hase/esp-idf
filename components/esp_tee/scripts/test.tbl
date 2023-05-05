@@ -7,3 +7,4 @@
 106         custom      esp_tee_secure_int_test         6
 107         custom      esp_tee_non_secure_int_test     6
 108         custom      esp_tee_test_int_count          6
+109         custom      tee_efuse_reg_read              6

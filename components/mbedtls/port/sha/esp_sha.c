@@ -23,22 +23,8 @@
 #include "sha/sha_block.h"
 #endif
 
-#if CONFIG_SECURE_ENABLE_TEE
-#include "esp_tee.h"
-#endif
-
-#ifndef CONFIG_SECURE_ENABLE_TEE
 static const char *TAG = "esp_sha";
-#endif
 
-#if CONFIG_SECURE_ENABLE_TEE
-void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
-{
-    esp_tee_service_call(5, TEE_ESP_SHA,
-                   (uint32_t)sha_type, (uint32_t)input,
-                   (uint32_t)ilen, (uint32_t)output);
-}
-#else
 void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
 {
     union {
@@ -111,4 +97,3 @@ void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, uns
     ESP_LOGE(TAG, "SHA type %d not supported", (int)sha_type);
     abort();
 }
-#endif //TEE

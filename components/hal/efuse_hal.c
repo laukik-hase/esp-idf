@@ -11,10 +11,6 @@
 #include "hal/assert.h"
 #include "hal/efuse_hal.h"
 #include "esp_attr.h"
-#ifdef CONFIG_SECURE_ENABLE_TEE
-#include "esp_tee.h"
-#endif
-
 
 void efuse_hal_get_mac(uint8_t *mac)
 {
@@ -22,16 +18,6 @@ void efuse_hal_get_mac(uint8_t *mac)
     *((uint16_t*)&mac[4]) = (uint16_t) efuse_ll_get_mac1();
 }
 
-#if defined(CONFIG_SECURE_ENABLE_TEE) && !defined(ESP_TEE_BUILD) && !defined(BOOTLOADER_BUILD)
-IRAM_ATTR uint32_t efuse_hal_chip_revision(void)
-{
-    return esp_tee_service_call(1, TEE_ESP_CHIP_REVISION);
-}
-IRAM_ATTR bool efuse_hal_get_disable_wafer_version_major(void)
-{
-    return esp_tee_service_call(1, TEE_ESP_GET_DIS_WAFER_VER_MJR);
-}
-#else
 IRAM_ATTR uint32_t efuse_hal_chip_revision(void)
 {
     return efuse_hal_get_major_chip_version() * 100 + efuse_hal_get_minor_chip_version();
@@ -41,7 +27,6 @@ IRAM_ATTR bool efuse_hal_get_disable_wafer_version_major(void)
 {
     return efuse_ll_get_disable_wafer_version_major();
 }
-#endif
 
 uint32_t efuse_hal_blk_version(void)
 {

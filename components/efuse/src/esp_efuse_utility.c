@@ -12,7 +12,8 @@
 #include "assert.h"
 #include "sdkconfig.h"
 #include <sys/param.h>
-#ifdef CONFIG_SECURE_ENABLE_TEE
+#if defined(CONFIG_SECURE_ENABLE_TEE) && !defined(BOOTLOADER_BUILD)
+#include "secure_service_num.h"
 #include "esp_tee.h"
 #endif
 
@@ -22,7 +23,7 @@ static const char *TAG = "efuse";
 
 #undef REG_READ
 #define REG_READ(_r) ({                                                  \
-            (esp_tee_service_call((2), (TEE_ESP_EFUSE_REG_READ), (_r))); \
+            (esp_tee_service_call((2), (SS_TEE_EFUSE_REG_READ), (_r))); \
         })
 
 #endif //CONFIG_SECURE_ENABLE_TEE

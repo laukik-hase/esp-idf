@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdarg.h>
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 #include "esp_tee.h"
 #include "esp_err.h"
 

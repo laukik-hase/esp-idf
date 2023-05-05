@@ -32,21 +32,9 @@ static int s_batch_writing_mode = 0;
 
 // Public API functions
 
-#if defined(CONFIG_SECURE_ENABLE_TEE) && !defined(ESP_TEE_BUILD)
-esp_err_t esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, size_t dst_size_bits)
-{
-    return esp_tee_service_call(4, TEE_ESP_EFUSE_READ_FIELD_BLOB, (uint32_t)field, (uint32_t)dst, (uint32_t)dst_size_bits);
-}
-#else
 // read value from EFUSE, writing it into an array
 esp_err_t esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, size_t dst_size_bits)
 {
-#if defined(ESP_TEE_BUILD)
-    if ((field != NULL) && (field[0]->efuse_block >= EFUSE_BLK4)) {
-        return ESP_ERR_INVALID_ARG;
-    }
-#endif
-
     esp_err_t err = ESP_OK;
     if (field == NULL || dst == NULL || dst_size_bits == 0) {
         err = ESP_ERR_INVALID_ARG;
@@ -63,7 +51,6 @@ esp_err_t esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, 
     }
     return err;
 }
-#endif //CONFIG_SECURE_ENABLE_TEE
 
 bool esp_efuse_read_field_bit(const esp_efuse_desc_t *field[])
 {

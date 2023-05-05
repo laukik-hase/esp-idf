@@ -4,12 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <stdarg.h>
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 #include "hal/sha_types.h"
 #include "hal/sha_hal.h"
 #include "esp_tee.h"
 #include "esp_err.h"
 #include "esp_hmac.h"
+#include "esp_efuse.h"
 
 typedef struct {
     uint8_t key_bytes;
@@ -146,45 +147,20 @@ int __wrap_esp_aes_block_operation(int mode, const unsigned char *input, unsigne
             (uint32_t)input, (uint32_t)output);
 }
 
-int __wrap_esp_sha1_update(esp_sha1_context *ctx, const unsigned char *input, size_t ilen)
+void __wrap_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
 {
-    return esp_tee_service_call(4, SS_ESP_SHA1_UPDATE,
-                   (uint32_t)ctx, (uint32_t)input,
-                   (uint32_t)ilen);
+    esp_tee_service_call(3, SS_ESP_SHA_WRITE_DIGEST_STATE, sha_type, digest_state);
 }
 
-int __wrap_esp_sha1_finish(esp_sha1_context *ctx, unsigned char output[20])
+int __wrap_esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
+                const void *buf, uint32_t buf_len, bool is_first_block)
 {
-    return esp_tee_service_call(3, SS_ESP_SHA1_FINISH,
-                   (uint32_t)ctx, (uint32_t)output);
+    return esp_tee_service_call(7, SS_ESP_SHA_DMA, sha_type, input, ilen, buf, buf_len, is_first_block);
 }
 
-int __wrap_esp_sha256_update( esp_sha256_context *ctx, const unsigned char *input,
-                               size_t ilen )
+void __wrap_esp_sha_read_digest_state(esp_sha_type sha_type, void *digest_state)
 {
-    return esp_tee_service_call(4, SS_ESP_SHA256_UPDATE,
-                   (uint32_t)ctx, (uint32_t)input,
-                   (uint32_t)ilen);
-}
-
-int __wrap_esp_sha256_finish( esp_sha256_context *ctx, unsigned char output[32] )
-{
-    return esp_tee_service_call(3, SS_ESP_SHA256_FINISH,
-                   (uint32_t)ctx, (uint32_t)output);
-}
-
-int __wrap_esp_sha512_update( esp_sha512_context *ctx, const unsigned char *input,
-                               size_t ilen )
-{
-    return esp_tee_service_call(4, SS_ESP_SHA512_UPDATE,
-                   (uint32_t)ctx, (uint32_t)input,
-                   (uint32_t)ilen);
-}
-
-int __wrap_esp_sha512_finish( esp_sha512_context *ctx, unsigned char output[64] )
-{
-    return esp_tee_service_call(3, SS_ESP_SHA512_FINISH,
-                   (uint32_t)ctx, (uint32_t)output);
+    esp_tee_service_call(3, SS_ESP_SHA_READ_DIGEST_STATE, sha_type, digest_state);
 }
 
 void __wrap_esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
@@ -192,6 +168,11 @@ void __wrap_esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t il
     esp_tee_service_call(5, SS_ESP_SHA,
                    (uint32_t)sha_type, (uint32_t)input,
                    (uint32_t)ilen, (uint32_t)output);
+}
+
+int __wrap_esp_sha_512_t_init_hash(uint16_t t)
+{
+    return esp_tee_service_call(2, SS_ESP_SHA_512_T_INIT_HASH, (uint16_t)t);
 }
 
 esp_err_t __wrap_esp_tee_hmac_calculate(hmac_key_id_t key_id,
@@ -225,4 +206,34 @@ esp_err_t esp_tee_hmac_calculate(hmac_key_id_t key_id,
     return esp_tee_service_call(6, SS_ESP_TEE_HMAC_CALCULATE, (uint32_t)key_id, (uint32_t)sha_type,
                    (uint32_t)message, (uint32_t)message_len,
                    (uint32_t)hmac);
+}
+
+esp_err_t __wrap_esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, size_t dst_size_bits)
+{
+    return esp_tee_service_call(4, SS_ESP_EFUSE_READ_FIELD_BLOB, (uint32_t)field, (uint32_t)dst, (uint32_t)dst_size_bits);
+}
+
+bool __wrap_esp_efuse_check_secure_version(uint32_t secure_version)
+{
+    return esp_tee_service_call(4, SS_ESP_EFUSE_CHECK_SECURE_VERSION, secure_version);
+}
+
+uint32_t __wrap_efuse_hal_chip_revision(void)
+{
+    return esp_tee_service_call(1, SS_EFUSE_HAL_CHIP_REVISION);
+}
+
+bool __wrap_efuse_hal_get_disable_wafer_version_major(void)
+{
+    return esp_tee_service_call(1, SS_EFUSE_HAL_GET_DISABLE_WAFER_VERSION_MAJOR);
+}
+
+uint32_t __wrap_esp_rom_efuse_get_flash_gpio_info(void)
+{
+    return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_FLASH_GPIO_INFO);
+}
+
+bool __wrap_esp_flash_encryption_enabled(void)
+{
+    return esp_tee_service_call(1, SS_ESP_FLASH_ENCRYPTION_ENABLED);
 }

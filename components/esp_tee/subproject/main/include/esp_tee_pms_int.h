@@ -18,7 +18,7 @@ typedef enum {
     TEE_PERIPH_INT,
 } esp_tee_int_t;
 
-char *esp_tee_int_type_to_str(esp_tee_int_t int_type);
+const char *esp_tee_int_type_to_str(esp_tee_int_t int_type);
 
 void esp_tee_enable_int(esp_tee_int_t int_type);
 

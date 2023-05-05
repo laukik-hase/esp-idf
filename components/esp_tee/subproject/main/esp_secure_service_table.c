@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "stddef.h"
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 #include "secure_service_dec.h"
 
 typedef void (*secure_service_t)(void);

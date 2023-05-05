@@ -16,9 +16,6 @@
 #include "esp_log.h"
 #include "soc/efuse_periph.h"
 #include "sys/param.h"
-#ifdef CONFIG_SECURE_ENABLE_TEE
-#include "esp_tee.h"
-#endif
 
 static __attribute__((unused)) const char *TAG = "efuse";
 
@@ -42,12 +39,6 @@ uint32_t esp_efuse_read_secure_version(void)
     return __builtin_popcount(secure_version & ((1ULL << size) - 1));
 }
 
-#if defined(CONFIG_SECURE_ENABLE_TEE) && !defined(ESP_TEE_BUILD)
-bool esp_efuse_check_secure_version(uint32_t secure_version)
-{
-    return esp_tee_service_call(4, TEE_ESP_EFUSE_CHECK_SECURE_VER, secure_version);
-}
-#else
 bool esp_efuse_check_secure_version(uint32_t secure_version)
 {
     uint32_t sec_ver_hw = esp_efuse_read_secure_version();
@@ -62,7 +53,6 @@ bool esp_efuse_check_secure_version(uint32_t secure_version)
     ESP_FAULT_ASSERT(ret_status == (secure_version >= sec_ver_hw));
     return ret_status;
 }
-#endif //CONFIG_SECURE_ENABLE_TEE
 
 esp_err_t esp_efuse_update_secure_version(uint32_t secure_version)
 {

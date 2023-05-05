@@ -1,0 +1,5 @@
+components/esp_tee/test_apps:
+  enable:
+    - if: IDF_TARGET == "esp32s3"
+      temporary: true
+      reason: TEE only on ESP32S3

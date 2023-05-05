@@ -17,8 +17,13 @@
 #include "esp_tee_hmac.h"
 #include "esp_tee_random.h"
 #include "esp_tee.h"
-#include "secure_service_def.h"
+#include "secure_service_num.h"
 #include "esp_tee_test.h"
+#include "esp_efuse.h"
+#include "hal/efuse_hal.h"
+#include "esp_rom_efuse.h"
+#include "esp_flash_encrypt.h"
+#include "hal/sha_hal.h"
 
 #define ESP_TEE_MAX_INPUT_ARG 10
 
@@ -115,41 +120,30 @@ int _ss_esp_aes_block_operation(int mode, const unsigned char *input, unsigned c
     return esp_aes_block_operation(mode, input, output);
 }
 
-int _ss_esp_sha1_update(esp_sha1_context *ctx, const unsigned char *input, size_t ilen)
+void _ss_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
 {
-    return esp_sha1_update(ctx, input, ilen);
+    sha_hal_write_digest(sha_type, digest_state);
 }
 
-int _ss_esp_sha1_finish(esp_sha1_context *ctx, unsigned char output[20])
+int _ss_esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
+                const void *buf, uint32_t buf_len, bool is_first_block)
 {
-    return esp_sha1_finish(ctx, output);
+    return esp_sha_dma(sha_type, input, ilen, buf, buf_len, is_first_block);
 }
 
-int _ss_esp_sha256_update( esp_sha256_context *ctx, const unsigned char *input,
-                               size_t ilen )
+void _ss_esp_sha_read_digest_state(esp_sha_type sha_type, void *digest_state)
 {
-    return esp_sha256_update(ctx, input, ilen);
-}
-
-int _ss_esp_sha256_finish( esp_sha256_context *ctx, unsigned char output[32] )
-{
-    return esp_sha256_finish(ctx, output);
-}
-
-int _ss_esp_sha512_update( esp_sha512_context *ctx, const unsigned char *input,
-                               size_t ilen )
-{
-    return esp_sha512_update(ctx, input, ilen);
-}
-
-int _ss_esp_sha512_finish( esp_sha512_context *ctx, unsigned char output[64] )
-{
-    return esp_sha512_finish(ctx, output);
+    sha_hal_read_digest(sha_type, digest_state);
 }
 
 void _ss_esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
 {
     esp_sha(sha_type, input, ilen, output);
+}
+
+int _ss_esp_sha_512_t_init_hash(uint16_t t)
+{
+    return esp_sha_512_t_init_hash(t);
 }
 
 esp_err_t _ss_esp_tee_hmac_calculate(hmac_key_id_t key_id,
@@ -175,6 +169,54 @@ void _ss_esp_fill_random(void *buf, size_t len)
 void _ss_tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
 {
     tee_intr_matrix_set(cpu_no, model_num, intr_num);
+}
+
+esp_err_t _ss_esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, size_t dst_size_bits)
+{
+    if ((field != NULL) && (field[0]->efuse_block >= EFUSE_BLK4)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    return esp_efuse_read_field_blob(field, dst, dst_size_bits);
+}
+
+bool _ss_esp_efuse_check_secure_version(uint32_t secure_version)
+{
+    return esp_efuse_check_secure_version(secure_version);
+}
+
+uint32_t _ss_efuse_hal_chip_revision(void)
+{
+    return efuse_hal_chip_revision();
+}
+
+bool _ss_efuse_hal_get_disable_wafer_version_major(void)
+{
+    return efuse_hal_get_disable_wafer_version_major();
+}
+
+uint32_t _ss_esp_rom_efuse_get_flash_gpio_info(void)
+{
+    return esp_rom_efuse_get_flash_gpio_info();
+}
+
+bool _ss_esp_flash_encryption_enabled(void)
+{
+    uint32_t flash_crypt_cnt = 0;
+#ifndef CONFIG_EFUSE_VIRTUAL_KEEP_IN_FLASH
+    flash_crypt_cnt = efuse_ll_get_flash_crypt_cnt();
+#else
+    esp_efuse_read_field_blob(ESP_EFUSE_SPI_BOOT_CRYPT_CNT, &flash_crypt_cnt, ESP_EFUSE_SPI_BOOT_CRYPT_CNT[0]->bit_count);
+#endif
+    /* __builtin_parity is in flash, so we calculate parity inline */
+    bool enabled = false;
+    while (flash_crypt_cnt) {
+        if (flash_crypt_cnt & 1) {
+            enabled = !enabled;
+        }
+        flash_crypt_cnt >>= 1;
+    }
+    return enabled;
 }
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
@@ -218,6 +260,12 @@ int _ss_esp_tee_test_int_count(uint32_t *secure_int_count)
 {
     return esp_tee_test_int_count(secure_int_count);
 }
+
+uint32_t _ss_tee_efuse_reg_read(uint32_t reg)
+{
+    return (*(volatile uint32_t *)(reg));
+}
+
 #endif
 
 /**

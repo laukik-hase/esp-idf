@@ -18,7 +18,8 @@ set(srcs "esp_tee_init.c"
          "heap/heap_tlsf.c"
          "heap/multi_heap.c"
          "esp_tee_panic.c"
-         "esp_tee_efuse.c")
+         )
+
 
 list(APPEND srcs "esp_secure_service_table.c"
                  "esp_secure_services.c")
