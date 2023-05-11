@@ -154,7 +154,7 @@ static void esp_sha_block_mode(esp_sha_type sha_type, const uint8_t *input, uint
 }
 
 static int esp_sha_dma_process(esp_sha_type sha_type, const void *input, uint32_t ilen,
-                                     const void *buf, uint32_t buf_len, bool is_first_block)
+                               const void *buf, uint32_t buf_len, bool is_first_block)
 {
     int ret = 0;
     lldesc_t *dma_descr_head;

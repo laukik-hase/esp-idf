@@ -27,12 +27,13 @@ gptimer_handle_t gptimer = NULL;
 
 volatile uint32_t ns_int_count;
 
-volatile uint32_t* get_ns_int_count(void) {
+volatile uint32_t *get_ns_int_count(void)
+{
     return &ns_int_count;
 }
 
 static bool IRAM_ATTR example_timer_on_alarm_cb(gptimer_handle_t timer,
-                  const gptimer_alarm_event_data_t *edata, void *user_data)
+        const gptimer_alarm_event_data_t *edata, void *user_data)
 {
     BaseType_t high_task_awoken = pdFALSE;
     QueueHandle_t queue = (QueueHandle_t)user_data;
@@ -94,7 +95,7 @@ static void IRAM_ATTR timer_example_evt_task(void *arg)
         } else {
             ESP_LOGW(TAG, "Missed one count event");
         }
-        if(!record) {
+        if (!record) {
             break;
         }
     }
@@ -111,8 +112,9 @@ void timer_test_init(bool for_ns_world)
 
     example_tg_timer_init();
 
-    if(for_ns_world)
+    if (for_ns_world) {
         timer_example_evt_task(NULL);
+    }
 }
 
 void timer_test_deinit(void)

@@ -237,7 +237,7 @@ int esp_sha256_starts( esp_sha256_context *ctx, int is224 )
 }
 
 int esp_sha256_update( esp_sha256_context *ctx, const unsigned char *input,
-                               size_t ilen )
+                       size_t ilen )
 {
     int ret = 0;
     size_t fill;
@@ -429,7 +429,7 @@ int esp_sha_512_t_init_hash(uint16_t t)
 #endif //SOC_SHA_SUPPORT_SHA512_T
 
 int esp_sha512_update( esp_sha512_context *ctx, const unsigned char *input,
-                               size_t ilen )
+                       size_t ilen )
 {
     int ret;
     size_t fill;

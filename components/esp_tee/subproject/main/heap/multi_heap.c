@@ -41,14 +41,14 @@ static void assert_valid_block(const heap_t *heap, const block_header_t *block)
     void *ptr = block_to_ptr(block);
 
     MULTI_HEAP_ASSERT((ptr >= pool) &&
-                    (ptr < pool + heap->pool_size),
-                    (uintptr_t)ptr);
+                      (ptr < pool + heap->pool_size),
+                      (uintptr_t)ptr);
 }
 
 int tee_heap_register(void *start_ptr, size_t size)
 {
     assert(start_ptr);
-    if(size < (tlsf_size() + tlsf_block_size_min() + sizeof(heap_t))) {
+    if (size < (tlsf_size() + tlsf_block_size_min() + sizeof(heap_t))) {
         //Region too small to be a heap.
         return -1;
     }
@@ -57,7 +57,7 @@ int tee_heap_register(void *start_ptr, size_t size)
     size -= sizeof(heap_t);
 
     result->heap_data = tlsf_create_with_pool(start_ptr + sizeof(heap_t), size);
-    if(!result->heap_data) {
+    if (!result->heap_data) {
         return -1;
     }
 
@@ -78,7 +78,7 @@ void *tee_heap_malloc(size_t size)
     }
 
     void *result = tlsf_malloc(tee_heap->heap_data, size);
-    if(result) {
+    if (result) {
         tee_heap->free_bytes -= tlsf_block_size(result);
         tee_heap->free_bytes -= tlsf_alloc_overhead();
         if (tee_heap->free_bytes < tee_heap->minimum_free_bytes) {

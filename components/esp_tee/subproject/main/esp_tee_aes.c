@@ -115,7 +115,7 @@ static void esp_aes_dma_wait_complete(bool use_intr, lldesc_t *output_desc)
 {
     if (use_intr) {
 #if CONFIG_MBEDTLS_AES_USE_INTERRUPT
-        while(intr_flag);
+        while (intr_flag);
 #endif
     }
     aes_hal_wait_done();
@@ -219,11 +219,11 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     bool output_needs_realloc = false;
     int ret = 0;
 
-    if(len == 0) {
+    if (len == 0) {
         tee_printf("Invalid data length!\n");
         return -1;
     }
-    if((stream_bytes != 0) && (stream_out == NULL)) {
+    if ((stream_bytes != 0) && (stream_out == NULL)) {
         tee_printf("Invalid input parameters!\n");
         return -1;
     }
@@ -608,7 +608,7 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
     while (n > 0 && length > 0) {
         if (mode == MBEDTLS_AES_ENCRYPT) {
             iv[n] = *output++ = *input++ ^ iv[n];
-       } else {
+        } else {
             c = *input++;
             *output++ = c ^ iv[n];
             iv[n] = c;

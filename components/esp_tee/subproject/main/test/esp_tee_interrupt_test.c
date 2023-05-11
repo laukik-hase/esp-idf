@@ -21,14 +21,14 @@ int esp_tee_secure_int_test(void)
     psecure_int_count = (uint32_t *)&secure_int_count;
 
     tee_printf("WORLD register value: 0x%x\n",
-         READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+               READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
-    while(secure_int_count < TEE_TEST_INT_COUNT);
+    while (secure_int_count < TEE_TEST_INT_COUNT);
 
     tee_timer_init(0);
 
-    tee_printf("%s Test exit from World %d!\n",__func__,
-         READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+    tee_printf("%s Test exit from World %d!\n", __func__,
+               READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
     return secure_int_count;
 }
@@ -37,25 +37,25 @@ int esp_tee_secure_int_test(void)
 /**
  * Non-Secure interrupt in secure world test.
  */
-int esp_tee_non_secure_int_test(volatile uint32_t* volatile ns_int_count)
+int esp_tee_non_secure_int_test(volatile uint32_t *volatile ns_int_count)
 {
     uint32_t count = 0;
 
     tee_printf("WORLD register value: 0x%x\n",
-         READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+               READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
     count = *ns_int_count;
 
-    while((*ns_int_count <= TEE_TEST_INT_COUNT)) {
+    while ((*ns_int_count <= TEE_TEST_INT_COUNT)) {
 
-        if(*ns_int_count > count) {
+        if (*ns_int_count > count) {
             count = *ns_int_count;
             tee_printf("Interrupt count %d\n", count);
         }
     }
 
-    tee_printf("%s Test exit from World %d!\n",__func__,
-         READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+    tee_printf("%s Test exit from World %d!\n", __func__,
+               READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
     return 0;
 }

@@ -32,7 +32,7 @@ void tee_panic_handler(void *frame)
 {
     /* TBD: Currently just wait for the WDT reset.*/
     tee_printf("Panic handler: wait for WDT reset...\n");
-    while(1);
+    while (1);
 }
 
 static void panic_print_registers(const void *f, int core)

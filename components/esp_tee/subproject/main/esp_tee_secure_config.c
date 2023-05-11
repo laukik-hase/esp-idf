@@ -30,21 +30,21 @@ void esp_tee_world_ctrl_config(uint32_t entry_addr)
 {
     uint32_t cpu = esp_cpu_get_core_id();
 
-    if(cpu == 0) {
+    if (cpu == 0) {
         /* h2l switching: First switching to W1 during boot time. Entry point to IDF. */
-        REG_WRITE(WCL_CORE_0_WORLD_PREPARE_REG, 1<<1);
+        REG_WRITE(WCL_CORE_0_WORLD_PREPARE_REG, 1 << 1);
         REG_WRITE(WCL_CORE_0_WORLD_TRIGGER_ADDR_REG, entry_addr);
         REG_WRITE(WCL_CORE_0_WORLD_UPDATE_REG, 1);
     } else {
         /* h2l switching: First switching to W1 during boot time. Entry point to IDF. */
-        REG_WRITE(WCL_CORE_1_WORLD_PREPARE_REG, 1<<1);
+        REG_WRITE(WCL_CORE_1_WORLD_PREPARE_REG, 1 << 1);
         REG_WRITE(WCL_CORE_1_WORLD_TRIGGER_ADDR_REG, entry_addr);
         REG_WRITE(WCL_CORE_1_WORLD_UPDATE_REG, 1);
     }
 
     asm("memw");
 
-    if(true == wc_boot_init) {
+    if (true == wc_boot_init) {
 
         uint32_t entry_check = 0;
 
@@ -87,15 +87,15 @@ void esp_tee_world_ctrl_config(uint32_t entry_addr)
 
         /* Entry point to W0 TEE image from W1 during secure service call. */
         REG_WRITE(WCL_CORE_0_ENTRY_13_ADDR_REG, (uint32_t) &_world0_entry);
-        entry_check |= (1<<13);
+        entry_check |= (1 << 13);
 
         /* Entry point to secure interrupt handler. */
         REG_WRITE(WCL_CORE_0_ENTRY_12_ADDR_REG, (uint32_t) &_W0_NMIExceptionVector);
-        entry_check |= (1<<12);
+        entry_check |= (1 << 12);
 
         /* Entry point to non-secure interrupt handler. */
         REG_WRITE(WCL_CORE_0_ENTRY_11_ADDR_REG, (uint32_t) &_w0_lowint1_context_restore);
-        entry_check |= (1<<11);
+        entry_check |= (1 << 11);
 
         REG_WRITE(WCL_CORE_0_ENTRY_CHECK_REG, entry_check);
         asm("memw");
@@ -106,15 +106,15 @@ void esp_tee_world_ctrl_config(uint32_t entry_addr)
 
         /* Entry point to W0 TEE image from W1 during secure service call. */
         REG_WRITE(WCL_CORE_1_ENTRY_13_ADDR_REG, (uint32_t) &_world0_entry);
-        entry_check = (1<<13);
+        entry_check = (1 << 13);
 
         /* Entry point to secure interrupt handler. */
         REG_WRITE(WCL_CORE_1_ENTRY_12_ADDR_REG, (uint32_t) &_W0_NMIExceptionVector);
-        entry_check |= (1<<12);
+        entry_check |= (1 << 12);
 
         /* Entry point to non-secure interrupt handler. */
         REG_WRITE(WCL_CORE_1_ENTRY_11_ADDR_REG, (uint32_t) &_w0_lowint1_context_restore);
-        entry_check |= (1<<11);
+        entry_check |= (1 << 11);
 
         REG_WRITE(WCL_CORE_1_ENTRY_CHECK_REG, entry_check);
         asm("memw");
@@ -318,7 +318,7 @@ void esp_tee_pms_pif_config(void)
         REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_8_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_5,
                       (DR_REG_GDMA_BASE >> 2));
         REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_9_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_6,
-                      ((DR_REG_GDMA_BASE+0xC0) >> 2));
+                      ((DR_REG_GDMA_BASE + 0xC0) >> 2));
 
         /* Region access configuration: */
         REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_2_REG,
@@ -331,7 +331,7 @@ void esp_tee_pms_pif_config(void)
         REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_8_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_5,
                       (DR_REG_GDMA_BASE >> 2));
         REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_9_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_6,
-                      ((DR_REG_GDMA_BASE+0xC0) >> 2));
+                      ((DR_REG_GDMA_BASE + 0xC0) >> 2));
 
         /* Region access configuration: */
         REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_2_REG,
@@ -339,22 +339,22 @@ void esp_tee_pms_pif_config(void)
     }
 
     {
-      /* Also need to restrict all non-secure DMA peripheral access to secure SRAM.
-       * since IRAM is not accessible to DMA, only TEE data region access needs to be restricted.
-       */
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_SPI2_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_SPI2_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_SPI3_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_SPI3_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_UHCI0_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_UHCI0_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_I2S0_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_I2S0_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_I2S1_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_I2S1_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_MAC_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_MAC_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_BACKUP_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_BACKUP_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_ADC_DAC_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_ADC_DAC_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_RMT_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_RMT_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_LCD_CAM_PMS_CONSTRAIN_0_REG, SENSITIVE_DMA_APBPERI_LCD_CAM_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_USB_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_USB_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_LC_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_LC_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
-       REG_SET_FIELD(SENSITIVE_DMA_APBPERI_SDIO_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_SDIO_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        /* Also need to restrict all non-secure DMA peripheral access to secure SRAM.
+         * since IRAM is not accessible to DMA, only TEE data region access needs to be restricted.
+         */
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_SPI2_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_SPI2_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_SPI3_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_SPI3_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_UHCI0_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_UHCI0_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_I2S0_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_I2S0_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_I2S1_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_I2S1_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_MAC_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_MAC_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_BACKUP_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_BACKUP_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_ADC_DAC_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_ADC_DAC_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_RMT_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_RMT_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_LCD_CAM_PMS_CONSTRAIN_0_REG, SENSITIVE_DMA_APBPERI_LCD_CAM_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_USB_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_USB_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_LC_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_LC_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
+        REG_SET_FIELD(SENSITIVE_DMA_APBPERI_SDIO_PMS_CONSTRAIN_1_REG, SENSITIVE_DMA_APBPERI_SDIO_PMS_CONSTRAIN_SRAM_PMS_0, 0b00);
     }
 
     /** Interrupt Matrix **/

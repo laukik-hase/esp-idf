@@ -11,24 +11,24 @@
 
 uint32_t __attribute__((__noinline__)) esp_tee_service_add (uint32_t a, uint32_t b)
 {
-    tee_printf("%s %d\n",__func__, __LINE__);
+    tee_printf("%s %d\n", __func__, __LINE__);
     return (a + b);
 }
 
 uint32_t __attribute__((__noinline__)) esp_tee_service_sub (uint32_t a, uint32_t b)
 {
-    tee_printf("%s %d\n",__func__, __LINE__);
+    tee_printf("%s %d\n", __func__, __LINE__);
     return (a - b);
 }
 
 uint32_t __attribute__((__noinline__)) esp_tee_service_mul (uint32_t a, uint32_t b)
 {
-    tee_printf("%s %d\n",__func__, __LINE__);
+    tee_printf("%s %d\n", __func__, __LINE__);
     return (a * b);
 }
 
 uint32_t __attribute__((__noinline__)) esp_tee_service_div (uint32_t a, uint32_t b)
 {
-    tee_printf("%s %d\n",__func__, __LINE__);
+    tee_printf("%s %d\n", __func__, __LINE__);
     return (a / b);
 }

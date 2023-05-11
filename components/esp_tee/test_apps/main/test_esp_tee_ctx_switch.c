@@ -54,10 +54,10 @@ TEST_CASE("Test multiple calls to sample app (basic services)", "[esp_tee]")
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_MESSAGE((world == 2), "Current world is not W1");
 
-    for(int i = 0; i <= 1024; i++) {
-        val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_ADD, i, i+1);
+    for (int i = 0; i <= 1024; i++) {
+        val = esp_tee_service_call(3, TEE_TEST_SEC_SRV_ADD, i, i + 1);
         world |= READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
-        TEST_ASSERT_EQUAL_UINT32((2*i+1), val);
+        TEST_ASSERT_EQUAL_UINT32((2 * i + 1), val);
         TEST_ASSERT_MESSAGE((world == 2), "Sample app world switch failed");
     }
 }

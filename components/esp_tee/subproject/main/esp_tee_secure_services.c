@@ -28,50 +28,48 @@ extern uint32_t w1_rtn;
 
 static bool _pms_isr_init[CONFIG_SOC_CPU_CORES_NUM];
 
-void (*const tee_secure_service_table[])(void) =
-{
+void (*const tee_secure_service_table[])(void) = {
     NULL,
-    (void (*)(void))&esp_aes_gdma_init,
-    (void (*)(void))&esp_aes_gdma_free,
-    (void (*)(void))&esp_aes_crypt_cbc,
-    (void (*)(void))&esp_aes_crypt_ctr,
-    (void (*)(void))&esp_aes_crypt_cfb8,
-    (void (*)(void))&esp_aes_crypt_cfb128,
-    (void (*)(void))&esp_aes_crypt_ofb,
-    (void (*)(void))&esp_aes_crypt_ecb,
-    (void (*)(void))&tee_intr_matrix_set,
-    (void (*)(void))&esp_aes_block_operation,
-    (void (*)(void))&esp_sha1_update,
-    (void (*)(void))&esp_sha1_finish,
-    (void (*)(void))&esp_sha256_update,
-    (void (*)(void))&esp_sha256_finish,
-    (void (*)(void))&esp_sha512_update,
-    (void (*)(void))&esp_sha512_finish,
-    (void (*)(void))&esp_sha,
-    (void (*)(void))&esp_tee_hmac_calculate,
-    (void (*)(void))&esp_random,
-    (void (*)(void))&esp_fill_random,
-    (void (*)(void))&esp_efuse_read_field_blob,
-    (void (*)(void))&esp_efuse_check_secure_version,
-    (void (*)(void))&efuse_hal_chip_revision,
-    (void (*)(void))&efuse_hal_get_disable_wafer_version_major,
-    (void (*)(void))&esp_efuse_get_flash_gpio_info,
+    (void (*)(void)) &esp_aes_gdma_init,
+    (void (*)(void)) &esp_aes_gdma_free,
+    (void (*)(void)) &esp_aes_crypt_cbc,
+    (void (*)(void)) &esp_aes_crypt_ctr,
+    (void (*)(void)) &esp_aes_crypt_cfb8,
+    (void (*)(void)) &esp_aes_crypt_cfb128,
+    (void (*)(void)) &esp_aes_crypt_ofb,
+    (void (*)(void)) &esp_aes_crypt_ecb,
+    (void (*)(void)) &tee_intr_matrix_set,
+    (void (*)(void)) &esp_aes_block_operation,
+    (void (*)(void)) &esp_sha1_update,
+    (void (*)(void)) &esp_sha1_finish,
+    (void (*)(void)) &esp_sha256_update,
+    (void (*)(void)) &esp_sha256_finish,
+    (void (*)(void)) &esp_sha512_update,
+    (void (*)(void)) &esp_sha512_finish,
+    (void (*)(void)) &esp_sha,
+    (void (*)(void)) &esp_tee_hmac_calculate,
+    (void (*)(void)) &esp_random,
+    (void (*)(void)) &esp_fill_random,
+    (void (*)(void)) &esp_efuse_read_field_blob,
+    (void (*)(void)) &esp_efuse_check_secure_version,
+    (void (*)(void)) &efuse_hal_chip_revision,
+    (void (*)(void)) &efuse_hal_get_disable_wafer_version_major,
+    (void (*)(void)) &esp_efuse_get_flash_gpio_info,
 //    (void (*)(void))&esp_flash_encryption_enabled,
 };
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
-void (*const tee_test_service_table[])(void) =
-{
+void (*const tee_test_service_table[])(void) = {
     NULL,
-    (void (*)(void))&esp_tee_service_add,
-    (void (*)(void))&esp_tee_service_sub,
-    (void (*)(void))&esp_tee_service_mul,
-    (void (*)(void))&esp_tee_service_div,
-    (void (*)(void))&tee_timer_init,
-    (void (*)(void))&esp_tee_secure_int_test,
-    (void (*)(void))&esp_tee_non_secure_int_test,
-    (void (*)(void))&esp_tee_test_int_count,
-    (void (*)(void))&tee_esp_efuse_reg_read,
+    (void (*)(void)) &esp_tee_service_add,
+    (void (*)(void)) &esp_tee_service_sub,
+    (void (*)(void)) &esp_tee_service_mul,
+    (void (*)(void)) &esp_tee_service_div,
+    (void (*)(void)) &tee_timer_init,
+    (void (*)(void)) &esp_tee_secure_int_test,
+    (void (*)(void)) &esp_tee_non_secure_int_test,
+    (void (*)(void)) &esp_tee_test_int_count,
+    (void (*)(void)) &tee_esp_efuse_reg_read,
 };
 #endif
 
@@ -93,9 +91,9 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
         _pms_isr_init[core] = 1;
     }
 
-    if(argc > ESP_TEE_MAX_INPUT_ARG) {
+    if (argc > ESP_TEE_MAX_INPUT_ARG) {
         tee_printf("Input arguments overflow! Receved %d, Permitted %d \n",
-                    argc, ESP_TEE_MAX_INPUT_ARG);
+                   argc, ESP_TEE_MAX_INPUT_ARG);
         ret = -1;
         goto return_to_w1;
     }
@@ -104,8 +102,8 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     argc--;
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
-    if(!(sid > TEE_TEST_SERVICE_BASE && sid < TEE_TEST_SERVICE_MAX) &&
-       !(sid > TEE_SECURE_SERVICE_BASE && sid < TEE_SECURE_SERVICE_MAX)) {
+    if (!(sid > TEE_TEST_SERVICE_BASE && sid < TEE_TEST_SERVICE_MAX) &&
+            !(sid > TEE_SECURE_SERVICE_BASE && sid < TEE_SECURE_SERVICE_MAX)) {
         tee_printf("Invalid Service ID!!\n");
         ret = -1;
         va_end(ap);
@@ -113,15 +111,15 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     }
 
     uint32_t sid_index = (sid > TEE_TEST_SERVICE_BASE) ? (sid % TEE_TEST_SERVICE_BASE)
-                   : (sid % TEE_SECURE_SERVICE_BASE);
+                         : (sid % TEE_SECURE_SERVICE_BASE);
 
-    if(sid > TEE_TEST_SERVICE_BASE) {
+    if (sid > TEE_TEST_SERVICE_BASE) {
         fp_secure_service = (void *)tee_test_service_table[sid_index];
     } else {
         fp_secure_service = (void *)tee_secure_service_table[sid_index];
     }
 #else
-    if(!(sid > TEE_SECURE_SERVICE_BASE && sid < TEE_SECURE_SERVICE_MAX)) {
+    if (!(sid > TEE_SECURE_SERVICE_BASE && sid < TEE_SECURE_SERVICE_MAX)) {
         tee_printf("Invalid Service ID!\n");
         ret = -1;
         va_end(ap);
@@ -136,8 +134,8 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
 //    tee_printf("WORLD register value: 0x%x\n",
 //         READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
-    for(int i = 0; (i<argc); i++) {
-       argv[i] = va_arg(ap, uint32_t);
+    for (int i = 0; (i < argc); i++) {
+        argv[i] = va_arg(ap, uint32_t);
     }
     argp = &argv[0];
 
@@ -199,7 +197,7 @@ return_to_w1:
 
     /* Keep all the interrupt silent during context switch process. */
     uint32_t r1, r2;
-    r1=r2=0;
+    r1 = r2 = 0;
     asm volatile(
         "rsr %1, PS \n\t" \
         "movi %2, "XTSTR(PS_INTLEVEL_MASK)" \n\t" \

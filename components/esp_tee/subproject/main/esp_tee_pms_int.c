@@ -17,74 +17,74 @@ extern void esp_tee_isr(void *args);
 
 IRAM_ATTR char *esp_tee_int_type_to_str(esp_tee_int_t int_type)
 {
-    switch(int_type) {
-        case TEE_IRAM_INT:
-            return "IRAM";
-        case TEE_DRAM_INT:
-            return "DRAM";
-        case TEE_FLASH_ICACHE_INT:
-            return "Flash Icache";
-        case TEE_FLASH_DCACHE_INT:
-            return "Flash Dcache";
-        case TEE_RTC_INT:
-            return "RTC";
-        case TEE_PERIPH_INT:
-            return "Peripheral";
-        default:
-            return "Invalid";
+    switch (int_type) {
+    case TEE_IRAM_INT:
+        return "IRAM";
+    case TEE_DRAM_INT:
+        return "DRAM";
+    case TEE_FLASH_ICACHE_INT:
+        return "Flash Icache";
+    case TEE_FLASH_DCACHE_INT:
+        return "Flash Dcache";
+    case TEE_RTC_INT:
+        return "RTC";
+    case TEE_PERIPH_INT:
+        return "Peripheral";
+    default:
+        return "Invalid";
     }
 }
 
 IRAM_ATTR void esp_tee_enable_int(esp_tee_int_t int_type)
 {
-    switch(int_type) {
-        case TEE_IRAM_INT:
-            permc_ll_iram_enable_int(PERMC_CORE_0);
-            break;
-        case TEE_DRAM_INT:
-            permc_ll_dram_enable_int(PERMC_CORE_0);
-            break;
-        case TEE_FLASH_ICACHE_INT:
-            permc_ll_flash_icache_enable_int(PERMC_CORE_0);
-            break;
-        case TEE_FLASH_DCACHE_INT:
-            permc_ll_flash_dcache_enable_int(PERMC_CORE_0);
-            break;
-        case TEE_RTC_INT:
-        case TEE_PERIPH_INT:
-            permc_ll_pif_enable_int(PERMC_CORE_0);
-            break;
-        default:
-            break;
+    switch (int_type) {
+    case TEE_IRAM_INT:
+        permc_ll_iram_enable_int(PERMC_CORE_0);
+        break;
+    case TEE_DRAM_INT:
+        permc_ll_dram_enable_int(PERMC_CORE_0);
+        break;
+    case TEE_FLASH_ICACHE_INT:
+        permc_ll_flash_icache_enable_int(PERMC_CORE_0);
+        break;
+    case TEE_FLASH_DCACHE_INT:
+        permc_ll_flash_dcache_enable_int(PERMC_CORE_0);
+        break;
+    case TEE_RTC_INT:
+    case TEE_PERIPH_INT:
+        permc_ll_pif_enable_int(PERMC_CORE_0);
+        break;
+    default:
+        break;
     }
 }
 
 IRAM_ATTR void esp_tee_clear_and_reenable_int(int core, esp_tee_int_t int_type)
 {
-    switch(int_type) {
-        case TEE_IRAM_INT:
-            permc_ll_iram_clear_int(core);
-            permc_ll_iram_enable_int(core);
-            break;
-        case TEE_DRAM_INT:
-            permc_ll_dram_clear_int(core);
-            permc_ll_dram_enable_int(core);
-            break;
-        case TEE_FLASH_ICACHE_INT:
-            permc_ll_flash_icache_clear_int(core);
-            permc_ll_flash_icache_enable_int(core);
-            break;
-        case TEE_FLASH_DCACHE_INT:
-            permc_ll_flash_dcache_clear_int(core);
-            permc_ll_flash_dcache_enable_int(core);
-            break;
-        case TEE_RTC_INT:
-        case TEE_PERIPH_INT:
-            permc_ll_pif_clear_int(core);
-            permc_ll_pif_enable_int(core);
-            break;
-        default:
-            break;
+    switch (int_type) {
+    case TEE_IRAM_INT:
+        permc_ll_iram_clear_int(core);
+        permc_ll_iram_enable_int(core);
+        break;
+    case TEE_DRAM_INT:
+        permc_ll_dram_clear_int(core);
+        permc_ll_dram_enable_int(core);
+        break;
+    case TEE_FLASH_ICACHE_INT:
+        permc_ll_flash_icache_clear_int(core);
+        permc_ll_flash_icache_enable_int(core);
+        break;
+    case TEE_FLASH_DCACHE_INT:
+        permc_ll_flash_dcache_clear_int(core);
+        permc_ll_flash_dcache_enable_int(core);
+        break;
+    case TEE_RTC_INT:
+    case TEE_PERIPH_INT:
+        permc_ll_pif_clear_int(core);
+        permc_ll_pif_enable_int(core);
+        break;
+    default:
+        break;
     }
 }
 
@@ -115,19 +115,19 @@ IRAM_ATTR esp_tee_int_t esp_tee_get_int_status(int core)
 IRAM_ATTR uint32_t esp_tee_get_fault_addr(int core, esp_tee_int_t int_type)
 {
     switch (int_type) {
-        case TEE_IRAM_INT:
-            return permc_ll_iram_get_fault_addr(core);
-        case TEE_DRAM_INT:
-            return permc_ll_dram_get_fault_addr(core);
-        case TEE_FLASH_ICACHE_INT:
-            return permc_ll_flash_icache_get_fault_addr(core);
-        case TEE_FLASH_DCACHE_INT:
-            return permc_ll_flash_dcache_get_fault_addr(core);
-        case TEE_RTC_INT:
-        case TEE_PERIPH_INT:
-            return permc_ll_pif_get_fault_addr(core);
-        default:
-            return 0xFFFFFFFF;
+    case TEE_IRAM_INT:
+        return permc_ll_iram_get_fault_addr(core);
+    case TEE_DRAM_INT:
+        return permc_ll_dram_get_fault_addr(core);
+    case TEE_FLASH_ICACHE_INT:
+        return permc_ll_flash_icache_get_fault_addr(core);
+    case TEE_FLASH_DCACHE_INT:
+        return permc_ll_flash_dcache_get_fault_addr(core);
+    case TEE_RTC_INT:
+    case TEE_PERIPH_INT:
+        return permc_ll_pif_get_fault_addr(core);
+    default:
+        return 0xFFFFFFFF;
     }
 }
 

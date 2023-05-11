@@ -51,7 +51,7 @@ void esp_aes_gdma_free(void)
     gdma_ll_tx_disconnect_from_periph(&GDMA, 0);
     gdma_ll_rx_disconnect_from_periph(&GDMA, 0);
 
-   /* TBD: free interrupt */
+    /* TBD: free interrupt */
 
     // disable gdma clock
     gdma_ll_enable_clock(&GDMA, false);
@@ -82,7 +82,7 @@ int esp_aes_dma_start(const lldesc_t *input, const lldesc_t *output)
 
 void esp_aes_dma_free(void)
 {
-        esp_aes_gdma_free();
+    esp_aes_gdma_free();
 }
 
 bool esp_aes_dma_done(const lldesc_t *output)

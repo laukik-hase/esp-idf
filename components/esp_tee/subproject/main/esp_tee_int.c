@@ -18,11 +18,11 @@ typedef void (*xt_handler)(void *);
 /* Handler table is in xtensa_intr_asm.S */
 
 typedef struct xt_handler_table_entry {
-    void * handler;
-    void * arg;
+    void *handler;
+    void *arg;
 } xt_handler_table_entry;
 
-extern xt_handler_table_entry _xt_interrupt_table[TEE_MAX_INTR_SOURCE*portNUM_PROCESSORS];
+extern xt_handler_table_entry _xt_interrupt_table[TEE_MAX_INTR_SOURCE * portNUM_PROCESSORS];
 
 static uint32_t protected_sources[4];
 
@@ -45,7 +45,7 @@ void tee_protect_isr_source(int source)
 /**
  * Default handler for unhandled interrupts.
  */
-void xt_unhandled_interrupt(void * arg)
+void xt_unhandled_interrupt(void *arg)
 {
     tee_printf("Unhandled interrupt %d on cpu %d!\n", (int)arg, esp_cpu_get_core_id());
 }
@@ -56,7 +56,7 @@ void xt_unhandled_interrupt(void * arg)
  */
 static void _intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
 {
-    if(cpu_no == 0){
+    if (cpu_no == 0) {
         REG_WRITE((INTERRUPT_CORE0_MAC_INTR_MAP_REG + (model_num << 2)), intr_num);
     } else {
 #if portNUM_PROCESSORS > 1
@@ -74,8 +74,9 @@ void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
         return;
     }
 
-    if(intr_num == TEE_SECURE_INUM)
+    if (intr_num == TEE_SECURE_INUM) {
         return;
+    }
 
     _intr_matrix_set(cpu_no, model_num, intr_num);
 }
@@ -86,15 +87,16 @@ void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
  * invoked. The function returns the address of the previous handler.
  * On error, it returns 0.
  */
-static xt_handler tee_set_interrupt_handler(void * arg)
+static xt_handler tee_set_interrupt_handler(void *arg)
 {
-    xt_handler_table_entry * entry;
+    xt_handler_table_entry *entry;
     xt_handler               old;
-    vector_desc_t *vd=(vector_desc_t*)arg;
+    vector_desc_t *vd = (vector_desc_t *)arg;
     int source = vd->source;
 
-    if( source < 0 || source >= ETS_MAX_INTR_SOURCE )
-        return 0;       /* invalid interrupt source */
+    if ( source < 0 || source >= ETS_MAX_INTR_SOURCE ) {
+        return 0;    /* invalid interrupt source */
+    }
 
     /* Convert exception number to _xt_exception_table name */
     source = source * portNUM_PROCESSORS + esp_cpu_get_core_id();
@@ -105,10 +107,9 @@ static xt_handler tee_set_interrupt_handler(void * arg)
     if (vd->isr) {
         entry->handler = vd->isr;
         entry->arg     = vd->arg;
-    }
-    else {
+    } else {
         entry->handler = &xt_unhandled_interrupt;
-        entry->arg     = (void*)source;
+        entry->arg     = (void *)source;
     }
 
     return ((old == &xt_unhandled_interrupt) ? 0 : old);

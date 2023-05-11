@@ -11,7 +11,7 @@
 
 extern void timer_test_init(bool for_ns_world);
 extern void timer_test_deinit(void);
-extern volatile uint32_t * get_ns_int_count(void);
+extern volatile uint32_t *get_ns_int_count(void);
 
 
 TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
@@ -40,7 +40,7 @@ TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
      * and resume this loop and wait for the next secure timer interrupt.
      * CPU will wait for TEE_TEST_INT_COUNT number of secure interrupts.
      */
-      while(lsecure_int_count < TEE_TEST_INT_COUNT);
+    while (lsecure_int_count < TEE_TEST_INT_COUNT);
 
     /* After waiting for TEE_TEST_INT_COUNT secure interrupt,
      * disable the secure timer and assert the test status.
@@ -55,8 +55,8 @@ TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
     TEST_ASSERT_EQUAL_UINT32(TEE_TEST_INT_COUNT, lsecure_int_count);
 
     printf("WORLD register value:IRAM 0x%x DRAM 0x%x\n",
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
 }
 
 TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][interrupt]")
@@ -74,14 +74,14 @@ TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][interrupt]")
     printf("Return from Secure World.\n");
 
     printf("WORLD register value:IRAM 0x%x DRAM 0x%x\n",
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
 }
 
 TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][interrupt]")
 {
     uint32_t val, world;
-    volatile uint32_t* volatile lns_int_count;
+    volatile uint32_t *volatile lns_int_count;
 
     world = READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG);
     TEST_ASSERT_MESSAGE((world == 2), "Current world is not W1");
@@ -110,8 +110,8 @@ TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][interrupt]")
     printf("Return from Secure World.\n");
 
     printf("WORLD register value:IRAM 0x%x DRAM 0x%x\n",
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
 
     /* CPU return from the secure world. Disabled the timer. */
     timer_test_deinit();
@@ -129,8 +129,8 @@ TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[esp_tee][interrupt]
     timer_test_init(true);
 
     printf("WORLD register value:IRAM 0x%x DRAM 0x%x\n",
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
-        (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG),
+           (unsigned int)READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
 
     /* Disabled the timer. */
     timer_test_deinit();

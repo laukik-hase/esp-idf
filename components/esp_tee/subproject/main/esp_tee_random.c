@@ -13,7 +13,7 @@
 
 #if defined CONFIG_IDF_TARGET_ESP32S3
 #define APB_CYCLE_WAIT_NUM (1778) /* If APB clock is 80 MHz, maximum sampling frequency is around 45 KHz*/
-                                  /* 45 KHz reading frequency is the maximum we have tested so far on S3 */
+/* 45 KHz reading frequency is the maximum we have tested so far on S3 */
 #else
 #define APB_CYCLE_WAIT_NUM (16)
 #endif
@@ -54,7 +54,7 @@ uint32_t IRAM_ATTR esp_random(void)
 
 int esp_fill_random(void *buf, size_t len)
 {
-    if(buf == NULL) {
+    if (buf == NULL) {
         return -1;
     }
 
