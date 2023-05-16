@@ -6,11 +6,42 @@ config SECURE_ENABLE_TEE
             This configuration enables the Trusted Execution Environment (TEE) feature for the ESP32-S3 SoC,
             based on the World Controller and Permission Controller peripherals.
 
-config SECURE_TEE_DEBUG_MODE_ENABLE
+config SECURE_TEE_DEBUG_MODE
     bool "ESP-TEE: Enable Debug Mode"
+    default y
     depends on SECURE_ENABLE_TEE
     help
             This configuration enables the logging from the TEE module.
+
+choice SECURE_TEE_LOG_LEVEL
+    bool "ESP-TEE log verbosity"
+    default SECURE_TEE_LOG_LEVEL_WARN
+    depends on SECURE_TEE_DEBUG_MODE
+    help
+        Specify how much output to see in ESP-TEE logs.
+
+    config SECURE_TEE_LOG_LEVEL_NONE
+        bool "No output"
+    config SECURE_TEE_LOG_LEVEL_ERROR
+        bool "Error"
+    config SECURE_TEE_LOG_LEVEL_WARN
+        bool "Warning"
+    config SECURE_TEE_LOG_LEVEL_INFO
+        bool "Info"
+    config SECURE_TEE_LOG_LEVEL_DEBUG
+        bool "Debug"
+    config SECURE_TEE_LOG_LEVEL_VERBOSE
+        bool "Verbose"
+endchoice
+
+config SECURE_TEE_LOG_LEVEL
+    int
+    default 0 if SECURE_TEE_LOG_LEVEL_NONE || !SECURE_TEE_DEBUG_MODE
+    default 1 if SECURE_TEE_LOG_LEVEL_ERROR
+    default 2 if SECURE_TEE_LOG_LEVEL_WARN
+    default 3 if SECURE_TEE_LOG_LEVEL_INFO
+    default 4 if SECURE_TEE_LOG_LEVEL_DEBUG
+    default 5 if SECURE_TEE_LOG_LEVEL_VERBOSE
 
 config SECURE_TEE_TEST_MODE_ENABLE
     bool "ESP-TEE: Enable Test Mode"

@@ -78,6 +78,7 @@ void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num);
 #include "private/esp_tee_app.h"
 #else
 #include "private/esp_tee_binary.h"
+#include "esp_log.h"
 #endif
 
 /* Offsets of some values in esp_tee_config_t that are used by assembly code */

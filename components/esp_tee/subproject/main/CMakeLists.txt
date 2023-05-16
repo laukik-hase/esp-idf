@@ -1,28 +1,35 @@
 cmake_minimum_required(VERSION 3.16)
 
-set(srcs "esp_tee_init.c"
+# TEE-system related sources
+set(srcs "esp_log.c"
+         "esp_tee_init.c"
+         "esp_tee_int.c"
+         "esp_tee_panic.c"
+         "esp_tee_pms_int.c"
          "esp_tee_secure_config.c"
          "esp_tee_secure_entry.S"
          "esp_tee_vector.S"
-         "esp_tee_secure_timer.c"
-         "xtensa_intr_asm.S"
-         "esp_tee_pms_int.c"
-         "esp_tee_int.c"
-         "esp_tee_aes.c"
-         "esp_tee_aes_gdma_impl.c"
-         "esp_tee_example.c"
-         "esp_tee_sha.c"
-         "esp_tee_sha_dma.c"
-         "esp_tee_hmac.c"
-         "esp_tee_random.c"
-         "heap/heap_tlsf.c"
-         "heap/multi_heap.c"
-         "esp_tee_panic.c"
-         )
+         "xtensa_intr_asm.S")
 
+# Custom heap implementation for TEE
+list(APPEND srcs "heap/heap_tlsf.c"
+                 "heap/multi_heap.c")
 
+# Supported crypto peripherals with TEE
+list(APPEND srcs "esp_tee_aes.c"
+                 "esp_tee_aes_gdma_impl.c"
+                 "esp_tee_hmac.c"
+                 "esp_tee_sha.c"
+                 "esp_tee_sha_dma.c"
+                 "esp_tee_random.c")
+
+# TEE Secure service call management
 list(APPEND srcs "esp_secure_service_table.c"
                  "esp_secure_services.c")
+
+# Helper source files for example and component tests
+list(APPEND srcs "esp_tee_example.c"
+                 "esp_tee_secure_timer.c")
 
 if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
     list(APPEND srcs "test/esp_tee_test_app.c"

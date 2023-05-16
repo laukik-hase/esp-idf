@@ -6,8 +6,10 @@
 #pragma once
 #include "esp_tee.h"
 #include "heap_tlsf.h"
+#include "esp_rom_sys.h"
 
-#define printf tee_printf
+/* NOTE: Definition of printf used in heap_tlsf.c */
+#define printf  (esp_rom_printf)
 
 /* multi_heap is a heap implementation for handling multiple
    heterogenous heaps in a single program.

@@ -106,10 +106,3 @@ void esp_tee_init(uint32_t w1_entry_addr)
     /* Switch to non-secure world and launch App. */
     (*entry)();
 }
-
-#ifndef CONFIG_SECURE_TEE_DEBUG_MODE_ENABLE
-int tee_printf(const char *fmt, ...)
-{
-    return 0;
-}
-#endif

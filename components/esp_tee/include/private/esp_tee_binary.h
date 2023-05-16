@@ -76,28 +76,6 @@ int esp_tee_service_dispatcher(int argc, va_list ap);
  */
 uint32_t tee_timer_init(uint32_t enable);
 
-#if CONFIG_SECURE_TEE_DEBUG_MODE_ENABLE
-#define tee_printf esp_rom_printf
-#else
-int tee_printf(const char *fmt, ...);
-#endif
-
-#ifndef __ESP_LOG_H__
-#define __ESP_LOG_H__
-#undef ESP_LOGI
-#undef ESP_LOGE
-#undef ESP_EARLY_LOGI
-#undef ESP_EARLY_LOGW
-#undef ESP_EARLY_LOGD
-#undef ESP_EARLY_LOGE
-#define ESP_LOGI( tag, format, ... )
-#define ESP_LOGE( tag, format, ... )
-#define ESP_EARLY_LOGI( tag, format, ... )
-#define ESP_EARLY_LOGW( tag, format, ... )
-#define ESP_EARLY_LOGD( tag, format, ... )
-#define ESP_EARLY_LOGE( tag, format, ... )
-#endif //__ESP_LOG_H__
-
 #endif // ifndef __ASSEMBLER__
 
 #ifdef __cplusplus
