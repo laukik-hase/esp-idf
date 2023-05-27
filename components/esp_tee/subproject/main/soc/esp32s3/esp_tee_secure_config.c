@@ -15,7 +15,7 @@
 #include "rom/cache.h"
 
 #define TEE_FLASH_OFFSET          0x10000
-#define TEE_FLASH_SIZE            0x20000
+#define TEE_FLASH_SIZE            0x30000           // Including secure enclave partition
 #define FLASH_CACHE_PAGE_SIZE       0x10000
 
 extern uint32_t _w0_lowint1_context_restore;
@@ -412,6 +412,7 @@ void esp_tee_pms_pif_config(void)
     tee_protect_isr_source(ETS_CORE1_PIF_PMS_SIZE_INTR_SOURCE);
     tee_protect_isr_source(ETS_CACHE_CORE0_ACS_INTR_SOURCE);
     tee_protect_isr_source(ETS_CACHE_CORE1_ACS_INTR_SOURCE);
+    tee_protect_isr_source(ETS_SPI_MEM_REJECT_CACHE_INTR_SOURCE);
     tee_protect_isr_source(ETS_AES_INTR_SOURCE);
     tee_protect_isr_source(ETS_SHA_INTR_SOURCE);
     /* TODO: IDF-7352- Disabling the RSA Interrupt source
@@ -465,6 +466,18 @@ IRAM_ATTR void esp_tee_pms_flash_config(void)
     permc_ll_flash_cache_set_perm(PERMC_AREA_1, PERMC_WORLD_1, PERMC_ACCESS_NONE);
     permc_ll_flash_cache_set_perm(PERMC_AREA_2, PERMC_WORLD_1, PERMC_ACCESS_ALL);
     permc_ll_flash_cache_set_perm(PERMC_AREA_3, PERMC_WORLD_1, PERMC_ACCESS_ALL);
+
+    /* Configure access to flash via SPI1.
+     * Permissions are NOT world dependent
+     *
+     * TODO: IDF-7588
+     *      Currently we are providing SPI1 access to bootloader because application
+     *      accesses this regions at bootup. Fix it and then remove access from this region here!
+     */
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_0, PERMC_ACCESS_ALL);
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_2, PERMC_ACCESS_ALL);
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_3, PERMC_ACCESS_ALL);
 
     Cache_Resume_DCache(autoload);
 }

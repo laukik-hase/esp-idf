@@ -24,6 +24,7 @@
 #include "esp_rom_efuse.h"
 #include "esp_flash_encrypt.h"
 #include "hal/sha_hal.h"
+#include "permc_ll.h"
 
 #define ESP_TEE_MAX_INPUT_ARG 10
 
@@ -302,6 +303,8 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
         esp_tee_pms_pif_int_enable(core);
         esp_tee_pms_flash_int_enable(core);
         _pms_isr_init[core] = 1;
+
+        permc_ll_flash_spi1_set_perm(PERMC_AREA_0, PERMC_ACCESS_NONE);
     }
 
     if (argc > ESP_TEE_MAX_INPUT_ARG) {

@@ -16,4 +16,8 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
 
+# Secure enclave, currently, only works in unicore mode
+# In dual core scenarios, we observe a unknown crash reason when enabling
+# flash cache interrupt on core 1
+# TODO: IDF-7589
 CONFIG_FREERTOS_UNICORE=y

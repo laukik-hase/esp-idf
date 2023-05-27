@@ -24,13 +24,14 @@
 #include "esp_secure_enclave.h"
 #include "secure_service_num.h"
 #include "esp_rom_sys.h"
+#include "permc_ll.h"
 
 #define _DEBUG                              0
-#define SECURE_ENCLAVE_OFFSET               0x140000
+#define SECURE_ENCLAVE_OFFSET               0x30000             // Hardcoded. This should match with partition table entries
 #define SECURE_ENCLAVE_SIZE                 2048
 #define GCM_KEY_SIZE_BITS                   256
 
-#define SCRATCH_OFFSET                      0x141000
+#define SCRATCH_OFFSET                      0x31000             // Hardcoded. This should match with partition table entries
 
 // Optimal IV length
 #define IV_LEN                              12
@@ -59,6 +60,7 @@ _Static_assert(sizeof(sec_enc_key_t) == 100, "Incorrect sec_enc_key_t size");
 
 // Need this buffer to read the flash data and then modify and write it back
 // esp_rom_spiflash_write requires that we erase the region before writing to it
+// TODO: IDF-7586
 static uint8_t tmp_buf[SECURE_ENCLAVE_SIZE];
 
 static uint8_t key[GCM_KEY_SIZE_BITS / 8];
@@ -73,6 +75,9 @@ extern int esp_fill_random(void *buf, size_t len);
 extern void spi_common_set_dummy_output(esp_rom_spiflash_read_mode_t mode);
 extern void spi_dummy_len_fix(uint8_t spi, uint8_t freqdiv);
 
+/* This function should be called before calling esp_rom flash APIs.
+ * It configures the flash parameters correctly as required by the ROM flash APIs
+ */
 static void fix_rom_func(void)
 {
     uint32_t freqdiv = 0;
@@ -201,8 +206,12 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
      * Instead, we are halting the other core. This will cause time drift on other CPU
      *
      * This write to flash routine takes around 20-25ms!
+     *
+     * TODO: IDF-7587
      */
     esp_cpu_stall(other_core);
+
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
 
     /* XXX: esp_rom_spiflash_read API reads all 0xFFs if esp_rom_spiflash_write is not called before.
      *      So calling esp_rom_spiflash_write on a scratch partition to ensure that read API reads correct
@@ -214,6 +223,15 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
         goto exit;
     }
 
+    /* ROM flash APIs require the region to be erased before writing to it.
+     * For that, we read the entire sector, make changes in read buffer, and then write
+     * the entire data back in flash.
+     *
+     * This opens up a small window when the sector has been erased but the device resets before writing the
+     * data back in flash. This can lead to loss of data.
+     *
+     * TODO: IDF-7586
+     */
     ret = esp_rom_spiflash_read(SECURE_ENCLAVE_OFFSET, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE);
     if (ret != ESP_OK) {
         esp_rom_printf("Error reading flash contents: %d\n", ret);
@@ -230,6 +248,8 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
         esp_rom_printf("Error writing encrypted data: %d\n", ret);
         goto exit;
     }
+
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
 
 exit:
     esp_cpu_unstall(other_core);
@@ -254,8 +274,12 @@ static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
      * Instead, we are halting the other core. This will cause time drift on other CPU
      *
      * This read from flash routine takes around 2-4us
+     *
+     * TODO: IDF-7587
      */
     esp_cpu_stall(other_core);
+
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
 
     /* XXX: esp_rom_spiflash_read API reads all 0xFFs if esp_rom_spiflash_write is not called before.
      *      So calling esp_rom_spiflash_write on a scratch partition to ensure that read API reads correct
@@ -282,6 +306,8 @@ static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
     if (ret != ESP_OK) {
         esp_rom_printf("Error reading data: %d\n", ret);
     }
+
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
 
 cleanup:
     esp_cpu_unstall(other_core);

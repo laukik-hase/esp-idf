@@ -163,13 +163,27 @@ IRAM_ATTR void esp_tee_pms_pif_int_enable(int core)
 
 IRAM_ATTR void esp_tee_pms_flash_int_enable(int core)
 {
-    struct vector_desc_t flash_vd = { 0, NULL, NULL, NULL};
+    struct vector_desc_t flash_cache_vd = { 0, NULL, NULL, NULL };
 
-    flash_vd.source = permc_ll_flash_cache_get_int_source_num(core);
-    flash_vd.isr = esp_tee_isr;
+    flash_cache_vd.source = permc_ll_flash_cache_get_int_source_num(core);
+    flash_cache_vd.isr = esp_tee_isr;
 
     permc_ll_flash_icache_enable_int(core);
     permc_ll_flash_dcache_enable_int(core);
 
-    esp_tee_int_register((void *)&flash_vd);
+    esp_tee_int_register((void *)&flash_cache_vd);
+
+    struct vector_desc_t flash_spi1_vd = { 0, NULL, NULL, NULL };
+    flash_spi1_vd.source = ETS_SPI_MEM_REJECT_CACHE_INTR_SOURCE;
+    flash_spi1_vd.isr = esp_tee_isr;
+
+    esp_tee_int_register((void *)&flash_spi1_vd);
+
+    /*
+     * TODO: IDF-7588
+     *      We are protecting the SPI1 access to secure flash region here
+     *      after the application is done initializing the flash and done reading the image headers,etc
+     */
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_0, PERMC_ACCESS_NONE);
+    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
 }

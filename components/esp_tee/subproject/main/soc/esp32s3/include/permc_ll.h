@@ -146,6 +146,9 @@ typedef enum {
 #define FLASH_ICACHE_V          7
 #define FLASH_DCACHE_V          1
 
+#define FLASH_SPI1_S            6
+#define FLASH_SPI1_MASK         192     // (1 << 7) | (1 << 6)
+
 #define PIF_PMS_MAX_REG_ENTRY   16
 #define PIF_PMS_V               3
 
@@ -600,7 +603,57 @@ static inline void permc_ll_flash_cache_set_perm(permc_area_t area, permc_world_
 
     uint32_t mask = ~(FLASH_ICACHE_V << shift);
 
-    uint32_t val = 0x40 | flags << shift;
+    uint32_t val = flags << shift;
+
+    switch (area) {
+        case PERMC_AREA_0: {
+            uint32_t reg_val = REG_GET_FIELD(APB_CTRL_FLASH_ACE0_ATTR_REG, APB_CTRL_FLASH_ACE0_ATTR);
+            REG_SET_FIELD(APB_CTRL_FLASH_ACE0_ATTR_REG, APB_CTRL_FLASH_ACE0_ATTR, (reg_val & mask) | val);
+            break;
+        }
+        case PERMC_AREA_1: {
+            uint32_t reg_val = REG_GET_FIELD(APB_CTRL_FLASH_ACE1_ATTR_REG, APB_CTRL_FLASH_ACE1_ATTR);
+            REG_SET_FIELD(APB_CTRL_FLASH_ACE1_ATTR_REG, APB_CTRL_FLASH_ACE1_ATTR, (reg_val & mask) | val);
+            break;
+        } case PERMC_AREA_2: {
+            uint32_t reg_val = REG_GET_FIELD(APB_CTRL_FLASH_ACE2_ATTR_REG, APB_CTRL_FLASH_ACE2_ATTR);
+            REG_SET_FIELD(APB_CTRL_FLASH_ACE2_ATTR_REG, APB_CTRL_FLASH_ACE2_ATTR, (reg_val & mask) | val);
+            break;
+        } case PERMC_AREA_3: {
+            uint32_t reg_val = REG_GET_FIELD(APB_CTRL_FLASH_ACE3_ATTR_REG, APB_CTRL_FLASH_ACE3_ATTR);
+            REG_SET_FIELD(APB_CTRL_FLASH_ACE3_ATTR_REG, APB_CTRL_FLASH_ACE3_ATTR, (reg_val & mask) | val);
+            break;
+        }
+        default:
+            assert(0);
+    }
+}
+
+static inline void permc_ll_flash_spi1_set_perm(permc_area_t area, permc_flags_t flags)
+{
+    if (flags > PERMC_ACCESS_ALL) {
+        assert(0);
+    }
+
+    if (flags == PERMC_ACCESS_ALL) {
+        flags = 0b11;
+    } else {
+        if (flags & PERMC_ACCESS_R) {
+            flags = 0b1;
+        }
+
+        if (flags & PERMC_ACCESS_W) {
+            flags = flags | 0b10;
+        }
+
+        if (flags & PERMC_ACCESS_X) {
+            assert(0);
+        }
+    }
+
+    uint32_t mask = ~(FLASH_SPI1_MASK);
+
+    uint32_t val = flags << FLASH_SPI1_S;
 
     switch (area) {
         case PERMC_AREA_0: {

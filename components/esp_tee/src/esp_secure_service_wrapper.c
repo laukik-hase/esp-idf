@@ -230,7 +230,11 @@ bool __wrap_efuse_hal_get_disable_wafer_version_major(void)
 
 uint32_t __wrap_esp_rom_efuse_get_flash_gpio_info(void)
 {
-    return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_FLASH_GPIO_INFO);
+    // TODO: IDF-7588
+    // This is ideally the first secure service but we cannot enable bootloader flash yet
+    // as the troubling API is called after this is called. For now, we can return 0 as its the default
+    return 0;
+    //return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_FLASH_GPIO_INFO);
 }
 
 bool __wrap_esp_flash_encryption_enabled(void)
