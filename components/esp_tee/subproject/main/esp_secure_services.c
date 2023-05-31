@@ -27,6 +27,8 @@
 
 #define ESP_TEE_MAX_INPUT_ARG 10
 
+static const char *TAG = "esp_tee_sec_srv";
+
 extern uint32_t w1_rtn;
 
 static bool _pms_isr_init[CONFIG_SOC_CPU_CORES_NUM];
@@ -287,7 +289,7 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     }
 
     if(argc > ESP_TEE_MAX_INPUT_ARG) {
-        tee_printf("Input arguments overflow! Receved %d, Permitted %d \n",
+        ESP_LOGE(TAG, "Input arguments overflow! Recieved %d, Permitted %d",
                     argc, ESP_TEE_MAX_INPUT_ARG);
         ret = -1;
         goto return_to_w1;
@@ -297,7 +299,7 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     argc--;
 
     if(sid >= MAX_SECURE_SERVICES) {
-        tee_printf("Invalid Service ID!\n");
+        ESP_LOGE(TAG, "Invalid Service ID!");
         ret = -1;
         va_end(ap);
         goto return_to_w1;

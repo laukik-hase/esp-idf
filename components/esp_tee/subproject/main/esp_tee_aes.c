@@ -46,6 +46,8 @@
 #define MBEDTLS_AES_ENCRYPT     1 /**< AES encryption. */
 #define MBEDTLS_AES_DECRYPT     0 /**< AES decryption. */
 
+static const char *TAG = "esp_tee_aes";
+
 /* These are static due to:
  *  * Must be in DMA capable memory, so stack is not a safe place to put them
  *  * To avoid having to malloc/free them for every DMA operation
@@ -148,7 +150,7 @@ static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char
         input_buf = tee_heap_malloc(chunk_len);
 
         if (input_buf == NULL) {
-            tee_printf("Failed to allocate memory\n");
+            ESP_LOGE(TAG, "Failed to allocate memory!");
             ret = -1;
             goto cleanup;
         }
@@ -158,7 +160,7 @@ static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char
         output_buf = tee_heap_malloc(chunk_len);
 
         if (output_buf == NULL) {
-            tee_printf("Failed to allocate memory\n");
+            ESP_LOGE(TAG, "Failed to allocate memory!");
             ret = -1;
             goto cleanup;
         }
@@ -220,11 +222,11 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     int ret = 0;
 
     if (len == 0) {
-        tee_printf("Invalid data length!\n");
+        ESP_LOGE(TAG, "Invalid data length!");
         return -1;
     }
     if ((stream_bytes != 0) && (stream_out == NULL)) {
-        tee_printf("Invalid input parameters!\n");
+        ESP_LOGE(TAG, "Invalid input parameters!");
         return -1;
     }
 
@@ -260,7 +262,7 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
 
         block_desc = tee_heap_malloc(size_bytes);
         if (block_desc == NULL) {
-            tee_printf("Failed to allocate memory\n");
+            ESP_LOGE(TAG, "Failed to allocate memory!");
             ret = -1;
             goto cleanup;
         }
@@ -318,7 +320,7 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     }
 
     if (esp_aes_dma_start(in_desc_head, out_desc_head) != 0) {
-        tee_printf("esp_aes_dma_start failed, no DMA channel available\n");
+        ESP_LOGE(TAG, "esp_aes_dma_start() failed - no DMA channel available!");
         ret = -1;
         goto cleanup;
     }
@@ -342,15 +344,15 @@ static int esp_aes_validate_input(esp_aes_context *ctx, const unsigned char *inp
                                   unsigned char *output )
 {
     if (!ctx) {
-        tee_printf("No AES context supplied\n");
+        ESP_LOGE(TAG, "No AES context supplied");
         return -1;
     }
     if (!input) {
-        tee_printf("No input supplied\n");
+        ESP_LOGE(TAG, "No input supplied");
         return -1;
     }
     if (!output) {
-        tee_printf("No output supplied\n");
+        ESP_LOGE(TAG, "No output supplied");
         return -1;
     }
 
@@ -374,7 +376,7 @@ int esp_aes_crypt_cbc(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied\n");
+        ESP_LOGE(TAG, "No IV supplied");
         return -1;
     }
 
@@ -426,17 +428,17 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
     }
 
     if (!stream_block) {
-        tee_printf("No stream supplied\n");
+        ESP_LOGE(TAG, "No stream supplied");
         return -1;
     }
 
     if (!nonce_counter) {
-        tee_printf("No nonce supplied\n");
+        ESP_LOGE(TAG, "No nonce supplied");
         return -1;
     }
 
     if (!nc_off) {
-        tee_printf("No nonce offset supplied\n");
+        ESP_LOGE(TAG, "No nonce offset supplied");
         return -1;
     }
 
@@ -500,7 +502,7 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied\n");
+        ESP_LOGE(TAG, "No IV supplied");
         return -1;
     }
 
@@ -587,12 +589,12 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied\n");
+        ESP_LOGE(TAG, "No IV supplied");
         return -1;
     }
 
     if (!iv_off) {
-        tee_printf("No IV offset supplied\n");
+        ESP_LOGE(TAG, "No IV offset supplied");
         return -1;
     }
 
@@ -671,12 +673,12 @@ int esp_aes_crypt_ofb(esp_aes_context *ctx,
     }
 
     if (!iv) {
-        tee_printf("No IV supplied\n");
+        ESP_LOGE(TAG, "No IV supplied");
         return -1;
     }
 
     if (!iv_off) {
-        tee_printf("No IV offset supplied\n");
+        ESP_LOGE(TAG, "No IV offset supplied");
         return -1;
     }
 

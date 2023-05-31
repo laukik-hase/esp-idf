@@ -12,8 +12,7 @@
 void __assert_func(const char *file, int line, const char *func, const char *expr)
 {
     tee_printf("Assert failed in %s, %s:%d (%s)\r\n", func, file, line, expr);
-    while (1) {
-    }
+    while (1);
 }
 
 void abort(void)
@@ -21,8 +20,7 @@ void abort(void)
 #if !CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT
     tee_printf("abort() was called at PC 0x%08x\r\n", (intptr_t)__builtin_return_address(0) - 3);
 #endif
-    while (1) {
-    }
+    while (1);
 }
 
 /**
@@ -31,7 +29,7 @@ void abort(void)
 void tee_panic_handler(void *frame)
 {
     /* TBD: Currently just wait for the WDT reset.*/
-    tee_printf("Panic handler: wait for WDT reset...\n");
+    tee_printf("Panic handler: wait for WDT reset...\r\n");
     while (1);
 }
 

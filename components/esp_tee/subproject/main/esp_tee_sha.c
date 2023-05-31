@@ -40,6 +40,8 @@ void esp_sha_release_hardware(void)
 
 /* ---------------------------------------------- SHA1 Implementation ------------------------------------------------- */
 
+static const char *TAG = "esp_tee_sha";
+
 /*
  * 32-bit integer manipulation macros (big endian)
  */
@@ -396,7 +398,7 @@ int esp_sha_512_t_init_hash(uint16_t t)
     uint8_t t0, t1, t2, t_len;
 
     if (t == 384) {
-        tee_printf("Invalid t for SHA512/t, t = %u,cannot be 384", t);
+        ESP_LOGE(TAG, "Invalid t for SHA512/t, t = %u,cannot be 384", t);
         return -1;
     }
 
@@ -417,7 +419,7 @@ int esp_sha_512_t_init_hash(uint16_t t)
                               (((0x30 + t1) << 16) + ((0x30 + t2) << 24)));
         t_len = 0x58;
     } else {
-        tee_printf("Invalid t for SHA512/t, t = %u, must equal or less than 512", t);
+        ESP_LOGE(TAG, "Invalid t for SHA512/t, t = %u, must equal or less than 512", t);
         return -1;
     }
 
@@ -625,5 +627,5 @@ void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, uns
     }
 #endif //SOC_SHA_SUPPORT_SHA512
 
-    tee_printf("SHA type %d not supported", (int)sha_type);
+    ESP_LOGE(TAG, "SHA type %d not supported", (int)sha_type);
 }

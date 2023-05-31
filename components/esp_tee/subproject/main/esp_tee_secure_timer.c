@@ -18,11 +18,13 @@
 
 extern uint32_t *psecure_int_count;
 
+static const char *TAG = "esp_tee_sec_timer";
+
 void timer_group0_isr(void *arg)
 {
 
-    tee_printf("%s %d Timer ISR Handler from World %d!!\n", __func__, __LINE__,
-               READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+    ESP_LOGI(TAG, "(%s) Timer ISR Handler from World %d!", __func__,
+                READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
     /* For interrupt test. */
@@ -49,7 +51,7 @@ uint32_t tee_timer_init(uint32_t enable)
     timer_vd.isr = timer_group0_isr;
 
     if (!enable) {
-        tee_printf("%s %d Disable!\n", __func__, __LINE__);
+        ESP_LOGI(TAG, "(%s) Disable!", __func__);
 
         esp_tee_int_unregister((void *)&timer_vd);
 
@@ -68,7 +70,7 @@ uint32_t tee_timer_init(uint32_t enable)
         return 0;
     }
 
-    tee_printf("%s %d Enable!\n", __func__, __LINE__);
+    ESP_LOGI(TAG, "(%s) Enable!", __func__);
 
     /* Timer Group0 peripheral module enable. */
     DPORT_SET_PERI_REG_MASK(SYSTEM_PERIP_CLK_EN0_REG, SYSTEM_TIMERGROUP_CLK_EN);

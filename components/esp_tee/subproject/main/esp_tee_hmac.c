@@ -23,6 +23,8 @@
 #define HMAC_KEY_LEN_MAX        256 /* Maximum HMAC key length supported */
 #define TEE_MAX_KEY_ID          4
 
+static const char* TAG = "esp_tee_hmac";
+
 /* HMAC test key ring. */
 static const hmac_key hmac_key_ring[] = {
     {
@@ -172,7 +174,7 @@ int esp_tee_hmac_calculate(hmac_key_id_t key_id, esp_sha_type sha_type,
     int ret = -1;
 
     if (key_id > TEE_MAX_KEY_ID) {
-        tee_printf("Invalid key.\n");
+        ESP_LOGE(TAG, "Invalid key!");
         return ret;
     }
 
@@ -261,8 +263,6 @@ int esp_tee_hmac_calculate(hmac_key_id_t key_id, esp_sha_type sha_type,
             return ret;
         }
     }
-
-    tee_printf("%s %d\n", __func__, __LINE__);
 
     /* Return generated HMAC to *hmac */
     return 0;

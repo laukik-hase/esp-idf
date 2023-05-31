@@ -5,6 +5,13 @@
  */
 #include <string.h>
 #include <sys/param.h>
+#include "esp_tee.h"
+#include "soc/lldesc.h"
+#include "hal/gdma_ll.h"
+#include "soc/periph_defs.h"
+#include "soc/gdma_channel.h"
+#include "soc/gdma_struct.h"
+#include "hal/clk_gate_ll.h"
 
 #include "esp_attr.h"
 #include "esp_memory_utils.h"
@@ -14,17 +21,10 @@
 #include "hal/gdma_ll.h"
 #include "hal/sha_hal.h"
 
-#include "soc/gdma_channel.h"
-#include "soc/gdma_struct.h"
-#include "soc/interrupt_reg.h"
-#include "soc/lldesc.h"
-#include "soc/periph_defs.h"
-#include "soc/world_controller_reg.h"
-#include "soc/soc_caps.h"
-#include "xtensa/xtensa_context.h"
-
 #include "esp_tee.h"
 #include "heap/multi_heap.h"
+
+static const char *TAG = "esp_tee_sha_dma";
 
 /* ---------------------------------------------- GDMA-LL Implementations ------------------------------------------------- */
 
@@ -189,7 +189,7 @@ static int esp_sha_dma_process(esp_sha_type sha_type, const void *input, uint32_
     }
 
     if (esp_sha_dma_start(dma_descr_head, NULL) != 0) { //TBD: ESP_OK) {
-        tee_printf("esp_sha_dma_start failed, no DMA channel available");
+        ESP_LOGE(TAG, "esp_sha_dma_start() failed - no DMA channel available");
         return -1;
     }
 
@@ -212,7 +212,7 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
     int dma_op_num = ( ilen / (SOC_SHA_DMA_MAX_BUFFER_SIZE + 1) ) + 1;
 
     if (buf_len > block_length(sha_type)) {
-        tee_printf("SHA DMA buf_len cannot exceed max size for a single block");
+        ESP_LOGE(TAG, "SHA DMA buf_len cannot exceed max size for a single block");
         return -1;
     }
 

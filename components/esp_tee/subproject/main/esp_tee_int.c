@@ -12,6 +12,8 @@
 #include "hal/cpu_ll.h"
 #include "esp_cpu.h"
 
+static const char *TAG = "esp_tee_intr";
+
 /* Typedef for C-callable interrupt handler function */
 typedef void (*xt_handler)(void *);
 
@@ -47,7 +49,7 @@ void tee_protect_isr_source(int source)
  */
 void xt_unhandled_interrupt(void *arg)
 {
-    tee_printf("Unhandled interrupt %d on cpu %d!\n", (int)arg, esp_cpu_get_core_id());
+    ESP_LOGE(TAG, "Unhandled interrupt %d on cpu %d!", (int)arg, esp_cpu_get_core_id());
 }
 
 /**

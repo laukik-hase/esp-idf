@@ -18,6 +18,8 @@ extern uint32_t _tee_bss_end;
 
 #define TEE_HEAP_SIZE (((uint32_t)&_tee_heap_end - (uint32_t)&_tee_heap_start) + 1)
 
+static const char *TAG = "esp_tee_init";
+
 /**
  * @brief  Configure TEE binary addresses in interfcae object 'esp_tee_app_config',
  *         that the app will use to interface with TEE.
@@ -28,12 +30,12 @@ static void tee_init_app_config(void)
        to provide a fallback path
        IDF-??? */
     if (esp_tee_app_config.magic_word != ESP_TEE_CONFIG_MAGIC_WORD) {
-        tee_printf("App does not contain a TEE configuration structure!\n");
+        ESP_LOGE(TAG, "App does not contain a TEE configuration structure!");
         while (1) {} /* WDT will reset us */
     }
 
     if (esp_tee_app_config.api_major_version != ESP_TEE_API_MAJOR_VER) {
-        tee_printf("App TEE version %d incompatible with TEE version %d\n",
+        ESP_LOGE(TAG, "App TEE version %d incompatible with TEE version %d",
                    esp_tee_app_config.api_major_version, ESP_TEE_API_MAJOR_VER);
         while (1) {}
     }
@@ -88,7 +90,7 @@ void esp_tee_init(uint32_t w1_entry_addr)
      */
     xthal_window_spill();
 
-    tee_printf("esp_tee: New heap initialized - At %p | Size: %d B\n", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
+    ESP_LOGI(TAG, "New heap initialized - At %p | Size: %d B", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
 
     /* Configuring the cache size here as these registers are protected from the application */
 
