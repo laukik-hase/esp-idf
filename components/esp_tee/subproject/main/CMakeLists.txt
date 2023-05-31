@@ -51,4 +51,9 @@ list(APPEND EXTRA_LINK_FLAGS "-u esp_aes_crypt_cbc")
 list(APPEND EXTRA_LINK_FLAGS "-nostdlib")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "${EXTRA_LINK_FLAGS}")
 
+set_source_files_properties("esp_secure_services.c"
+    PROPERTIES COMPILE_FLAGS
+    -Wno-deprecated
+)
+
 include(${CMAKE_CURRENT_LIST_DIR}/ld/esp_tee_ld.cmake)

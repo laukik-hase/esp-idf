@@ -353,7 +353,11 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
         "mov %0, a10 \n\t" \
         : "=r"(ret), "=r"(argp)
         : "r"(argp), "r"(argc), "r"(fp_secure_service)
-        : "a2", "a3", "a4", "a10", "a11", "a12", "a13", "a14", "a15"
+        /* TODO: IDF-7351 - There should be no need to add stack pointer
+         * (a1) to the clobbered regiusters list. To be verified going ahead.
+         */
+        : "a1", "a2", "a3", "a4", "a10", "a11", "a12", "a13", "a14", "a15"
+
     );
 
 return_to_w1:
