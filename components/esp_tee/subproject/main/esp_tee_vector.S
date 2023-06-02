@@ -712,7 +712,68 @@ User Exception handler in secure world.
     .align      4
 _w0_xt_lowint1:
 
-     /* Disable Secure interrupt (NMI) */
+    getcoreid   a1
+    beqz        a1, _core0_w0_xt_lowint1
+
+    /* Disable Secure interrupt (NMI) */
+    movi    a0, WCL_CORE_1_NMI_MASK_CANCLE_REG
+    movi    a1, 0xFFFFFFFF
+    s32i    a1, a0, 0
+
+    movi    a0, _w0_lowint1_exit
+    movi    a1, WCL_CORE_1_NMI_MASK_TRIGGER_ADDR_REG
+    s32i    a0, a1, 0
+
+    movi    a0, WCL_CORE_1_NMI_MASK_DISABLE_REG
+    movi    a1, 0xFFFFFFFF
+    s32i    a1, a0, 0
+    memw
+
+    movi    a0, WCL_CORE_1_NMI_MASK_ENABLE_REG
+    movi    a1, 0xFFFFFFFF
+    s32i    a1, a0, 0
+
+    rsr     a1, EXCSAVE_2
+
+    /* Context save to W0 task stack */
+    mov     a0, sp                          /* sp == a1 */
+    addi    sp, sp, -XT_STK_FRMSZ           /* allocate interrupt stack frame */
+    s32i    a0, sp, XT_STK_A1               /* save pre-interrupt SP */
+    rsr     a0, PS                          /* save interruptee's PS */
+    s32i    a0, sp, XT_STK_PS
+    rsr     a0, EPC_1                       /* save interruptee's PC */
+    s32i    a0, sp, XT_STK_PC
+    rsr     a0, EXCSAVE_1                   /* save interruptee's a0 */
+    s32i    a0, sp, XT_STK_A0
+
+    /* Save a12-13 in the stack frame as required by _xt_context_save. */
+    s32i    a12, a1, XT_STK_A12
+    s32i    a13, a1, XT_STK_A13
+
+    /* Save the secure world stack pointer in secure memory region */
+    movi    a12, _sp_save_area
+    s32i    sp, a12, 0
+
+    call0   _tee_context_save
+
+    /* World Controler configuration for h2l switch. */
+    movi    a0, WCL_CORE_1_WORLD_PREPARE_REG
+    movi    a1, 0x2
+    s32i    a1, a0, 0
+    movi    a0, WCL_CORE_1_WORLD_TRIGGER_ADDR_REG
+    /* a2 = esp_tee_app_config.world1_xt_lowint1 */
+    movi    a2, esp_tee_app_config
+    l32i    a2, a2, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1
+    s32i    a2, a0, 0
+    movi    a0, WCL_CORE_1_WORLD_UPDATE_REG
+    movi    a1, 0x1
+    s32i    a1, a0, 0
+    memw
+    j       3f
+
+_core0_w0_xt_lowint1:
+
+    /* Disable Secure interrupt (NMI) */
     movi    a0, WCL_CORE_0_NMI_MASK_CANCLE_REG
     movi    a1, 0xFFFFFFFF
     s32i    a1, a0, 0
@@ -736,7 +797,7 @@ _w0_xt_lowint1:
     mov     a0, sp                          /* sp == a1 */
     addi    sp, sp, -XT_STK_FRMSZ           /* allocate interrupt stack frame */
     s32i    a0, sp, XT_STK_A1               /* save pre-interrupt SP */
-    rsr     a0, PS                       /* save interruptee's PS */
+    rsr     a0, PS                          /* save interruptee's PS */
     s32i    a0, sp, XT_STK_PS
     rsr     a0, EPC_1                       /* save interruptee's PC */
     s32i    a0, sp, XT_STK_PC
@@ -766,6 +827,8 @@ _w0_xt_lowint1:
     movi    a1, 0x1
     s32i    a1, a0, 0
     memw
+
+3:
 
     /* Also need to switch to non-secure interrupted stack here */
     movi    a0, w1_sp
