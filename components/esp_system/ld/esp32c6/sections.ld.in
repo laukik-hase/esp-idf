@@ -152,7 +152,9 @@ SECTIONS
 
     _invalid_pc_placeholder = ABSOLUTE(.);
 
-    _tee_config = ABSOLUTE(.);
+    . = 0x400;
+
+     _tee_config = ABSOLUTE(.);
     *libesp_tee.a:(.tee_config);
 
     /* Code marked as running out of IRAM */

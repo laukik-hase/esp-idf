@@ -13,10 +13,10 @@
 void panic_print_backtrace(const void *f, int depth)
 {
     // Basic backtrace
-    tee_panic_print("\r\nStack memory:\r\n");
+    tee_printf("\r\nStack memory\r\n");
     uint32_t sp = (uint32_t)((RvExcFrame *)f)->sp;
     const int per_line = 8;
-    for (int x = 0; x < 1024; x += per_line * sizeof(uint32_t)) {
+    for (int x = 0; x < depth; x += per_line * sizeof(uint32_t)) {
         uint32_t *spp = (uint32_t *)(sp + x);
         tee_panic_print("0x%08x: ", sp + x);
         for (int y = 0; y < per_line; y++) {

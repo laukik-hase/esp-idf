@@ -13,6 +13,8 @@ MEMORY
 /* Default entry point: */
 ENTRY(esp_tee_init);
 
+PROVIDE ( esp_tee_app_config        = 0x40810000 + 0x400 );
+
 _tee_heap_size = 0x2000;
 
 SECTIONS

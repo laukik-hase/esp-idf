@@ -13,7 +13,7 @@
 
     .equ SAVE_REGS, 32
     .equ CONTEXT_SIZE, (SAVE_REGS * 4)
-    .equ panic_from_exception, rv_unhandled_exception
+    .equ panic_from_exception, tee_panic_handler
     .equ panic_from_isr, panicHandler
 
 /* Macro which first allocates space on the stack to save general
@@ -211,7 +211,7 @@ normal:
     bgeu  a1, t0, _call_panic_handler
     sw    a1, RV_STK_MCAUSE(sp)
     /* exception_from_panic never returns */
-#    jal panic_from_exception
+    jal panic_from_exception
     /* We arrive here if the exception handler has returned. */
     j _return_from_exception
 

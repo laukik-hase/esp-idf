@@ -17,6 +17,7 @@
 
 extern uint32_t _vector_table;
 extern uint32_t _sec_world_entry;
+extern void esp_tee_configure_region_protection(void);
 
 void esp_tee_chip_app_init()
 {
@@ -30,8 +31,6 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
 {
 
     rv_utils_set_mtvec((uint32_t)&_vector_table);
-    tee_printf("TEE starts...\n");
-    tee_printf("Privilege level...0x%x\n", RV_READ_CSR(CSR_HPMCNTR16));
 
     REG_SET_BIT(PLIC_UXINT_CONF_REG, BIT(0));
     RV_WRITE_CSR(mideleg, 0x1C11);
@@ -42,6 +41,8 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     uint32_t mstat = RV_READ_CSR(mstatus);
     mstat |= MSTATUS_UIE;
     RV_WRITE_CSR(mstatus, mstat);
+
+    esp_tee_configure_region_protection();
 
     return;
 }

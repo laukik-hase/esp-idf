@@ -25,6 +25,10 @@ if(CONFIG_IDF_TARGET_ESP32S3)
     list(APPEND srcs "soc/${target}/esp_tee_pms_int.c")
 endif()
 
+if(CONFIG_IDF_TARGET_ESP32C6)
+    list(APPEND srcs "soc/${target}/esp_tee_access_control.c")
+endif()
+
 # Common module implementation for TEE
 
 # Log module
