@@ -696,20 +696,41 @@ execution.
     .align      4
 
 _UserExceptionVector:
-     wsr  a0, EXCSAVE_1
-     wsr  a1, EXCSAVE_2
-     j    _w0_xt_lowint1
-     .end        literal_prefix
+    wsr  a0, EXCSAVE_1
+    wsr  a1, EXCSAVE_2
+    call0  _xt_user_exc    /* user exception handler */
+    /* never returns here - call0 is used as a jump */
+
+    .end        literal_prefix
+
+/*
+-------------------------------------------------------------------------------
+  Level 1 interrupt dispatch. Assumes stack frame has not been allocated yet.
+-------------------------------------------------------------------------------
+*/
+
+    .section .text,"ax"
+    .global     _w0_lowint1_context_restore
+    .type       _w0_xt_lowint1,@function
+    .align      4
 
 /*
 --------------------------------------------------------------------------------
 User Exception handler in secure world.
 --------------------------------------------------------------------------------
 */
-    .section .text,"ax"
-    .global     _w0_lowint1_context_restore
-    .type       _w0_xt_lowint1,@function
+
+    .type       _xt_user_exc,@function
     .align      4
+
+_xt_user_exc:
+
+    /* If level 1 interrupt then jump to the dispatcher */
+    rsr     a0, EXCCAUSE
+    beqi    a0, EXCCAUSE_LEVEL1INTERRUPT, _w0_xt_lowint1
+
+    call0   _xt_panic
+
 _w0_xt_lowint1:
 
     getcoreid   a1

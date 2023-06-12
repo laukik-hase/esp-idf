@@ -4,7 +4,6 @@ cmake_minimum_required(VERSION 3.16)
 set(srcs "esp_log.c"
          "esp_tee_init.c"
          "esp_tee_int.c"
-         "esp_tee_panic.c"
          "esp_tee_pms_int.c"
          "esp_tee_secure_config.c"
          "esp_tee_secure_entry.S"
@@ -14,6 +13,15 @@ set(srcs "esp_log.c"
 # Custom heap implementation for TEE
 list(APPEND srcs "heap/heap_tlsf.c"
                  "heap/multi_heap.c")
+
+# Panic handler implementation for TEE
+list(APPEND srcs "panic/esp_tee_panic.c")
+
+if(CONFIG_IDF_TARGET_ARCH_XTENSA)
+    list(APPEND srcs "panic/panic_helper_xtensa.c")
+elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
+    list(APPEND srcs "panic/panic_helper_riscv.c")
+endif()
 
 # Supported crypto peripherals with TEE
 list(APPEND srcs "esp_tee_aes.c"

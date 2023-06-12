@@ -1,0 +1,84 @@
+/*
+ * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#include "esp_tee.h"
+
+void panic_print_backtrace(const void *f, int depth)
+{
+    // Basic backtrace
+    tee_printf("\r\nStack memory:\r\n");
+    uint32_t sp = (uint32_t)((RvExcFrame *)frame)->sp;
+    const int per_line = 8;
+    for (int x = 0; x < 1024; x += per_line * sizeof(uint32_t)) {
+        uint32_t *spp = (uint32_t *)(sp + x);
+        tee_printf("0x%08x: ", sp + x);
+        for (int y = 0; y < per_line; y++) {
+            tee_printf("0x%08x%s", spp[y], y == per_line - 1 ? "\r\n" : " ");
+        }
+    }
+}
+
+void panic_print_registers(const void *f, int core)
+{
+    uint32_t *regs = (uint32_t *)f;
+
+    // only print ABI name
+    const char *desc[] = {
+        "MEPC    ", "RA      ", "SP      ", "GP      ", "TP      ", "T0      ", "T1      ", "T2      ",
+        "S0/FP   ", "S1      ", "A0      ", "A1      ", "A2      ", "A3      ", "A4      ", "A5      ",
+        "A6      ", "A7      ", "S2      ", "S3      ", "S4      ", "S5      ", "S6      ", "S7      ",
+        "S8      ", "S9      ", "S10     ", "S11     ", "T3      ", "T4      ", "T5      ", "T6      ",
+        "MSTATUS ", "MTVEC   ", "MCAUSE  ", "MTVAL   ", "MHARTID "
+    };
+
+    tee_printf("\nCore %d register dump:", ((RvExcFrame *)f)->mhartid);
+
+    for (int x = 0; x < sizeof(desc) / sizeof(desc[0]); x += 4) {
+        tee_printf("\r\n");
+        for (int y = 0; y < 4 && x + y < sizeof(desc) / sizeof(desc[0]); y++) {
+            if (desc[x + y][0] != 0) {
+                tee_printf("%s: 0x%08x  ", desc[x + y], regs[x + y]);
+            }
+        }
+    }
+}
+
+void panic_print_exccause(const void *f, int core)
+{
+    RvExcFrame *regs = (RvExcFrame *) f;
+
+    //Please keep in sync with PANIC_RSN_* defines
+    static const char *reason[] = {
+        "Instruction address misaligned",
+        "Instruction access fault",
+        "Illegal instruction",
+        "Breakpoint",
+        "Load address misaligned",
+        "Load access fault",
+        "Store address misaligned",
+        "Store access fault",
+        "Environment call from U-mode",
+        "Environment call from S-mode",
+        NULL,
+        "Environment call from M-mode",
+        "Instruction page fault",
+        "Load page fault",
+        NULL,
+        "Store page fault",
+    };
+
+    const char *rsn = NULL;
+    if (regs->mcause < (sizeof(reason) / sizeof(reason[0]))) {
+        if (reason[regs->mcause] != NULL) {
+            rsn = (reason[regs->mcause]);
+        }
+    }
+
+    const char *desc = "Exception was unhandled.";
+    const void *addr = (void *) regs->mepc;
+
+    tee_printf("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
+    tee_printf("Fault addr: %p\n", addr);
+}
