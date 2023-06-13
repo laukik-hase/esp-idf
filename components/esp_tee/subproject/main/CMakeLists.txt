@@ -41,8 +41,9 @@ list(APPEND srcs "esp_tee_example.c"
 
 if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
     list(APPEND srcs "test/esp_tee_test_app.c"
-                     "test/esp_tee_interrupt_test.c"
-                     "test/esp_tee_test_efuse.c")
+                     "test/esp_tee_test_efuse.c"
+                     "test/esp_tee_test_interrupt.c"
+                     "test/esp_tee_test_panic.c")
 endif()
 
 list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"

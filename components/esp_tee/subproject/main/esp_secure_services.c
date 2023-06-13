@@ -268,6 +268,21 @@ uint32_t _ss_tee_efuse_reg_read(uint32_t reg)
     return (*(volatile uint32_t *)(reg));
 }
 
+int _ss_esp_tee_test_store_prohibited(void)
+{
+    return esp_tee_test_store_prohibited();
+}
+
+int _ss_esp_tee_test_illegal_instr(void)
+{
+    return esp_tee_test_illegal_instr();
+}
+
+int _ss_esp_tee_test_instr_fetch_prohibited(void)
+{
+    return esp_tee_test_instr_fetch_prohibited();
+}
+
 #endif
 
 /**

@@ -37,7 +37,7 @@ void tearDown(void)
 
 static void test_task(void *pvParameters)
 {
-    vTaskDelay(2); /* Delay a bit to let the main task be deleted */
+    vTaskDelay(10); /* Delay a bit to let the main task be deleted */
     unity_run_menu();
 }
 
