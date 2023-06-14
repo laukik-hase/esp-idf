@@ -11,6 +11,8 @@
 #include "soc/soc_caps.h"
 #include "esp_rom_caps.h"
 
+#include "esp_rom_caps.h"
+
 IRAM_ATTR void esp_rom_install_channel_putc(int channel, void (*putc)(char c))
 {
     extern void ets_install_putc1(void (*p)(char c));
