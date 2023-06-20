@@ -24,7 +24,13 @@ include_directories(${CONFIG_DIR})
 
 # TODO: Look for cleaner way than setting BOOTLOADER_BUILD for TEE build in components used by TEE binary
 include("${IDF_PATH}/tools/cmake/project.cmake")
-set(common_req esp_common esp_hw_support esp_rom freertos hal newlib soc xtensa)
+set(common_req esp_common esp_hw_support esp_rom freertos hal newlib soc)
+
+if(CONFIG_IDF_TARGET_ARCH_XTENSA)
+    list(APPEND common_req xtensa)
+elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
+    list(APPEND common_req riscv)
+endif()
 
 idf_build_set_property(__COMPONENT_REQUIRES_COMMON "${common_req}")
 idf_build_set_property(__OUTPUT_SDKCONFIG 0)
