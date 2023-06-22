@@ -1,3 +1,5 @@
+idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
+
 set(srcs "rtc_clk_init.c"
          "rtc_clk.c"
          "pmu_param.c"
@@ -8,7 +10,7 @@ set(srcs "rtc_clk_init.c"
          "ocode_init.c"
          )
 
-if(NOT BOOTLOADER_BUILD)
+if(NOT BOOTLOADER_BUILD AND NOT esp_tee_build)
     list(APPEND srcs "sar_periph_ctrl.c"
                      "esp_crypto_lock.c")
 

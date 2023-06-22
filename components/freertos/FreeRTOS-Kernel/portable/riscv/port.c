@@ -95,7 +95,12 @@ BaseType_t xPortStartScheduler(void)
     /* Setup the hardware to generate the tick. */
     vPortSetupTimer();
 
+#if CONFIG_SECURE_ENABLE_TEE
+    esprv_intc_int_set_threshold_u(1); /* set global INTC masking level */
+#else
     esprv_intc_int_set_threshold(1); /* set global INTC masking level */
+#endif
+
     rv_utils_intr_global_enable();
 
     vPortYield();
@@ -342,11 +347,21 @@ void vPortExitCritical(void)
 
 int vPortSetInterruptMask(void)
 {
-    int ret;
-    unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
-    ret = REG_READ(INTERRUPT_CORE0_CPU_INT_THRESH_REG);
+    unsigned old_mstatus;
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+    } else {
+        old_mstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+    }
+
+    int ret = REG_READ(INTERRUPT_CORE0_CPU_INT_THRESH_REG);
     REG_WRITE(INTERRUPT_CORE0_CPU_INT_THRESH_REG, RVHAL_EXCM_LEVEL);
-    RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    } else {
+        RV_SET_CSR(ustatus, old_mstatus & USTATUS_UIE);
+    }
     /**
      * In theory, this function should not return immediately as there is a
      * delay between the moment we mask the interrupt threshold register and

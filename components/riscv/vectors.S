@@ -53,10 +53,17 @@
     sw   t6, RV_STK_T6(sp)
 .endm
 
+#if CONFIG_SECURE_ENABLE_TEE
+.macro save_uepc
+    csrr t0, uepc
+    sw   t0, RV_STK_MEPC(sp)
+.endm
+#else
 .macro save_mepc
     csrr t0, mepc
     sw   t0, RV_STK_MEPC(sp)
 .endm
+#endif
 
 /* Restore the general purpose registers (excluding gp) from the context on
  * the stack. The context is then deallocated. The default size is CONTEXT_SIZE
@@ -94,10 +101,17 @@
     addi sp,sp, \cxt_size
 .endm
 
+#if CONFIG_SECURE_ENABLE_TEE
+.macro restore_uepc
+    lw      t0, RV_STK_MEPC(sp)
+    csrw    uepc, t0
+.endm
+#else
 .macro restore_mepc
     lw      t0, RV_STK_MEPC(sp)
     csrw    mepc, t0
 .endm
+#endif
 
     .global rtos_int_enter
     .global rtos_int_exit
@@ -150,6 +164,26 @@ _panic_handler:
     /* Same goes for the SP value before trapping */
     addi  t0, sp, RV_STK_FRMSZ /* restore sp with the value when trap happened */
 
+#if CONFIG_SECURE_ENABLE_TEE
+    /* Save CSRs */
+    sw    t0, RV_STK_SP(sp)
+    csrr  t0, uepc
+    sw    t0, RV_STK_MEPC(sp)
+    csrr  t0, ustatus
+    sw    t0, RV_STK_MSTATUS(sp)
+    csrr  t0, utvec
+    sw    t0, RV_STK_MTVEC(sp)
+    csrr  t0, utval
+    sw    t0, RV_STK_MTVAL(sp)
+
+    /* Call panic_from_exception(sp) or panic_from_isr(sp)
+     * depending on whether we have a pseudo excause or not.
+     * If mcause's highest bit is 1, then an interrupt called this routine,
+     * so we have a pseudo excause. Else, it is due to a exception, we don't
+     * have an pseudo excause */
+    mv    a0, sp
+    csrr  a1, ucause
+#else
     /* Save CSRs */
     sw    t0, RV_STK_SP(sp)
     csrr  t0, mepc
@@ -170,6 +204,8 @@ _panic_handler:
      * have an pseudo excause */
     mv    a0, sp
     csrr  a1, mcause
+#endif
+
     /* Branches instructions don't accept immediates values, so use t1 to
      * store our comparator */
     li    t0, 0x80000000
@@ -193,7 +229,11 @@ _call_panic_handler:
      * Restore the registers and return from the exception.
      */
 _return_from_exception:
+#if CONFIG_SECURE_ENABLE_TEE
+    restore_uepc
+#else
     restore_mepc
+#endif
     /* MTVEC and SP are assumed to be unmodified.
      * MSTATUS, MHARTID, MTVAL are read-only and not restored.
      */
@@ -214,7 +254,11 @@ _interrupt_handler:
     /* Start by saving the general purpose registers and the PC value before
      * the interrupt happened. */
     save_general_regs
+#if CONFIG_SECURE_ENABLE_TEE
+    save_uepc
+#else
     save_mepc
+#endif
 
     /* Though it is not necessary we save GP and SP here.
      * SP is necessary to help GDB to properly unwind
@@ -234,8 +278,13 @@ _interrupt_handler:
     /* If this is a non-nested interrupt, SP now points to the interrupt stack */
 
     /* Before dispatch c handler, restore interrupt to enable nested intr */
+#if CONFIG_SECURE_ENABLE_TEE
+    csrr    s1, ucause
+    csrr    s2, ustatus
+#else
     csrr    s1, mcause
     csrr    s2, mstatus
+#endif
 
     /* Save the interrupt threshold level */
     li      t0, INTERRUPT_CORE0_CPU_INT_THRESH_REG
@@ -253,7 +302,11 @@ _interrupt_handler:
     fence
 
     li      t0, 0x8
+#if CONFIG_SECURE_ENABLE_TEE
+    csrrs   t0, ustatus, t0
+#else
     csrrs   t0, mstatus, t0
+#endif
     /* MIE set. Nested interrupts can now occur */
 
     #ifdef CONFIG_PM_TRACE
@@ -283,7 +336,11 @@ _interrupt_handler:
     /* After dispatch c handler, disable interrupt to make freertos make context switch */
 
     li      t0, 0x8
+#if CONFIG_SECURE_ENABLE_TEE
+    csrrc   t0, ustatus, t0
+#else
     csrrc   t0, mstatus, t0
+#endif
     /* MIE cleared. Nested interrupts are disabled */
 
     /* restore the interrupt threshold level */
@@ -300,11 +357,21 @@ _interrupt_handler:
     mv      sp, a0
 
     /* restore the rest of the registers */
+#if CONFIG_SECURE_ENABLE_TEE
+    csrw    ucause, s1
+    csrw    ustatus, s2
+    restore_uepc
+#else
     csrw    mcause, s1
     csrw    mstatus, s2
     restore_mepc
+#endif
     restore_general_regs
 
     /* exit, this will also re-enable the interrupts */
+#if CONFIG_SECURE_ENABLE_TEE
+    uret
+#else
     mret
+#endif
     .size  _interrupt_handler, .-_interrupt_handler

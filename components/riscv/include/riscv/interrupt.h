@@ -58,6 +58,7 @@ void intr_matrix_route(int periph_intr_source, int rv_int_num);
   * return none
   */
 void esprv_intc_int_enable(uint32_t unmask);
+void esprv_intc_int_enable_u(uint32_t unmask);
 
 /**
   * @brief Disable interrupts from interrupt controller.
@@ -67,6 +68,7 @@ void esprv_intc_int_enable(uint32_t unmask);
   * return none
   */
 void esprv_intc_int_disable(uint32_t mask);
+void esprv_intc_int_disable_u(uint32_t mask);
 
 /**
  * @brief Set interrupt type
@@ -80,6 +82,7 @@ void esprv_intc_int_disable(uint32_t mask);
  * @param type Interrupt type
  */
 void esprv_intc_int_set_type(int intr_num, enum intr_type type);
+void esprv_intc_int_set_type_u(int intr_num, enum intr_type type);
 
 /**
  * @brief Get the current type of an interrupt
@@ -91,6 +94,7 @@ void esprv_intc_int_set_type(int intr_num, enum intr_type type);
  * @return Interrupt type
  */
 enum intr_type esprv_intc_int_get_type(int intr_num);
+enum intr_type esprv_intc_int_get_type_u(int intr_num);
 
 /**
  * Set interrupt priority in the interrupt controller
@@ -98,6 +102,7 @@ enum intr_type esprv_intc_int_get_type(int intr_num);
  * @param priority Interrupt priority level, 1 to 7
  */
 void esprv_intc_int_set_priority(int rv_int_num, int priority);
+void esprv_intc_int_set_priority_u(int rv_int_num, int priority);
 
 /**
  * @brief Get the current priority of an interrupt
@@ -108,6 +113,7 @@ void esprv_intc_int_set_priority(int rv_int_num, int priority);
  * @return Interrupt priority level, 1 to 7
  */
 int esprv_intc_int_get_priority(int rv_int_num);
+int esprv_intc_int_get_priority_u(int rv_int_num);
 
 /**
  * Set interrupt priority threshold.
@@ -116,6 +122,7 @@ int esprv_intc_int_get_priority(int rv_int_num);
  * @param priority_threshold  Interrupt priority threshold, 0 to 7
  */
 void esprv_intc_int_set_threshold(int priority_threshold);
+void esprv_intc_int_set_threshold_u(int priority_threshold);
 
 /**
  * @brief Get interrupt unmask

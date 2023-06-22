@@ -208,6 +208,8 @@
 
 #define PTE_TABLE(PTE) (((PTE) & (PTE_V | PTE_R | PTE_W | PTE_X)) == PTE_V)
 
+#define CSR_HPMCNTR16 0xC10
+
 #ifdef __riscv
 
 #if __riscv_xlen == 64

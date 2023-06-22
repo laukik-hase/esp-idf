@@ -116,6 +116,10 @@ void esp_cpu_configure_region_protection(void)
     // Configure all the valid address regions using PMP
     //
 
+#if CONFIG_SECURE_ENABLE_TEE
+    PMP_ENTRY_SET(0, 0x0, PMP_NAPOT | RWX);
+    PMP_ENTRY_SET(1, 0xffffffff, PMP_TOR | RWX);
+#else
     // 1. CPU Subsystem region - contains debug mode code and interrupt config registers
     const uint32_t pmpaddr0 = PMPADDR_NAPOT(SOC_CPU_SUBSYSTEM_LOW, SOC_CPU_SUBSYSTEM_HIGH);
     PMP_ENTRY_SET(0, pmpaddr0, PMP_NAPOT | RWX);
@@ -207,4 +211,5 @@ void esp_cpu_configure_region_protection(void)
     const uint32_t pmpaddr15 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
     PMP_ENTRY_SET(15, pmpaddr15, PMP_NAPOT | RW);
     _Static_assert(SOC_PERIPHERAL_LOW < SOC_PERIPHERAL_HIGH, "Invalid peripheral region");
+#endif
 }

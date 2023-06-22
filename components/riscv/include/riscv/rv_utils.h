@@ -23,6 +23,7 @@ extern "C" {
 #define CSR_PCER_MACHINE    0x7e0
 #define CSR_PCMR_MACHINE    0x7e1
 #define CSR_PCCR_MACHINE    0x7e2
+#define CSR_PCCR_USER       0x802
 
 /* --------------------------------------------------- CPU Control -----------------------------------------------------
  *
@@ -57,12 +58,20 @@ FORCE_INLINE_ATTR void *rv_utils_get_sp(void)
 
 FORCE_INLINE_ATTR uint32_t __attribute__((always_inline)) rv_utils_get_cycle_count(void)
 {
-    return RV_READ_CSR(CSR_PCCR_MACHINE);
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        return RV_READ_CSR(CSR_PCCR_MACHINE);
+    } else {
+        return RV_READ_CSR(CSR_PCCR_USER);
+    }
 }
 
 FORCE_INLINE_ATTR void __attribute__((always_inline)) rv_utils_set_cycle_count(uint32_t ccount)
 {
-    RV_WRITE_CSR(CSR_PCCR_MACHINE, ccount);
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        RV_WRITE_CSR(CSR_PCCR_MACHINE, ccount);
+    } else {
+        RV_WRITE_CSR(CSR_PCCR_USER, ccount);
+    }
 }
 
 /* ------------------------------------------------- CPU Interrupts ----------------------------------------------------
@@ -84,17 +93,29 @@ FORCE_INLINE_ATTR void rv_utils_set_mtvec(uint32_t mtvec_val)
 FORCE_INLINE_ATTR void rv_utils_intr_enable(uint32_t intr_mask)
 {
     // Disable all interrupts to make updating of the interrupt mask atomic.
-    unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
-    esprv_intc_int_enable(intr_mask);
-    RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+        esprv_intc_int_enable(intr_mask);
+        RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    } else {
+        unsigned old_mstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+        esprv_intc_int_enable_u(intr_mask);
+        RV_SET_CSR(ustatus, old_mstatus & USTATUS_UIE);
+    }
 }
 
 FORCE_INLINE_ATTR void rv_utils_intr_disable(uint32_t intr_mask)
 {
     // Disable all interrupts to make updating of the interrupt mask atomic.
-    unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
-    esprv_intc_int_disable(intr_mask);
-    RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+        esprv_intc_int_disable(intr_mask);
+        RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    } else {
+        unsigned old_mstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+        esprv_intc_int_disable_u(intr_mask);
+        RV_SET_CSR(ustatus, old_mstatus & USTATUS_UIE);
+    }
 }
 
 FORCE_INLINE_ATTR uint32_t rv_utils_intr_get_enabled_mask(void)
@@ -109,12 +130,20 @@ FORCE_INLINE_ATTR void rv_utils_intr_edge_ack(unsigned int intr_num)
 
 FORCE_INLINE_ATTR void rv_utils_intr_global_enable(void)
 {
-    RV_SET_CSR(mstatus, MSTATUS_MIE);
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        RV_SET_CSR(mstatus, MSTATUS_MIE);
+    } else {
+        RV_SET_CSR(ustatus, USTATUS_UIE);
+    }
 }
 
 FORCE_INLINE_ATTR void rv_utils_intr_global_disable(void)
 {
-    RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+        RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+    } else {
+        RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+    }
 }
 
 /* -------------------------------------------------- Memory Ports -----------------------------------------------------

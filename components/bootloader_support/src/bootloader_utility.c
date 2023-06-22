@@ -928,7 +928,11 @@ static void set_cache_and_start_app(
     bootloader_atexit();
 
 #ifdef CONFIG_SECURE_ENABLE_TEE
+#if CONFIG_IDF_TARGET_ESP32S3
     ESP_LOGI(TAG, "WORLD register value: 0x%"PRIx32, READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+#elif CONFIG_IDF_TARGET_ESP32C6
+    ESP_LOGI(TAG, "Privilege level : 0x%"PRIx32, RV_READ_CSR(CSR_HPMCNTR16));
+#endif
     /* TEE initialization and preparation for first switch to World1.
      * This call will not return back. After TEE initialization,
      * it will switch to World1 and execute App image.
