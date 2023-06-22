@@ -16,6 +16,7 @@ extern "C" {
 #ifndef __ASSEMBLER__
 #include <stdint.h>
 #include <stdarg.h>
+#include "sdkconfig.h"
 
 /**
  * @brief TEE interface API used by untrusted side application to call secure service API.
@@ -35,7 +36,11 @@ uint32_t esp_tee_service_call(int argc, ...);
  *
  * @return return value from secure service API.
  */
+#if CONFIG_IDF_TARGET_ESP32S3
 uint32_t _low2high_switch(int argc, va_list ap);
+#elif CONFIG_IDF_TARGET_ESP32C6
+uint32_t _u2m_switch(int argc, va_list ap);
+#endif
 
 #endif // ifndef __ASSEMBLER__
 

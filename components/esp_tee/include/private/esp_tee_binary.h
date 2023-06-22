@@ -10,16 +10,22 @@
 extern "C" {
 #endif
 
+#include "sdkconfig.h"
+
 /* Declarations used inside TEE binary, only */
 
-#define portNUM_PROCESSORS 2
-#define TEE_SECURE_INUM    14
+#if CONFIG_IDF_TARGET_ESP32S3
+#define portNUM_PROCESSORS (2)
+#elif CONFIG_IDF_TARGET_ESP32C6
+#define portNUM_PROCESSORS (1)
+#endif
+#define configNUM_CORES    (portNUM_PROCESSORS)
+#define TEE_SECURE_INUM    (14)
 
 #ifndef __ASSEMBLER__
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdarg.h>
-#include "sdkconfig.h"
 #include "esp_rom_sys.h"
 
 /* Address of the _world0_entry assembler function */

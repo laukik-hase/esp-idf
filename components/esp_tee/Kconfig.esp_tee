@@ -1,6 +1,6 @@
 config SECURE_ENABLE_TEE
     bool "Enable Trusted Execution Environment (TEE)"
-    depends on IDF_TARGET_ESP32S3
+    depends on IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C6
     select ESP_SYSTEM_MEMPROT_FEATURE_VIA_TEE
     help
             This configuration enables the Trusted Execution Environment (TEE) feature for the ESP32-S3 SoC,

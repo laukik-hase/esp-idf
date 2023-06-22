@@ -6,7 +6,12 @@
 
 #include "esp_tee.h"
 
+#if CONFIG_IDF_TARGET_ESP32S3
 extern int _tee_xt_lowint1(void);
+#elif CONFIG_IDF_TARGET_ESP32C6
+uint32_t _tee_xt_lowint1;
+#endif
+
 extern uint32_t _iram_end;
 void call_start_cpu1(void);
 

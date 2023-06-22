@@ -23,7 +23,7 @@
 #define HMAC_KEY_LEN_MAX        256 /* Maximum HMAC key length supported */
 #define TEE_MAX_KEY_ID          4
 
-static const char* TAG = "esp_tee_hmac";
+static const char *TAG = "esp_tee_hmac";
 
 /* HMAC test key ring. */
 static const hmac_key hmac_key_ring[] = {

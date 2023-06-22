@@ -24,7 +24,7 @@ void timer_group0_isr(void *arg)
 {
 
     ESP_LOGI(TAG, "(%s) Timer ISR Handler from World %d!", __func__,
-                READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+             READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
     /* For interrupt test. */

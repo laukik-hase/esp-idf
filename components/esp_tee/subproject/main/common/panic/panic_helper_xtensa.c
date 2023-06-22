@@ -27,7 +27,7 @@ static bool tee_backtrace_get_next_frame(tee_backtrace_frame_t *frame)
     frame->sp =  *((uint32_t *)(base_save - 12));
 
     //Return true if both sp and pc of frame(i-1) are sane, false otherwise
-    return (esp_stack_ptr_is_sane(frame->sp) && esp_ptr_executable((void*)esp_cpu_process_stack_pc(frame->pc)));
+    return (esp_stack_ptr_is_sane(frame->sp) && esp_ptr_executable((void *)esp_cpu_process_stack_pc(frame->pc)));
 }
 
 static void print_entry(uint32_t pc, uint32_t sp)
@@ -35,7 +35,7 @@ static void print_entry(uint32_t pc, uint32_t sp)
     tee_printf(" 0x%08X:0x%08X", pc, sp);
 }
 
-static int tee_backtrace_print_from_frame(int depth, const tee_backtrace_frame_t* frame)
+static int tee_backtrace_print_from_frame(int depth, const tee_backtrace_frame_t *frame)
 {
     // Check arguments
     if (depth <= 0) {

@@ -72,68 +72,68 @@ void __wrap_esp_aes_gdma_free(void)
 }
 
 int __wrap_esp_aes_crypt_cbc(esp_aes_context *ctx,
-                      int mode,
-                      size_t length,
-                      unsigned char iv[16],
-                      const unsigned char *input,
-                      unsigned char *output )
+                             int mode,
+                             size_t length,
+                             unsigned char iv[16],
+                             const unsigned char *input,
+                             unsigned char *output )
 {
     return esp_tee_service_call(7, SS_ESP_AES_CRYPT_CBC, ctx, mode, length, iv, input, output);
 }
 
 int __wrap_esp_aes_crypt_ctr(esp_aes_context *ctx,
-                      size_t length,
-                      size_t *nc_off,
-                      unsigned char nonce_counter[16],
-                      unsigned char stream_block[16],
-                      const unsigned char *input,
-                      unsigned char *output )
+                             size_t length,
+                             size_t *nc_off,
+                             unsigned char nonce_counter[16],
+                             unsigned char stream_block[16],
+                             const unsigned char *input,
+                             unsigned char *output )
 {
     return esp_tee_service_call(8, SS_ESP_AES_CRYPT_CTR, ctx, length, nc_off, nonce_counter, stream_block, input, output);
 }
 
 int __wrap_esp_aes_crypt_cfb8(esp_aes_context *ctx,
-                       int mode,
-                       size_t length,
-                       unsigned char iv[16],
-                       const unsigned char *input,
-                       unsigned char *output )
+                              int mode,
+                              size_t length,
+                              unsigned char iv[16],
+                              const unsigned char *input,
+                              unsigned char *output )
 {
     return esp_tee_service_call(7, SS_ESP_AES_CRYPT_CFB8, ctx,
-                    mode, length, iv, input, output);
+                                mode, length, iv, input, output);
 }
 
 int __wrap_esp_aes_crypt_cfb128(esp_aes_context *ctx,
-                         int mode,
-                         size_t length,
-                         size_t *iv_off,
-                         unsigned char iv[16],
-                         const unsigned char *input,
-                         unsigned char *output )
+                                int mode,
+                                size_t length,
+                                size_t *iv_off,
+                                unsigned char iv[16],
+                                const unsigned char *input,
+                                unsigned char *output )
 {
     return esp_tee_service_call(8, SS_ESP_AES_CRYPT_CFB128, (uint32_t)ctx,
-             mode, length, iv_off, iv, (uint32_t)input, (uint32_t)output);
+                                mode, length, iv_off, iv, (uint32_t)input, (uint32_t)output);
 }
 
 int __wrap_esp_aes_crypt_ofb(esp_aes_context *ctx,
-                      size_t length,
-                      size_t *iv_off,
-                      unsigned char iv[16],
-                      const unsigned char *input,
-                      unsigned char *output )
+                             size_t length,
+                             size_t *iv_off,
+                             unsigned char iv[16],
+                             const unsigned char *input,
+                             unsigned char *output )
 {
     return esp_tee_service_call(7, SS_ESP_AES_CRYPT_OFB, (uint32_t)ctx, length,
-                                 iv_off, iv, (uint32_t)input, (uint32_t)output);
+                                iv_off, iv, (uint32_t)input, (uint32_t)output);
 }
 
 int __wrap_esp_aes_crypt_ecb(esp_aes_context *ctx,
-                      int mode,
-                      const unsigned char input[16],
-                      unsigned char output[16] )
+                             int mode,
+                             const unsigned char input[16],
+                             unsigned char output[16] )
 {
     return esp_tee_service_call(5, SS_ESP_AES_CRYPT_ECB,
-                          (uint32_t)ctx, (uint32_t)mode,
-                          (uint32_t)input, (uint32_t)output);
+                                (uint32_t)ctx, (uint32_t)mode,
+                                (uint32_t)input, (uint32_t)output);
 }
 
 void __wrap_esp_rom_route_intr_matrix(int cpu_no, uint32_t model_num, uint32_t intr_num)
@@ -144,7 +144,7 @@ void __wrap_esp_rom_route_intr_matrix(int cpu_no, uint32_t model_num, uint32_t i
 int __wrap_esp_aes_block_operation(int mode, const unsigned char *input, unsigned char *output)
 {
     return esp_tee_service_call(4, SS_ESP_AES_BLOCK_OPERATION, mode,
-            (uint32_t)input, (uint32_t)output);
+                                (uint32_t)input, (uint32_t)output);
 }
 
 void __wrap_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
@@ -153,7 +153,7 @@ void __wrap_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state
 }
 
 int __wrap_esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
-                const void *buf, uint32_t buf_len, bool is_first_block)
+                       const void *buf, uint32_t buf_len, bool is_first_block)
 {
     return esp_tee_service_call(7, SS_ESP_SHA_DMA, sha_type, input, ilen, buf, buf_len, is_first_block);
 }
@@ -166,8 +166,8 @@ void __wrap_esp_sha_read_digest_state(esp_sha_type sha_type, void *digest_state)
 void __wrap_esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
 {
     esp_tee_service_call(5, SS_ESP_SHA,
-                   (uint32_t)sha_type, (uint32_t)input,
-                   (uint32_t)ilen, (uint32_t)output);
+                         (uint32_t)sha_type, (uint32_t)input,
+                         (uint32_t)ilen, (uint32_t)output);
 }
 
 int __wrap_esp_sha_512_t_init_hash(uint16_t t)
@@ -176,14 +176,14 @@ int __wrap_esp_sha_512_t_init_hash(uint16_t t)
 }
 
 esp_err_t __wrap_esp_tee_hmac_calculate(hmac_key_id_t key_id,
-                             esp_sha_type sha_type,
-                             const void *message,
-                             size_t message_len,
-                             uint8_t *hmac)
+                                        esp_sha_type sha_type,
+                                        const void *message,
+                                        size_t message_len,
+                                        uint8_t *hmac)
 {
     return esp_tee_service_call(6, SS_ESP_TEE_HMAC_CALCULATE, (uint32_t)key_id, (uint32_t)sha_type,
-                   (uint32_t)message, (uint32_t)message_len,
-                   (uint32_t)hmac);
+                                (uint32_t)message, (uint32_t)message_len,
+                                (uint32_t)hmac);
 }
 
 uint32_t __wrap_esp_random(void)
@@ -198,17 +198,17 @@ void __wrap_esp_fill_random(void *buf, size_t len)
 }
 
 esp_err_t esp_tee_hmac_calculate(hmac_key_id_t key_id,
-                             esp_sha_type sha_type,
-                             const void *message,
-                             size_t message_len,
-                             uint8_t *hmac)
+                                 esp_sha_type sha_type,
+                                 const void *message,
+                                 size_t message_len,
+                                 uint8_t *hmac)
 {
     return esp_tee_service_call(6, SS_ESP_TEE_HMAC_CALCULATE, (uint32_t)key_id, (uint32_t)sha_type,
-                   (uint32_t)message, (uint32_t)message_len,
-                   (uint32_t)hmac);
+                                (uint32_t)message, (uint32_t)message_len,
+                                (uint32_t)hmac);
 }
 
-esp_err_t __wrap_esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, size_t dst_size_bits)
+esp_err_t __wrap_esp_efuse_read_field_blob(const esp_efuse_desc_t *field[], void *dst, size_t dst_size_bits)
 {
     return esp_tee_service_call(4, SS_ESP_EFUSE_READ_FIELD_BLOB, (uint32_t)field, (uint32_t)dst, (uint32_t)dst_size_bits);
 }

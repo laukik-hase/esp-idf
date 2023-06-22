@@ -36,7 +36,7 @@ static void tee_init_app_config(void)
 
     if (esp_tee_app_config.api_major_version != ESP_TEE_API_MAJOR_VER) {
         ESP_LOGE(TAG, "App TEE version %d incompatible with TEE version %d",
-                   esp_tee_app_config.api_major_version, ESP_TEE_API_MAJOR_VER);
+                 esp_tee_app_config.api_major_version, ESP_TEE_API_MAJOR_VER);
         while (1) {}
     }
 

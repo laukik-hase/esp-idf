@@ -29,7 +29,11 @@ uint32_t esp_tee_service_call(int argc, ...)
 
     spinlock_acquire(&tee_entry_lock, SPINLOCK_WAIT_FOREVER);
     va_start(ap, argc);
+#if CONFIG_IDF_TARGET_ESP32S3
     val =  _low2high_switch(argc, ap);
+#elif CONFIG_IDF_TARGET_ESP32C6
+    val =  _u2m_switch(argc, ap);
+#endif
     va_end(ap);
     spinlock_release(&tee_entry_lock);
 

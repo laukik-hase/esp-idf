@@ -7,7 +7,7 @@
 
 int esp_tee_test_store_prohibited(void)
 {
-    *(int*) 0x1 = 0;
+    *(int *) 0x1 = 0;
 
     return 0;
 }

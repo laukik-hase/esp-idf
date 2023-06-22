@@ -95,11 +95,11 @@ static DRAM_ATTR lldesc_t s_dma_descr_buf;
 static bool s_check_dma_capable(const void *p)
 {
     bool is_capable = false;
-/* TODO: Enable SPIRAM support with TEE
-#if CONFIG_SPIRAM
-    is_capable |= esp_ptr_dma_ext_capable(p);
-#endif
-*/
+    /* TODO: Enable SPIRAM support with TEE
+    #if CONFIG_SPIRAM
+        is_capable |= esp_ptr_dma_ext_capable(p);
+    #endif
+    */
     is_capable |= esp_ptr_dma_capable(p);
 
     return is_capable;
@@ -222,16 +222,16 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         return 0;
     }
 
-/* TODO: Enable SPIRAM support with TEE
-#if CONFIG_SPIRAM && SOC_PSRAM_DMA_CAPABLE
-    if (esp_ptr_external_ram(input)) {
-        Cache_WriteBack_Addr((uint32_t)input, ilen);
-    }
-    if (esp_ptr_external_ram(buf)) {
-        Cache_WriteBack_Addr((uint32_t)buf, buf_len);
-    }
-#endif
-*/
+    /* TODO: Enable SPIRAM support with TEE
+    #if CONFIG_SPIRAM && SOC_PSRAM_DMA_CAPABLE
+        if (esp_ptr_external_ram(input)) {
+            Cache_WriteBack_Addr((uint32_t)input, ilen);
+        }
+        if (esp_ptr_external_ram(buf)) {
+            Cache_WriteBack_Addr((uint32_t)buf, buf_len);
+        }
+    #endif
+    */
     /* Copy to internal buf if buf is in non DMA capable memory */
     if (!s_check_dma_capable(buf)  && (buf_len != 0)) {
         dma_cap_buf = tee_heap_malloc(sizeof(unsigned char) * buf_len);
