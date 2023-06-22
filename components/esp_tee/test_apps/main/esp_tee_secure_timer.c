@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
+#include "esp_intr_alloc.h"
 #include "driver/gptimer.h"
 #include "esp_tee.h"
 #include "esp_log.h"
