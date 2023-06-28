@@ -94,7 +94,7 @@ extern esp_tee_config_t esp_tee_app_config;
   */
 void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num);
 
-FORCE_INLINE_ATTR esp_cpu_priv_mode_t esp_cpu_get_priv_mode(void)
+FORCE_INLINE_ATTR __attribute__((always_inline)) esp_cpu_priv_mode_t esp_cpu_get_priv_mode(void)
 {
 #ifdef __XTENSA__
     return (esp_cpu_priv_mode_t)(READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG) & \

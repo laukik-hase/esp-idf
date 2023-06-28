@@ -21,12 +21,12 @@ else()
         endif()
 
         set(srcs "src/esp_tee.c"
-                 "src/esp_tee_config.c")
+                 "src/esp_tee_config.c"
+                 "src/esp_secure_service_wrapper.c")
 
         if(CONFIG_IDF_TARGET_ESP32S3)
             list(APPEND srcs "src/esp_tee_l2h_switch.S"
-                             "src/esp_tee_nmi_handler.S"
-                             "src/esp_secure_service_wrapper.c")
+                             "src/esp_tee_nmi_handler.S")
         elseif(CONFIG_IDF_TARGET_ESP32C6)
             list(APPEND srcs "src/esp_tee_u2m_switch.S"
                              "port/riscv/interrupt.c")
@@ -66,7 +66,7 @@ set(secure_service_h
     )
 
 if(CONFIG_SECURE_ENABLE_TEE)
-    execute_process(COMMAND cat ${COMPONENT_DIR}/scripts/secure_service.tbl ${custom_secure_service_tbl}
+    execute_process(COMMAND cat ${COMPONENT_DIR}/scripts/${target}/secure_service.tbl ${custom_secure_service_tbl}
         OUTPUT_FILE secure_service.tbl
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         )

@@ -4,14 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
-
 #include "esp_tee.h"
-#include "esp_tee_pms_int.h"
-
 #include "esp_rom_sys.h"
 #include "esp_rom_uart.h"
-
 #include "panic_helper.h"
+
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+#include "esp_tee_pms_int.h"
+#endif
 
 void __assert_func(const char *file, int line, const char *func, const char *expr)
 {
@@ -57,6 +57,7 @@ void tee_panic_handler(void *frame)
 
 void esp_tee_isr(void *args)
 {
+#if 0 //TODO
     // CPU context is saved on task's stack,
     // Currently, we are on secure service stack.
     // If the CPU context is needed, the task's stack is saved in EXCSAVE_7
@@ -75,5 +76,6 @@ void esp_tee_isr(void *args)
     tee_printf("\n");
 
     esp_rom_uart_flush_tx(CONFIG_ESP_CONSOLE_UART_NUM);
+#endif
     esp_rom_software_reset_system();
 }

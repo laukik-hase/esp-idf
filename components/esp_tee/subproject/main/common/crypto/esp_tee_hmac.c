@@ -122,7 +122,9 @@ int esp_tee_hmac_setup(hmac_key_id_t key_id, esp_sha_type sha_type, esp_tee_hmac
                 hmac_key[i] = sum[i];
             }
         }
-    } else if (sha_type == SHA2_512) {
+    }
+#ifdef SOC_SHA_SUPPORT_SHA512
+      else if (sha_type == SHA2_512) {
 
         ctx->block_size = 128;
         ctx->md_size = 64;
@@ -144,6 +146,7 @@ int esp_tee_hmac_setup(hmac_key_id_t key_id, esp_sha_type sha_type, esp_tee_hmac
             }
         }
     }
+#endif //SOC_SHA_SUPPORT_SHA512
 
     /* Prepare ipad, opad. */
     ipad = (unsigned char *) ctx->hmac_ctx;
@@ -237,7 +240,9 @@ int esp_tee_hmac_calculate(hmac_key_id_t key_id, esp_sha_type sha_type,
             return ret;
         }
 
-    } else if (sha_type == SHA2_512) {
+    }
+#ifdef SOC_SHA_SUPPORT_SHA512
+       else if (sha_type == SHA2_512) {
 
         /* call sha512 APIs to generate sha512 HMAC */
         esp_sha512_starts(&ctx.sha_ctx.sha512, 0);
@@ -263,6 +268,7 @@ int esp_tee_hmac_calculate(hmac_key_id_t key_id, esp_sha_type sha_type,
             return ret;
         }
     }
+#endif //SOC_SHA_SUPPORT_SHA512
 
     /* Return generated HMAC to *hmac */
     return 0;

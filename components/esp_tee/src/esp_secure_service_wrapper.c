@@ -170,10 +170,12 @@ void __wrap_esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t il
                          (uint32_t)ilen, (uint32_t)output);
 }
 
+#if SOC_SHA_SUPPORT_SHA512
 int __wrap_esp_sha_512_t_init_hash(uint16_t t)
 {
     return esp_tee_service_call(2, SS_ESP_SHA_512_T_INIT_HASH, (uint16_t)t);
 }
+#endif
 
 esp_err_t __wrap_esp_tee_hmac_calculate(hmac_key_id_t key_id,
                                         esp_sha_type sha_type,

@@ -10,9 +10,7 @@
 #include "esp_memory_utils.h"
 #include "esp_private/panic_reason.h"
 
-#include "xtensa/xtensa_context.h"
 #include "soc/periph_defs.h"
-#include "soc/world_controller_reg.h"
 #include "soc/soc_caps.h"
 
 #include "hal/clk_gate_ll.h"
@@ -23,6 +21,10 @@
 #include "esp_tee.h"
 #include "esp_tee_sha.h"
 
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+#include "xtensa/xtensa_context.h"
+#include "soc/world_controller_reg.h"
+#endif
 
 /* Enable SHA peripheral */
 void esp_sha_acquire_hardware(void)
@@ -342,6 +344,7 @@ int esp_sha256_finish( esp_sha256_context *ctx, unsigned char output[32] )
 
 /* ---------------------------------------------- SHA512 Implementation ------------------------------------------------- */
 
+#if SOC_SHA_SUPPORT_SHA512
 /*
  * 64-bit integer manipulation macros (big endian)
  */
@@ -387,6 +390,7 @@ int esp_sha512_starts( esp_sha512_context *ctx, int is384 )
 
     return 0;
 }
+#endif //SOC_SHA_SUPPORT_SHA512
 
 #if SOC_SHA_SUPPORT_SHA512_T
 /* The initial hash value for SHA512/t is generated according to the
@@ -430,6 +434,7 @@ int esp_sha_512_t_init_hash(uint16_t t)
 
 #endif //SOC_SHA_SUPPORT_SHA512_T
 
+#if SOC_SHA_SUPPORT_SHA512
 int esp_sha512_update( esp_sha512_context *ctx, const unsigned char *input,
                        size_t ilen )
 {
@@ -546,6 +551,7 @@ int esp_sha512_finish( esp_sha512_context *ctx, unsigned char output[64] )
 
     return ret;
 }
+#endif //SOC_SHA_SUPPORT_SHA512
 
 /* ---------------------------------------------- SHA interface Implementation ------------------------------------------------- */
 

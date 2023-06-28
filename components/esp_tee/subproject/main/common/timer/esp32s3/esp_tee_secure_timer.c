@@ -9,7 +9,6 @@
 #include "esp_tee_int.h"
 #include "hal/clk_gate_ll.h"
 #include "soc/timer_group_reg.h"
-#include "soc/world_controller_reg.h"
 
 #define TIMER_BASE_CLK   (APB_CLK_FREQ)  /*!< Frequency of the clock on the input of the timer groups */
 #define TIMER_DIVIDER         16  //  Hardware timer clock divider
@@ -24,7 +23,7 @@ void timer_group0_isr(void *arg)
 {
 
     ESP_LOGI(TAG, "(%s) Timer ISR Handler from World %d!", __func__,
-             READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG));
+             esp_cpu_get_priv_mode());
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
     /* For interrupt test. */
@@ -73,8 +72,13 @@ uint32_t tee_timer_init(uint32_t enable)
     ESP_LOGI(TAG, "(%s) Enable!", __func__);
 
     /* Timer Group0 peripheral module enable. */
+#ifdef CONFIG_IDF_TARGET_ESP32S3
     DPORT_SET_PERI_REG_MASK(SYSTEM_PERIP_CLK_EN0_REG, SYSTEM_TIMERGROUP_CLK_EN);
     DPORT_CLEAR_PERI_REG_MASK(SYSTEM_PERIP_RST_EN0_REG, SYSTEM_TIMERGROUP_RST);
+#else
+    SET_PERI_REG_MASK(PCR_TIMERGROUP0_CONF_REG, PCR_TG0_CLK_EN);
+    CLEAR_PERI_REG_MASK(PCR_TIMERGROUP0_CONF_REG, PCR_TG0_RST_EN);
+#endif
 
     //timer_init()
     REG_CLR_BIT(TIMG_INT_ENA_TIMERS_REG(0), TIMG_T0_INT_ENA);

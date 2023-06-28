@@ -33,7 +33,9 @@ SECTIONS
   {
    . = ALIGN(4);*/
    _tee_iram_start = ABSOLUTE(.);
+   *libesp_tee.a:esp_tee_vector.*(.literal .text .literal.* .text.*)
    *libesp_tee.a:esp_tee_init.*(.literal .text .literal.* .text.*)
+   *libesp_tee.a:esp_tee_int.*(.literal .text .literal.* .text.*)
    *(.literal .text .literal.* .text.* .stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
    _tee_iram_end = ABSOLUTE(.);
   } > iram_tee_seg

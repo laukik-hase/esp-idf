@@ -9,7 +9,9 @@
 #include "esp_tee_random.h"
 #include "esp_private/esp_clk.h"
 
+#ifndef MIN
 #define MIN(a, b)         (((a) < (b)) ? (a) : (b))
+#endif
 
 #if defined CONFIG_IDF_TARGET_ESP32S3
 #define APB_CYCLE_WAIT_NUM (1778) /* If APB clock is 80 MHz, maximum sampling frequency is around 45 KHz*/
