@@ -95,11 +95,7 @@ BaseType_t xPortStartScheduler(void)
     /* Setup the hardware to generate the tick. */
     vPortSetupTimer();
 
-#if CONFIG_SECURE_ENABLE_TEE
-    esprv_intc_int_set_threshold_u(1); /* set global INTC masking level */
-#else
     esprv_intc_int_set_threshold(1); /* set global INTC masking level */
-#endif
 
     rv_utils_intr_global_enable();
 

@@ -247,11 +247,7 @@ FORCE_INLINE_ATTR void esp_cpu_intr_set_type(int intr_num, esp_cpu_intr_type_t i
 {
     assert(intr_num >= 0 && intr_num < SOC_CPU_INTR_NUM);
     enum intr_type type = (intr_type == ESP_CPU_INTR_TYPE_LEVEL) ? INTR_TYPE_LEVEL : INTR_TYPE_EDGE;
-#if CONFIG_SECURE_ENABLE_TEE
-    esprv_intc_int_set_type_u(intr_num, type);
-#else
     esprv_intc_int_set_type(intr_num, type);
-#endif
 }
 
 /**
@@ -281,11 +277,7 @@ FORCE_INLINE_ATTR esp_cpu_intr_type_t esp_cpu_intr_get_type(int intr_num)
 FORCE_INLINE_ATTR void esp_cpu_intr_set_priority(int intr_num, int intr_priority)
 {
     assert(intr_num >= 0 && intr_num < SOC_CPU_INTR_NUM);
-#if CONFIG_SECURE_ENABLE_TEE
-    esprv_intc_int_set_priority_u(intr_num, intr_priority);
-#else
     esprv_intc_int_set_priority(intr_num, intr_priority);
-#endif
 }
 
 /**
