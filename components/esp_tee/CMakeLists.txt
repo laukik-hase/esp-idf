@@ -28,7 +28,8 @@ else()
                              "src/esp_tee_nmi_handler.S"
                              "src/esp_secure_service_wrapper.c")
         elseif(CONFIG_IDF_TARGET_ESP32C6)
-            list(APPEND srcs "src/esp_tee_u2m_switch.S")
+            list(APPEND srcs "src/esp_tee_u2m_switch.S"
+                             "port/riscv/interrupt.c")
         endif()
     endif()
 

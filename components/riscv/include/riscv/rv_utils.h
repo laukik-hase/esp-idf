@@ -24,6 +24,7 @@ extern "C" {
 #define CSR_PCMR_MACHINE    0x7e1
 #define CSR_PCCR_MACHINE    0x7e2
 #define CSR_PCCR_USER       0x802
+#define CSR_HPMCNTR16       0xC10
 
 /* --------------------------------------------------- CPU Control -----------------------------------------------------
  *
@@ -56,9 +57,14 @@ FORCE_INLINE_ATTR void *rv_utils_get_sp(void)
     return sp;
 }
 
+FORCE_INLINE_ATTR uint32_t __attribute__((always_inline)) rv_utils_get_curr_priv_level(void)
+{
+    return RV_READ_CSR(CSR_HPMCNTR16);
+}
+
 FORCE_INLINE_ATTR uint32_t __attribute__((always_inline)) rv_utils_get_cycle_count(void)
 {
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
         return RV_READ_CSR(CSR_PCCR_MACHINE);
     } else {
         return RV_READ_CSR(CSR_PCCR_USER);
@@ -67,7 +73,7 @@ FORCE_INLINE_ATTR uint32_t __attribute__((always_inline)) rv_utils_get_cycle_cou
 
 FORCE_INLINE_ATTR void __attribute__((always_inline)) rv_utils_set_cycle_count(uint32_t ccount)
 {
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
         RV_WRITE_CSR(CSR_PCCR_MACHINE, ccount);
     } else {
         RV_WRITE_CSR(CSR_PCCR_USER, ccount);
@@ -88,33 +94,43 @@ FORCE_INLINE_ATTR void rv_utils_set_mtvec(uint32_t mtvec_val)
     RV_WRITE_CSR(mtvec, mtvec_val);
 }
 
+FORCE_INLINE_ATTR void rv_utils_set_xtvec(uint32_t xtvec_val)
+{
+    xtvec_val |= 1; // Set MODE field to treat XTVEC as a vector base address
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        RV_WRITE_CSR(mtvec, xtvec_val);
+    } else {
+        RV_WRITE_CSR(utvec, xtvec_val);
+    }
+}
+
 // ------------------ Interrupt Control --------------------
 
 FORCE_INLINE_ATTR void rv_utils_intr_enable(uint32_t intr_mask)
 {
-    // Disable all interrupts to make updating of the interrupt mask atomic.
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        // Disable all interrupts to make updating of the interrupt mask atomic.
         unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
         esprv_intc_int_enable(intr_mask);
         RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
     } else {
-        unsigned old_mstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
-        esprv_intc_int_enable_u(intr_mask);
-        RV_SET_CSR(ustatus, old_mstatus & USTATUS_UIE);
+        unsigned old_ustatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+        esprv_intc_int_enable(intr_mask);
+        RV_SET_CSR(ustatus, old_ustatus & USTATUS_UIE);
     }
 }
 
 FORCE_INLINE_ATTR void rv_utils_intr_disable(uint32_t intr_mask)
 {
-    // Disable all interrupts to make updating of the interrupt mask atomic.
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        // Disable all interrupts to make updating of the interrupt mask atomic.
         unsigned old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
         esprv_intc_int_disable(intr_mask);
         RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
     } else {
-        unsigned old_mstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
-        esprv_intc_int_disable_u(intr_mask);
-        RV_SET_CSR(ustatus, old_mstatus & USTATUS_UIE);
+        unsigned old_ustatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+        esprv_intc_int_disable(intr_mask);
+        RV_SET_CSR(ustatus, old_ustatus & USTATUS_UIE);
     }
 }
 
@@ -130,7 +146,7 @@ FORCE_INLINE_ATTR void rv_utils_intr_edge_ack(unsigned int intr_num)
 
 FORCE_INLINE_ATTR void rv_utils_intr_global_enable(void)
 {
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
         RV_SET_CSR(mstatus, MSTATUS_MIE);
     } else {
         RV_SET_CSR(ustatus, USTATUS_UIE);
@@ -139,7 +155,7 @@ FORCE_INLINE_ATTR void rv_utils_intr_global_enable(void)
 
 FORCE_INLINE_ATTR void rv_utils_intr_global_disable(void)
 {
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
         RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
     } else {
         RV_CLEAR_CSR(ustatus, USTATUS_UIE);
