@@ -4,10 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "xtensa/hal.h"
 #include "esp_tee.h"
 #include "heap/multi_heap.h"
-#include "rom/cache.h"
+#ifdef __XTENSA__
+#include "xtensa/hal.h"
+#else
+#include "riscv/rv_utils.h"
+#endif
 
 /* Secure world memory map symbols. */
 extern uint32_t _tee_stack;
@@ -41,8 +44,8 @@ static void tee_init_app_config(void)
     }
 
     /* Set the TEE binary addresses that the app will use to interface with TEE */
-    esp_tee_app_config.world0_entry_addr = &_world0_entry;
-    esp_tee_app_config.world0_secure_int = &_W0_NMIExceptionVector;
+    esp_tee_chip_app_init();
+
     /* Set the TEE minor version so the app can determine if all features are available at runtime */
     esp_tee_app_config.api_minor_version = ESP_TEE_API_MINOR_VER;
 }
@@ -51,10 +54,10 @@ static void tee_init_app_config(void)
  * @brief TEE initialization function called by bootloader at boot time.
  *        Performs secure world initialization before switching to non-secure world.
  */
-void esp_tee_init(uint32_t w1_entry_addr)
+void esp_tee_init(uint32_t ns_entry_addr)
 {
     typedef void (*entry_t)(void) __attribute__((noreturn));
-    entry_t entry = ((entry_t) w1_entry_addr);
+    entry_t entry = ((entry_t) ns_entry_addr);
     uint32_t btld_sp;
 
     /* Clear BSS */
@@ -63,50 +66,43 @@ void esp_tee_init(uint32_t w1_entry_addr)
     /* TEE compatibility check and App config data initialization. */
     tee_init_app_config();
 
+#ifdef __riscv
+    /* Take backup of bootloader stack. */
+    asm volatile("mv %0, sp" : "=r" (btld_sp));
+
+    /* Switch to secure world stack. */
+    asm volatile("mv sp, %0" :: "r" ((uint32_t)&_tee_stack));
+
+#else
     /* Take backup of bootloader stack. */
     asm volatile("mov %0, sp" : "=r" (btld_sp));
 
     /* Switch to secure world stack. */
     asm volatile("mov sp, %0" :: "r" ((uint32_t)&_tee_stack));
+#endif
 
-    /* World Controller configuration for non-secure world. */
-    esp_tee_world_ctrl_config(w1_entry_addr);
-
-    /* PMS configuration for SRAM separation between worlds. */
-    esp_tee_pms_ram_config();
-
-    /* PMS configuration for flash access between worlds. */
-    esp_tee_pms_flash_config();
-
-    /* PMS configuration for Peripherals separation between worlds. */
-    esp_tee_pms_pif_config();
+    /* SoC specific secure initialization. */
+    esp_tee_chip_sec_init(ns_entry_addr);
 
     /* TEE Secure World heap initialization. */
     int ret = tee_heap_register(((void *)&_tee_heap_start), TEE_HEAP_SIZE);
     assert(ret != -1);
 
     /* Switch back to bootloader stack. */
+#ifdef __riscv
+    asm volatile("mv sp, %0" :: "r" (btld_sp));
+#else
     asm volatile("mov sp, %0" :: "r" (btld_sp));
+#endif
 
+#ifdef __XTENSA__
     /* Spill live register from secure world context before
      * switching to non-secure world.
      */
     xthal_window_spill();
+#endif
 
     ESP_LOGI(TAG, "New heap initialized - At %p | Size: %d B", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
-
-    /* Configuring the cache size here as these registers are protected from the application */
-
-    /* Configure the mode of instruction cache : cache size, cache line size. */
-    extern void rom_config_instruction_cache_mode(uint32_t cfg_cache_size, uint8_t cfg_cache_ways, uint8_t cfg_cache_line_size);
-    rom_config_instruction_cache_mode(CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE, CONFIG_ESP32S3_ICACHE_ASSOCIATED_WAYS, CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_SIZE);
-
-    Cache_Suspend_DCache();
-
-    extern void rom_config_data_cache_mode(uint32_t cfg_cache_size, uint8_t cfg_cache_ways, uint8_t cfg_cache_line_size);
-    rom_config_data_cache_mode(CONFIG_ESP32S3_DATA_CACHE_SIZE, CONFIG_ESP32S3_DCACHE_ASSOCIATED_WAYS, CONFIG_ESP32S3_DATA_CACHE_LINE_SIZE);
-
-    Cache_Resume_DCache(0);
 
     /* Switch to non-secure world and launch App. */
     (*entry)();

@@ -18,7 +18,7 @@
 #define TIMER_SCALE           (TIMER_BASE_CLK / TIMER_DIVIDER)  // convert counter value to seconds
 #define TIMER_INTERVAL0_SEC   (0.8545) // sample test interval for the first timer
 
-#define TIMER_ALARM_PERIOD_S  (1) //0.5     // Alarm period 0.5s
+#define TIMER_ALARM_PERIOD_S  0.2     // Alarm period 0.5s
 #define TIMER_RESOLUTION_HZ   1000000 // 1MHz resolution
 
 extern uint32_t *psecure_int_count;
@@ -132,7 +132,7 @@ uint32_t tee_timer_init(uint32_t enable)
     REG_SET_FIELD(TIMG_T0LOADLO_REG(0), TIMG_T0_LOAD_LO, 0x00000000ULL);
 
     //timer_set_alarm_value()
-    alarm_value = TIMER_RESOLUTION_HZ; //(TIMER_ALARM_PERIOD_S * TIMER_RESOLUTION_HZ);
+    alarm_value = (TIMER_ALARM_PERIOD_S * TIMER_RESOLUTION_HZ);
     alarm_hi = (uint32_t) (alarm_value >> 32);
     alarm_lo = (uint32_t)alarm_value;
     REG_SET_FIELD(TIMG_T0ALARMHI_REG(0), TIMG_T0_LOAD_HI, alarm_hi);

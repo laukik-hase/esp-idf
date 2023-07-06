@@ -101,7 +101,7 @@ _xt_interrupt_table:
 
     .set    i, 0
     .rept   TEE_MAX_INTR_SOURCE*portNUM_PROCESSORS
-    .word   xt_unhandled_interrupt      /* handler address               */
+    .word   tee_unhandled_interrupt      /* handler address               */
     .word   i                           /* handler arg (default: intnum) */
     .set    i, i+1
     .endr

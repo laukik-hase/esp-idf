@@ -147,7 +147,7 @@ static void esp_tee_pms_set_idram_split_line(void)
 {
     // Main split line.
     // Get the IRAM end from the tee config structure
-    permc_ll_sram_set_split_line((intptr_t)esp_tee_app_config.world1_iram_end);
+    permc_ll_sram_set_split_line((intptr_t)esp_tee_app_config.ns_iram_end);
 }
 
 static void esp_tee_pms_iram_config(void)
@@ -189,8 +189,8 @@ static void esp_tee_pms_dcache_config(void)
 static void esp_tee_pms_dram_config(void)
 {
     // DRAM is not required to be split further so set the DRAM split line at the I/D split line
-    permc_ll_dram_set_split_line(PERMC_SPLIT_LINE_0, (intptr_t)esp_tee_app_config.world1_iram_end - SOC_I_D_OFFSET);
-    permc_ll_dram_set_split_line(PERMC_SPLIT_LINE_1, (intptr_t)esp_tee_app_config.world1_iram_end - SOC_I_D_OFFSET);
+    permc_ll_dram_set_split_line(PERMC_SPLIT_LINE_0, (intptr_t)esp_tee_app_config.ns_iram_end - SOC_I_D_OFFSET);
+    permc_ll_dram_set_split_line(PERMC_SPLIT_LINE_1, (intptr_t)esp_tee_app_config.ns_iram_end - SOC_I_D_OFFSET);
 
     permc_ll_dram_set_perm(PERMC_AREA_1, PERMC_WORLD_0, PERMC_ACCESS_ALL);
     permc_ll_dram_set_perm(PERMC_AREA_2, PERMC_WORLD_0, PERMC_ACCESS_ALL);
@@ -208,7 +208,7 @@ static void esp_tee_pms_dram_config(void)
 /**
  * @brief Configure Permission Controller for SRAM to create the secure memory region for TEE execution.
  */
-void esp_tee_pms_ram_config(void)
+static void esp_tee_pms_ram_config(void)
 {
     esp_tee_pms_irom_config();
     esp_tee_pms_icache_config();
@@ -223,7 +223,7 @@ void esp_tee_pms_ram_config(void)
  * @brief Configure Permission Controller for Peripheral address region to protect secure peripherals
  *        direct access from non-secure world.
  */
-void esp_tee_pms_pif_config(void)
+static void esp_tee_pms_pif_config(void)
 {
     /** World Controller **/
 
@@ -423,7 +423,7 @@ void esp_tee_pms_pif_config(void)
 
 }
 
-IRAM_ATTR void esp_tee_pms_flash_config(void)
+IRAM_ATTR static void esp_tee_pms_flash_config(void)
 {
     uint32_t tee_addr, tee_size;
     tee_addr = TEE_FLASH_OFFSET;
@@ -480,4 +480,46 @@ IRAM_ATTR void esp_tee_pms_flash_config(void)
     permc_ll_flash_spi1_set_perm(PERMC_AREA_3, PERMC_ACCESS_ALL);
 
     Cache_Resume_DCache(autoload);
+}
+
+IRAM_ATTR static void esp_tee_pms_cache_config(void)
+{
+
+    /* Configure the mode of instruction cache : cache size, cache line size. */
+    extern void rom_config_instruction_cache_mode(uint32_t cfg_cache_size, uint8_t cfg_cache_ways, uint8_t cfg_cache_line_size);
+    rom_config_instruction_cache_mode(CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE, CONFIG_ESP32S3_ICACHE_ASSOCIATED_WAYS, CONFIG_ESP32S3_INSTRUCTION_CACHE_LINE_SIZE);
+
+    Cache_Suspend_DCache();
+
+    extern void rom_config_data_cache_mode(uint32_t cfg_cache_size, uint8_t cfg_cache_ways, uint8_t cfg_cache_line_size);
+    rom_config_data_cache_mode(CONFIG_ESP32S3_DATA_CACHE_SIZE, CONFIG_ESP32S3_DCACHE_ASSOCIATED_WAYS, CONFIG_ESP32S3_DATA_CACHE_LINE_SIZE);
+
+    Cache_Resume_DCache(0);
+}
+
+IRAM_ATTR void esp_tee_chip_app_init()
+{
+    /* Set the TEE binary addresses that the app will use to interface with TEE */
+    esp_tee_app_config.s_entry_addr = &_world0_entry;
+    esp_tee_app_config.s_secure_int = &_W0_NMIExceptionVector;
+}
+
+IRAM_ATTR void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
+{
+    /* World Controller configuration for non-secure world. */
+    esp_tee_world_ctrl_config(ns_entry_addr);
+
+    /* PMS configuration for SRAM separation between worlds. */
+    esp_tee_pms_ram_config();
+
+    /* PMS configuration for flash access between worlds. */
+    esp_tee_pms_flash_config();
+
+    /* PMS configuration for Peripherals separation between worlds. */
+    esp_tee_pms_pif_config();
+
+    /* Configuring the cache size here as these registers are
+     * protected from the application.
+     */
+    esp_tee_pms_cache_config();
 }

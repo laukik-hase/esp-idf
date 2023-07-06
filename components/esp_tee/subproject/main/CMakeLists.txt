@@ -5,10 +5,15 @@ set(srcs)
 set(include)
 
 # Common core implementation for TEE
-set(srcs "core/${target}/esp_tee_init.c"
-         "core/${target}/esp_tee_int.c"
+set(srcs "core/esp_tee_init.c"
+         "core/esp_tee_int.c"
          "core/esp_secure_services.c"
          "core/esp_secure_service_table.c")
+
+if(CONFIG_IDF_TARGET_ESP32C6)
+    list(APPEND srcs "core/${target}/esp_tee_interrupt.c"
+                     "core/${target}/esp_tee_secure_timer.c")
+endif()
 
 # SoC specific implementation for TEE
 list(APPEND srcs "soc/${target}/esp_tee_secure_config.c")
@@ -68,11 +73,6 @@ if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
                      "test/esp_tee_test_efuse.c"
                      "test/esp_tee_test_interrupt.c"
                      "test/esp_tee_test_panic.c")
-endif()
-
-if(CONFIG_IDF_TARGET_ESP32C6)
-    list(APPEND srcs "core/${target}/esp_tee_interrupt.c"
-                     "core/${target}/esp_tee_secure_timer.c")
 endif()
 
 # Arch specific implementation for TEE

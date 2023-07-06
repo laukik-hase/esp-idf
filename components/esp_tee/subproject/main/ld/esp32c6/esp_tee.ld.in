@@ -44,11 +44,11 @@ SECTIONS
   {
     . = ALIGN (8);
     _tee_dram_start = ABSOLUTE(.);
-    _bss_start = ABSOLUTE(.);
+    _tee_bss_start = ABSOLUTE(.);
     *(.bss)
     *(.bss.*)
     . = ALIGN (8);
-    _bss_end = ABSOLUTE(.);
+    _tee_bss_end = ABSOLUTE(.);
   } > dram_tee_seg
 
   .dram0.data :
@@ -71,11 +71,11 @@ SECTIONS
   .dram0.heap :
   {
     . = ALIGN (8);
-    _heap_start = ABSOLUTE(.);
+    _tee_heap_start = ABSOLUTE(.);
     . = _tee_heap_size;
-    _heap_end = ABSOLUTE(.);
+    _tee_heap_end = ABSOLUTE(.);
   } > dram_tee_seg
-  __stack = _tee_dram_start + 0x3C00 - 16;
+  _tee_stack = _tee_dram_start + 0x3C00 - 16;
   __int_stack = _tee_dram_start + 0x4000 -16;
 }
 

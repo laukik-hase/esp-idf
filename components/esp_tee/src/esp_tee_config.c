@@ -24,9 +24,9 @@ esp_tee_config_t esp_tee_app_config __attribute__((section(".tee_config"))) = {
        app binary, but will be written by the TEE before it loads the binary
     */
 
-    .world1_xt_lowint1 = &_tee_xt_lowint1,
-    .world1_iram_end = &_iram_end,
+    .ns_xt_lowint1 = &_tee_xt_lowint1,
+    .ns_iram_end = &_iram_end,
 #ifndef CONFIG_ESP_SYSTEM_SINGLE_CORE_MODE
-    .world1_call_start_cpu1 = &call_start_cpu1,
+    .ns_call_start_cpu1 = &call_start_cpu1,
 #endif
 };

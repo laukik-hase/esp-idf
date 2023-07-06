@@ -52,21 +52,17 @@ void esp_tee_init(uint32_t w1_entry_addr);
 void esp_tee_world_ctrl_config(uint32_t entry_addr);
 
 /**
- * @brief Configure Permission Controller for SRAM to create the secure memory region for TEE execution.
+ * @brief Initialize TEE binary addresses that the non secure
+ *        app will use to interface with TEE
  */
-void esp_tee_pms_ram_config(void);
+void esp_tee_chip_app_init(void);
 
 /**
- * @brief Configure Permission Controller for Peripheral address region to protect secure peripherals
- *        direct access from non-secure world.
+ * @brief Chip specific TEE secure initialization.
+ *
+ * @param ns_entry_addr non-secure entry address at boot time.
  */
-void esp_tee_pms_pif_config(void);
-
-/**
- * @brief Configure Permission Controller to protect the flash region, that contains the TEE code, from
- *        direct access from non-secure world.
- */
-void esp_tee_pms_flash_config(void);
+void esp_tee_chip_sec_init(uint32_t ns_entry_addr);
 
 /**
  * @brief Entry point to the TEE binary during secure service call. It decipher the call and dispatch it

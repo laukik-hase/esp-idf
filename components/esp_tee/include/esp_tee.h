@@ -57,14 +57,14 @@ typedef struct {
     uint32_t api_minor_version;
 
     /* These values are addresses inside the TEE binary, set by the TEE binary before booting the app */
-    void *world0_entry_addr;
-    void *world0_secure_int;
+    void *s_entry_addr;
+    void *s_secure_int;
 
     /* These values are addresses inside the app, used by the TEE binary to call back into
        the app at World1 privilege */
-    void *world1_xt_lowint1;
-    void *world1_call_start_cpu1;
-    void *world1_iram_end;
+    void *ns_xt_lowint1;
+    void *ns_call_start_cpu1;
+    void *ns_iram_end;
 } esp_tee_config_t;
 
 extern esp_tee_config_t esp_tee_app_config;
@@ -120,9 +120,9 @@ FORCE_INLINE_ATTR __attribute__((always_inline)) esp_cpu_priv_mode_t esp_cpu_get
 
 #ifndef __ASSEMBLER__
 /* Check the offsets are correct using the C compiler */
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, world0_entry_addr) == ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR, "offset macro is wrong");
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, world0_secure_int) == ESP_TEE_CONFIG_OFFS_WORLD0_SECURE_INT, "offset macro is wrong");
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, world1_xt_lowint1) == ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, s_entry_addr) == ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, s_secure_int) == ESP_TEE_CONFIG_OFFS_WORLD0_SECURE_INT, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, ns_xt_lowint1) == ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1, "offset macro is wrong");
 #endif // ifndef __ASSEMBLER__
 
 #ifdef __cplusplus
