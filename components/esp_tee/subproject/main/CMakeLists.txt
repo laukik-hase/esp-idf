@@ -11,8 +11,7 @@ set(srcs "core/esp_tee_init.c"
          "core/esp_secure_service_table.c")
 
 if(CONFIG_IDF_TARGET_ESP32C6)
-    list(APPEND srcs "core/${target}/esp_tee_interrupt.c"
-                     "core/${target}/esp_tee_secure_timer.c")
+    list(APPEND srcs "core/${target}/esp_tee_interrupt.c")
 endif()
 
 # SoC specific implementation for TEE
@@ -57,7 +56,7 @@ list(APPEND srcs "common/crypto/esp_tee_aes.c"
                  "common/crypto/esp_tee_random.c")
 
 # Secure timer module
-list(APPEND srcs "common/timer/${target}/esp_tee_secure_timer.c")
+list(APPEND srcs "common/timer/esp_tee_secure_timer.c")
 
 # Helper source files for example and component tests
 list(APPEND srcs "example/esp_tee_example.c")
