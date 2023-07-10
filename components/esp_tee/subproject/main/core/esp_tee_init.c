@@ -6,7 +6,7 @@
 
 #include "esp_tee.h"
 #include "heap/multi_heap.h"
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "xtensa/hal.h"
 #else
 #include "riscv/rv_utils.h"
@@ -66,7 +66,7 @@ void esp_tee_init(uint32_t ns_entry_addr)
     /* TEE compatibility check and App config data initialization. */
     tee_init_app_config();
 
-#ifdef __riscv
+#ifdef CONFIG_IDF_TARGET_ARCH_RISCV
     /* Take backup of bootloader stack. */
     asm volatile("mv %0, sp" : "=r" (btld_sp));
 
@@ -89,13 +89,13 @@ void esp_tee_init(uint32_t ns_entry_addr)
     assert(ret != -1);
 
     /* Switch back to bootloader stack. */
-#ifdef __riscv
+#ifdef CONFIG_IDF_TARGET_ARCH_RISCV
     asm volatile("mv sp, %0" :: "r" (btld_sp));
 #else
     asm volatile("mov sp, %0" :: "r" (btld_sp));
 #endif
 
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
     /* Spill live register from secure world context before
      * switching to non-secure world.
      */

@@ -11,6 +11,7 @@
 #include "soc/periph_defs.h"
 #include "soc/gdma_channel.h"
 #include "soc/gdma_struct.h"
+#include "soc/soc_caps.h"
 #include "hal/clk_gate_ll.h"
 
 #include "esp_attr.h"

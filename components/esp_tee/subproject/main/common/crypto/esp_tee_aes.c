@@ -26,6 +26,7 @@
 #include "soc/periph_defs.h"
 #include "soc/lldesc.h"
 #include "soc/reg_base.h"
+#include "soc/soc_caps.h"
 
 #include "heap/multi_heap.h"
 #include "esp_tee.h"

@@ -10,8 +10,13 @@ set(srcs "core/esp_tee_init.c"
          "core/esp_secure_services.c"
          "core/esp_secure_service_table.c")
 
-if(CONFIG_IDF_TARGET_ESP32C6)
-    list(APPEND srcs "core/${target}/esp_tee_interrupt.c")
+# Arch specific implementation for TEE
+if(CONFIG_IDF_TARGET_ARCH_XTENSA)
+    list(APPEND srcs "arch/${arch}/esp_tee_vectors.S"
+                     "arch/${arch}/esp_tee_secure_entry.S"
+                     "arch/${arch}/xtensa_intr_asm.S")
+elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
+    list(APPEND srcs "arch/${arch}/esp_tee_vectors.S")
 endif()
 
 # SoC specific implementation for TEE
@@ -72,15 +77,6 @@ if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
                      "test/esp_tee_test_efuse.c"
                      "test/esp_tee_test_interrupt.c"
                      "test/esp_tee_test_panic.c")
-endif()
-
-# Arch specific implementation for TEE
-if(CONFIG_IDF_TARGET_ARCH_XTENSA)
-    list(APPEND srcs "arch/${arch}/esp_tee_vectors.S"
-                     "arch/${arch}/esp_tee_secure_entry.S"
-                     "arch/${arch}/xtensa_intr_asm.S")
-elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
-    list(APPEND srcs "arch/${arch}/esp_tee_vectors.S")
 endif()
 
 idf_component_register(SRCS "${srcs}"

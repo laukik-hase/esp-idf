@@ -55,9 +55,10 @@ void tee_panic_handler(void *frame)
     esp_rom_software_reset_system();
 }
 
+/* TODO: IDF-7817, Is this routine required for ESP32C6 also? */
+#if CONFIG_IDF_TARGET_ESP32S3
 void esp_tee_isr(void *args)
 {
-#if 0 //TODO
     // CPU context is saved on task's stack,
     // Currently, we are on secure service stack.
     // If the CPU context is needed, the task's stack is saved in EXCSAVE_7
@@ -76,6 +77,6 @@ void esp_tee_isr(void *args)
     tee_printf("\n");
 
     esp_rom_uart_flush_tx(CONFIG_ESP_CONSOLE_UART_NUM);
-#endif
     esp_rom_software_reset_system();
 }
+#endif

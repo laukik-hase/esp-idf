@@ -26,7 +26,7 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
 
     rv_utils_set_mtvec((uint32_t)&_vector_table);
     tee_printf("TEE starts...\n");
-    tee_printf("Privilege level...0x%x\n", RV_READ_CSR(0xc10));
+    tee_printf("Privilege level...0x%x\n", RV_READ_CSR(CSR_HPMCNTR16));
 
     REG_SET_BIT(PLIC_UXINT_CONF_REG, BIT(0));
     RV_WRITE_CSR(mideleg, 0x1C11);

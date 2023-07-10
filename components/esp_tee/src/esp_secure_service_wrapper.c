@@ -11,6 +11,7 @@
 #include "esp_err.h"
 #include "esp_hmac.h"
 #include "esp_efuse.h"
+#include "soc/soc_caps.h"
 
 typedef struct {
     uint8_t key_bytes;

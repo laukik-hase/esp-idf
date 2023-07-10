@@ -19,13 +19,14 @@
 #include "esp_rom_efuse.h"
 #include "esp_flash_encrypt.h"
 #include "hal/sha_hal.h"
+#include "soc/soc_caps.h"
 
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "soc/world_controller_reg.h"
 #include "esp_tee_pms_int.h"
 #include "permc_ll.h"
 #endif
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "xtensa/hal.h"
 #include "xtensa/corebits.h"
 #include "xtensa/xtruntime.h"
@@ -61,61 +62,61 @@ void _ss_esp_aes_gdma_free(void)
 }
 
 int _ss_esp_aes_crypt_cbc(esp_aes_context *ctx,
-                      int mode,
-                      size_t length,
-                      unsigned char iv[16],
-                      const unsigned char *input,
-                      unsigned char *output )
+                          int mode,
+                          size_t length,
+                          unsigned char iv[16],
+                          const unsigned char *input,
+                          unsigned char *output )
 {
     return esp_aes_crypt_cbc(ctx, mode, length, iv, input, output);
 }
 
 int _ss_esp_aes_crypt_ctr(esp_aes_context *ctx,
-                      size_t length,
-                      size_t *nc_off,
-                      unsigned char nonce_counter[16],
-                      unsigned char stream_block[16],
-                      const unsigned char *input,
-                      unsigned char *output )
+                          size_t length,
+                          size_t *nc_off,
+                          unsigned char nonce_counter[16],
+                          unsigned char stream_block[16],
+                          const unsigned char *input,
+                          unsigned char *output )
 {
     return esp_aes_crypt_ctr(ctx, length, nc_off, nonce_counter, stream_block, input, output);
 }
 
 int _ss_esp_aes_crypt_cfb8(esp_aes_context *ctx,
-                       int mode,
-                       size_t length,
-                       unsigned char iv[16],
-                       const unsigned char *input,
-                       unsigned char *output )
+                           int mode,
+                           size_t length,
+                           unsigned char iv[16],
+                           const unsigned char *input,
+                           unsigned char *output )
 {
     return esp_aes_crypt_cfb8(ctx, mode, length, iv, input, output);
 }
 
 int _ss_esp_aes_crypt_cfb128(esp_aes_context *ctx,
-                         int mode,
-                         size_t length,
-                         size_t *iv_off,
-                         unsigned char iv[16],
-                         const unsigned char *input,
-                         unsigned char *output )
+                             int mode,
+                             size_t length,
+                             size_t *iv_off,
+                             unsigned char iv[16],
+                             const unsigned char *input,
+                             unsigned char *output )
 {
     return esp_aes_crypt_cfb128(ctx, mode, length, iv_off, iv, input, output);
 }
 
 int _ss_esp_aes_crypt_ofb(esp_aes_context *ctx,
-                      size_t length,
-                      size_t *iv_off,
-                      unsigned char iv[16],
-                      const unsigned char *input,
-                      unsigned char *output )
+                          size_t length,
+                          size_t *iv_off,
+                          unsigned char iv[16],
+                          const unsigned char *input,
+                          unsigned char *output )
 {
     return esp_aes_crypt_ofb(ctx, length, iv_off, iv, input, output);
 }
 
 int _ss_esp_aes_crypt_ecb(esp_aes_context *ctx,
-                      int mode,
-                      const unsigned char input[16],
-                      unsigned char output[16] )
+                          int mode,
+                          const unsigned char input[16],
+                          unsigned char output[16] )
 {
     return esp_aes_crypt_ecb(ctx, mode, input, output);
 }
@@ -136,7 +137,7 @@ void _ss_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
 }
 
 int _ss_esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
-                const void *buf, uint32_t buf_len, bool is_first_block)
+                    const void *buf, uint32_t buf_len, bool is_first_block)
 {
     return esp_sha_dma(sha_type, input, ilen, buf, buf_len, is_first_block);
 }
@@ -159,13 +160,13 @@ int _ss_esp_sha_512_t_init_hash(uint16_t t)
 #endif
 
 esp_err_t _ss_esp_tee_hmac_calculate(hmac_key_id_t key_id,
-                             esp_sha_type sha_type,
-                             const void *message,
-                             size_t message_len,
-                             uint8_t *hmac)
+                                     esp_sha_type sha_type,
+                                     const void *message,
+                                     size_t message_len,
+                                     uint8_t *hmac)
 {
     return esp_tee_hmac_calculate(key_id, sha_type,
-                   message, message_len, hmac);
+                                  message, message_len, hmac);
 }
 
 uint32_t _ss_esp_random(void)
@@ -183,7 +184,7 @@ void _ss_tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
     tee_intr_matrix_set(cpu_no, model_num, intr_num);
 }
 
-esp_err_t _ss_esp_efuse_read_field_blob(const esp_efuse_desc_t* field[], void* dst, size_t dst_size_bits)
+esp_err_t _ss_esp_efuse_read_field_blob(const esp_efuse_desc_t *field[], void *dst, size_t dst_size_bits)
 {
     if ((field != NULL) && (field[0]->efuse_block >= EFUSE_BLK4)) {
         return ESP_ERR_INVALID_ARG;
@@ -265,7 +266,7 @@ int _ss_esp_tee_secure_int_test(void)
     return esp_tee_secure_int_test();
 }
 
-int _ss_esp_tee_non_secure_int_test(volatile uint32_t* volatile ns_int_count)
+int _ss_esp_tee_non_secure_int_test(volatile uint32_t *volatile ns_int_count)
 {
     return esp_tee_non_secure_int_test(ns_int_count);
 }
@@ -320,9 +321,9 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     }
 #endif
 
-    if(argc > ESP_TEE_MAX_INPUT_ARG) {
+    if (argc > ESP_TEE_MAX_INPUT_ARG) {
         ESP_LOGE(TAG, "Input arguments overflow! Recieved %d, Permitted %d",
-                    argc, ESP_TEE_MAX_INPUT_ARG);
+                 argc, ESP_TEE_MAX_INPUT_ARG);
         ret = -1;
         goto return_to_ns;
     }
@@ -330,7 +331,7 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
     sid = va_arg(ap, uint32_t);
     argc--;
 
-    if(sid >= MAX_SECURE_SERVICES) {
+    if (sid >= MAX_SECURE_SERVICES) {
         ESP_LOGE(TAG, "Invalid Service ID!");
         ret = -1;
         va_end(ap);
@@ -339,12 +340,12 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
 
     fp_secure_service = (void *)tee_secure_service_table[sid];
 
-    for(int i = 0; (i<argc); i++) {
-       argv[i] = va_arg(ap, uint32_t);
+    for (int i = 0; (i < argc); i++) {
+        argv[i] = va_arg(ap, uint32_t);
     }
     argp = &argv[0];
 
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
     asm volatile(
         "mov a2, %3 \n\t" \
         "beqz a2, service_call \n\t" \
@@ -454,7 +455,7 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
 return_to_ns:
 
 
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
     /* Spill live register frame into stack before leaving the secure world.
      * This is to prevent from leaking any data from secure world to
      * non-secure world through live frame in physical register file.
@@ -464,7 +465,7 @@ return_to_ns:
 
     /* Keep all the interrupt silent during context switch process. */
     uint32_t r1, r2;
-    r1=r2=0;
+    r1 = r2 = 0;
     asm volatile(
         "rsr %1, PS \n\t" \
         "movi %2, "XTSTR(PS_INTLEVEL_MASK)" \n\t" \

@@ -14,9 +14,9 @@ int esp_tee_test_store_prohibited(void)
 
 int esp_tee_test_illegal_instr(void)
 {
-#if __XTENSA__
+#if CONFIG_IDF_TARGET_ARCH_XTENSA
     __asm__ __volatile__("ill");
-#elif __riscv
+#elif CONFIG_IDF_TARGET_ARCH_RISCV
     __asm__ __volatile__("unimp");
 #endif
 

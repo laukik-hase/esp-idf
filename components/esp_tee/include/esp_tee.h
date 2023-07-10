@@ -18,21 +18,21 @@ extern "C" {
 #include <stdint.h>
 #include <stdio.h>
 #include <stddef.h>
+#include "soc/soc.h"
 #include "sdkconfig.h"
-#include "esp_assert.h"
 #include "esp_attr.h"
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "soc/world_controller_reg.h"
 #endif
-#if __riscv
-#include "riscv/csr.h"
+#ifdef CONFIG_IDF_TARGET_ARCH_RISCV
+#include "riscv/rv_utils.h"
 #endif
 
 /**
  * @brief CPU privilege mode
  */
 typedef enum {
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
     ESP_CPU_S_MODE =  1,
     ESP_CPU_NS_MODE = 2,
 #else
@@ -40,8 +40,6 @@ typedef enum {
     ESP_CPU_S_MODE =  3,
 #endif
 } esp_cpu_priv_mode_t;
-
-#define CSR_PRIV 0xc10
 
 /* Initialization: TEE configuration that defines the interface between
    the TEE and the app.
@@ -96,11 +94,11 @@ void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num);
 
 FORCE_INLINE_ATTR __attribute__((always_inline)) esp_cpu_priv_mode_t esp_cpu_get_priv_mode(void)
 {
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ESP32S3
     return (esp_cpu_priv_mode_t)(READ_PERI_REG(WCL_CORE_0_WORLD_IRAM0_REG) & \
                                  READ_PERI_REG(WCL_CORE_0_WORLD_DRAM0_PIF_REG));
-#else
-    return (esp_cpu_priv_mode_t)RV_READ_CSR(CSR_PRIV);
+#elif CONFIG_IDF_TARGET_ESP32C6
+    return (esp_cpu_priv_mode_t)RV_READ_CSR(CSR_HPMCNTR16);
 #endif
 }
 

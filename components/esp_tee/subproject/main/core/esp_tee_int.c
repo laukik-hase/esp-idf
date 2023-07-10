@@ -10,15 +10,6 @@
 #include "soc/interrupt_reg.h"
 #include "hal/cpu_ll.h"
 #include "esp_cpu.h"
-#ifdef CONFIG_IDF_TARGET_ESP32S3
-#include "esp32s3/rom/ets_sys.h"
-#elif CONFIG_IDF_TARGET_ESP32C6
-#include "esp32c6/rom/ets_sys.h"
-#include "riscv/interrupt.h"
-//TBD: Will be removed after MR !24515 is merged.
-extern void rv_utils_mintr_enable(uint32_t intr_mask);
-extern void rv_utils_mintr_disable(uint32_t intr_mask);
-#endif
 
 #define INTR_SET_SIZE      (32)
 
@@ -29,7 +20,7 @@ typedef struct tee_handler_table_entry {
     void *arg;
 } tee_handler_table_entry;
 
-#ifdef __XTENSA__
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
 /* Handler table is in xtensa_intr_asm.S */
 extern tee_handler_table_entry _xt_interrupt_table[TEE_MAX_INTR_SOURCE * portNUM_PROCESSORS];
 #define tee_interrupt_table _xt_interrupt_table
@@ -76,7 +67,7 @@ void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
         return;
     }
 
-    intr_matrix_set(cpu_no, model_num, intr_num);
+    esp_rom_route_intr_matrix(cpu_no, model_num, intr_num);
 }
 
 /**
@@ -120,14 +111,10 @@ int esp_tee_int_register(void *arg)
 
     tee_set_interrupt_handler(vd);
 
-    intr_matrix_set(cpu, vd->source, TEE_SECURE_INUM);
+    esp_rom_route_intr_matrix(cpu, vd->source, TEE_SECURE_INUM);
 
     //Enable int at CPU-level;
-#ifdef CONFIG_IDF_TARGET_ESP32S3
     esp_cpu_intr_enable(1 << TEE_SECURE_INUM);
-#else //TBD: Will be removed after MR !24515 is merged.
-    rv_utils_mintr_enable(1 << TEE_SECURE_INUM);
-#endif
 
     return 0;
 }
@@ -138,14 +125,10 @@ int esp_tee_int_unregister(void *arg)
     struct vector_desc_t *vd = (struct vector_desc_t *)arg;
 
     //Disable int at CPU-level;
-#ifdef CONFIG_IDF_TARGET_ESP32S3
     esp_cpu_intr_disable(1 << TEE_SECURE_INUM);
-#else //TBD: Will be removed after MR !24515 is merged.
-    rv_utils_mintr_disable(1 << TEE_SECURE_INUM);
-#endif
 
     //Setting back the default value for interrupt pin.
-    intr_matrix_set(cpu, vd->source, 16);
+    esp_rom_route_intr_matrix(cpu, vd->source, 16);
 
     return 0;
 }

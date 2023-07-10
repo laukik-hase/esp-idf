@@ -6,6 +6,7 @@
 
 #include "esp_tee.h"
 #include "soc/lldesc.h"
+#include "soc/soc_caps.h"
 #include "hal/gdma_ll.h"
 #include "soc/periph_defs.h"
 #include "soc/gdma_channel.h"

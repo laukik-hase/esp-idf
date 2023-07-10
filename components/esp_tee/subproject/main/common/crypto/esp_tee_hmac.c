@@ -9,6 +9,7 @@
 #include "esp_tee_sha.h"
 #include "esp_tee_hmac.h"
 #include "hal/sha_types.h"
+#include "soc/soc_caps.h"
 
 /* TBD: Currently HAMC calculation ignoring the key_id input parameter
  * and using the giben test key to generatet the MAC value.
