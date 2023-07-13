@@ -448,7 +448,7 @@ IRAM_ATTR void esp_tee_pms_flash_config(void)
 
     /* Configure cache */
     permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_0, line0_start_addr, tee_addr / FLASH_CACHE_PAGE_SIZE);
-    permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_1, line1_start_addr, (tee_addr + tee_size) / FLASH_CACHE_PAGE_SIZE);
+    permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_1, line1_start_addr, tee_size / FLASH_CACHE_PAGE_SIZE);
     permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_2, line2_start_addr, remaining_size / (2 * FLASH_CACHE_PAGE_SIZE));
     permc_ll_flash_cache_set_split_line(PERMC_SPLIT_LINE_3, line3_start_addr, remaining_size / (2 * FLASH_CACHE_PAGE_SIZE));
 
