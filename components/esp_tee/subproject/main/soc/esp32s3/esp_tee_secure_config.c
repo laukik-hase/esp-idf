@@ -462,7 +462,7 @@ IRAM_ATTR void esp_tee_pms_flash_config(void)
     permc_ll_flash_cache_set_perm(PERMC_AREA_2, PERMC_WORLD_0, PERMC_ACCESS_ALL);
     permc_ll_flash_cache_set_perm(PERMC_AREA_3, PERMC_WORLD_0, PERMC_ACCESS_ALL);
 
-    permc_ll_flash_cache_set_perm(PERMC_AREA_0, PERMC_WORLD_1, PERMC_ACCESS_NONE);
+    permc_ll_flash_cache_set_perm(PERMC_AREA_0, PERMC_WORLD_1, PERMC_ACCESS_ALL);
     permc_ll_flash_cache_set_perm(PERMC_AREA_1, PERMC_WORLD_1, PERMC_ACCESS_NONE);
     permc_ll_flash_cache_set_perm(PERMC_AREA_2, PERMC_WORLD_1, PERMC_ACCESS_ALL);
     permc_ll_flash_cache_set_perm(PERMC_AREA_3, PERMC_WORLD_1, PERMC_ACCESS_ALL);
