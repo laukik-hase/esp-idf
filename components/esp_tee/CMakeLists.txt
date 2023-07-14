@@ -15,9 +15,43 @@ else()
             add_dependencies(esp_tee partition_table_bin)
             add_dependencies(flash esp_tee)
             # Add custom flash target for TEE binary
-            set(partition tee)
+            partition_table_get_partition_info(partition "--partition-type tee --partition-subtype tee_0" "name")
+            set(image_file ${TEE_BUILD_DIR}/esp_tee.bin)
             partition_table_get_partition_info(offset "--partition-name ${partition}" "offset")
-            esptool_py_flash_target_image(flash "${partition}" "${offset}" "${TEE_BUILD_DIR}/esp_tee.bin")
+            esptool_py_flash_target_image(flash "${partition}" "${offset}" "${image_file}")
+
+            partition_table_get_partition_info(tee_otadata_offset
+                "--partition-type data --partition-subtype tee_ota" "offset")
+            partition_table_get_partition_info(tee_otadata_size
+                "--partition-type data --partition-subtype tee_ota" "size")
+
+            # Add custom target for generating empty otadata partition for flashing
+            if(tee_otadata_offset AND tee_otadata_size)
+                idf_build_get_property(build_dir BUILD_DIR)
+                set(blank_tee_otadata_file ${build_dir}/tee_ota_data_initial.bin)
+
+                idf_build_get_property(python PYTHON)
+                idf_component_get_property(partition_table_dir partition_table COMPONENT_DIR)
+                add_custom_command(OUTPUT ${blank_tee_otadata_file}
+                    COMMAND ${python} ${partition_table_dir}/gen_empty_partition.py
+                    ${tee_otadata_size} ${blank_tee_otadata_file})
+                add_custom_target(blank_tee_ota_data ALL DEPENDS ${blank_tee_otadata_file})
+
+                add_dependencies(flash blank_tee_ota_data)
+                add_dependencies(encrypted-flash blank_tee_ota_data)
+
+                partition_table_get_partition_info(tee_otadata_part
+                    "--partition-type data --partition-subtype tee_ota" "name")
+
+                idf_component_get_property(main_args esptool_py FLASH_ARGS)
+                idf_component_get_property(sub_args esptool_py FLASH_SUB_ARGS)
+                esptool_py_flash_target(tee_otadata-flash "${main_args}" "${sub_args}")
+
+                esptool_py_flash_target_image(tee_otadata-flash
+                    "${tee_otadata_part}" "${tee_otadata_offset}" "${blank_tee_otadata_file}")
+                esptool_py_flash_target_image(flash
+                    "${tee_otadata_part}" "${tee_otadata_offset}" "${blank_tee_otadata_file}")
+            endif()
         endif()
 
         set(srcs "src/esp_tee.c"

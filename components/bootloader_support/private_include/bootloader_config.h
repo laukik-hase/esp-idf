@@ -21,13 +21,15 @@ extern "C"
 #define SPI_ERROR_LOG "spi flash error"
 
 #define MAX_OTA_SLOTS 16
+#define MAX_TEE_OTA_SLOTS 2
 
 typedef struct {
     esp_partition_pos_t ota_info;
     esp_partition_pos_t factory;
     esp_partition_pos_t test;
 #ifdef CONFIG_SECURE_ENABLE_TEE
-    esp_partition_pos_t tee;
+    esp_partition_pos_t tee_ota_info;
+    esp_partition_pos_t tee[MAX_TEE_OTA_SLOTS];
 #endif
     esp_partition_pos_t ota[MAX_OTA_SLOTS];
     uint32_t app_count;

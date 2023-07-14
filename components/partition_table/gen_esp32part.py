@@ -71,9 +71,12 @@ SUBTYPES = {
         'fat': 0x81,
         'spiffs': 0x82,
         'littlefs': 0x83,
+        'tee_ota': 0x90,
+        'tee_sec_enc': 0x91,
     },
     TEE_TYPE: {
-        'tee': 0x00,
+        'tee_0': 0x00,
+        'tee_1': 0x01,
     },
 }
 
@@ -280,6 +283,18 @@ class PartitionTable(list):
             p = otadata_duplicates[0]
             critical('%s' % (p.to_csv()))
             raise InputError('otadata partition must have size = 0x2000')
+
+        # Above checks but for TEE otadata
+        otadata_duplicates = [p for p in self if p.type == TYPES['data'] and p.subtype == SUBTYPES[DATA_TYPE]['tee_ota']]
+        if len(otadata_duplicates) > 1:
+            for p in otadata_duplicates:
+                critical('%s' % (p.to_csv()))
+            raise InputError('Found multiple TEE otadata partitions. Only one partition can be defined with type="data"(1) and subtype="tee_ota"(0x90).')
+
+        if len(otadata_duplicates) == 1 and otadata_duplicates[0].size != 0x2000:
+            p = otadata_duplicates[0]
+            critical('%s' % (p.to_csv()))
+            raise InputError('TEE otadata partition must have size = 0x2000')
 
     def flash_size(self):
         """ Return the size that partitions will occupy in flash

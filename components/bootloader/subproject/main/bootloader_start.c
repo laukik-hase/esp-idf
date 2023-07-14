@@ -59,20 +59,17 @@ void __attribute__((noreturn)) call_start_cpu0(void)
 
 #ifdef CONFIG_SECURE_ENABLE_TEE
     // 2.1. Load the TEE image
-    ESP_LOGI(TAG, "TEE partitions offset 0x%x size 0x%x", bs.tee.offset, bs.tee.size);
+    esp_err_t err = ESP_FAIL;
 #if CONFIG_SECURE_BOOT_V2_ENABLED
-      esp_err_t err = esp_image_verify(ESP_IMAGE_LOAD,
-                              &bs.tee,
-                              &tee_data);
+    err = esp_image_verify(ESP_IMAGE_LOAD, bs.tee[0], &tee_data);
 #else
-      esp_err_t err = bootloader_load_image_no_verify(&bs.tee, &tee_data);
+    err = bootloader_load_image_no_verify(&bs.tee[0], &tee_data);
 #endif
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "TEE partitions loading...FAILED");
+        ESP_LOGE(TAG, "Failed to load TEE app!!!");
         bootloader_reset();
     }
-
-    ESP_LOGI(TAG, "TEE partitions loaded...");
+    ESP_LOGI(TAG, "Loaded TEE app from partition at offset 0x%x (size: 0x%x)", bs.tee[0].offset, bs.tee[0].size);
 #endif
 
     // 3. Load the app image for booting

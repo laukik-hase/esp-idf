@@ -234,6 +234,15 @@ bool bootloader_utility_load_partition_table(bootloader_state_t *bs)
                 esp_efuse_init_virtual_mode_in_flash(partition->pos.offset, partition->pos.size);
 #endif
                 break;
+#ifdef CONFIG_SECURE_ENABLE_TEE
+            case PART_SUBTYPE_DATA_TEE_OTA: /* TEE ota data */
+                bs->tee_ota_info = partition->pos;
+                partition_usage = "TEE OTA data";
+                break;
+            case PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE: /* TEE secure enclave */
+                partition_usage = "TEE Secure enclave";
+                break;
+#endif
             default:
                 partition_usage = "Unknown data";
                 break;
@@ -243,9 +252,10 @@ bool bootloader_utility_load_partition_table(bootloader_state_t *bs)
 #ifdef CONFIG_SECURE_ENABLE_TEE
         case PART_TYPE_TEE: /* TEE partition */
             switch (partition->subtype) {
-            case PART_SUBTYPE_TEE_TW: /* tee binary */
-                bs->tee = partition->pos;
-                partition_usage = "tee app";
+            case PART_SUBTYPE_TEE_0: /* TEE binary */
+            case PART_SUBTYPE_TEE_1:
+                bs->tee[partition->subtype] = partition->pos;
+                partition_usage = "TEE app";
                 break;
             default:
                 partition_usage = "Unknown app";
