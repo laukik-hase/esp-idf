@@ -8,21 +8,26 @@
 #include "riscv/rv_utils.h"
 #include "esp_tee.h"
 
+#define _m2u_switch(arg0, arg1)           \
+  ({                                                           \
+    register uintptr_t ra asm("ra") = (uintptr_t)(arg0);       \
+    register uintptr_t a1 asm("a1") = (uintptr_t)(arg1);    \
+    asm volatile("ecall" : :"r"(ra), "r"(a1) : );                       \
+  })
+
 extern uint32_t _vector_table;
-extern int esp_tee_service_dispatcher(int argc, va_list ap);
+extern uint32_t _sec_world_entry;
 
 void esp_tee_chip_app_init()
 {
     /* Set the TEE binary addresses that the app will use to interface with TEE */
-    esp_tee_app_config.s_entry_addr = &esp_tee_service_dispatcher;
+    esp_tee_app_config.s_entry_addr = &_sec_world_entry;
 
     return;
 }
 
 void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
 {
-    typedef void (*entry_t)(void) __attribute__((noreturn));
-    entry_t entry = ((entry_t) ns_entry_addr);
 
     rv_utils_set_mtvec((uint32_t)&_vector_table);
     tee_printf("TEE starts...\n");
@@ -38,12 +43,12 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     mstat |= MSTATUS_UIE;
     RV_WRITE_CSR(mstatus, mstat);
 
-    tee_printf("TEE Init done!\n");
-    tee_printf("Launching App...\n");
-    asm volatile("ecall\n");
-    asm volatile("fence\n");
-    /* Switch to non-secure world and launch App. */
-    (*entry)();
-
     return;
+}
+
+IRAM_ATTR inline void esp_tee_ns_app_entry(uint32_t ns_entry_addr)
+{
+
+    /* Switch to non-secure world and launch App. */
+    _m2u_switch(ns_entry_addr, 0);
 }

@@ -75,10 +75,10 @@ SECTIONS
     . = _tee_heap_size;
     _tee_heap_end = ABSOLUTE(.);
   } > dram_tee_seg
-  _tee_stack = _tee_dram_start + 0x3C00 - 16;
+  _tee_stack = _tee_dram_start + 0x3C00;
   /* FIXME: IDF-7997 - This should be updated based on the stack configuration macro */
   _tee_stack_bottom = _tee_stack - 0x800;
-  __int_stack = _tee_dram_start + 0x4000 - 16;
+  __int_stack = _tee_dram_start + 0x4000;
 }
 
 PROVIDE ( esp_tee_app_config        =  0x40810254);

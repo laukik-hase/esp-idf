@@ -67,8 +67,6 @@ static void tee_init_app_config(void)
  */
 void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
 {
-    typedef void (*entry_t)(void) __attribute__((noreturn));
-    entry_t entry = ((entry_t) ns_entry_addr);
 
     /* Clear BSS */
     memset(&_tee_bss_start, 0, (&_tee_bss_end - &_tee_bss_start) * sizeof(_tee_bss_start));
@@ -150,5 +148,8 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
     ESP_LOGI(TAG, "New heap initialized - At %p | Size: %d B", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
 
     /* Switch to non-secure world and launch App. */
-    (*entry)();
+    esp_tee_ns_app_entry(ns_entry_addr);
+
+    /* App entry function should not return here. */
+    while (1) {} /* WDT will reset us */
 }

@@ -468,6 +468,7 @@ int esp_tee_service_dispatcher(int argc, va_list ap)
         : "r"(argc), "r"(fp_secure_service), "r"(argp)
         : "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "t0", "t1", "t2", "t4"
     );
+
 #endif
 
 return_to_ns:
@@ -495,9 +496,7 @@ return_to_ns:
 
     /* Configure world controller to return to World1 */
     esp_tee_world_ctrl_config(w1_rtn);
-#else
-    asm volatile("ecall\n");
-    asm volatile("fence\n");
 #endif
+
     return ret;
 }

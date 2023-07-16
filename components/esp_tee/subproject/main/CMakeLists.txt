@@ -11,12 +11,11 @@ set(srcs "core/esp_tee_init.c"
          "core/esp_secure_service_table.c")
 
 # Arch specific implementation for TEE
-if(CONFIG_IDF_TARGET_ARCH_XTENSA)
     list(APPEND srcs "arch/${arch}/esp_tee_vectors.S"
-                     "arch/${arch}/esp_tee_secure_entry.S"
-                     "arch/${arch}/xtensa_intr_asm.S")
-elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
-    list(APPEND srcs "arch/${arch}/esp_tee_vectors.S")
+                     "arch/${arch}/esp_tee_secure_entry.S")
+
+if(CONFIG_IDF_TARGET_ARCH_XTENSA)
+    list(APPEND srcs "arch/${arch}/xtensa_intr_asm.S")
 endif()
 
 # SoC specific implementation for TEE
@@ -78,13 +77,6 @@ idf_component_register(SRCS "${srcs}"
                        INCLUDE_DIRS ${include})
 
 set(EXTRA_LINK_FLAGS)
-
-if(CONFIG_IDF_TARGET_ESP32S3)
-    list(APPEND EXTRA_LINK_FLAGS "-u _world0_entry")
-    list(APPEND EXTRA_LINK_FLAGS "-u _W0_NMIExceptionVector")
-elseif(CONFIG_IDF_TARGET_ESP32C6)
-    list(APPEND EXTRA_LINK_FLAGS "-u _vector_table")
-endif()
 
 list(APPEND EXTRA_LINK_FLAGS "-nostdlib")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "${EXTRA_LINK_FLAGS}")

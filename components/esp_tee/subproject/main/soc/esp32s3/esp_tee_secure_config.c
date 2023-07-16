@@ -527,3 +527,12 @@ IRAM_ATTR void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
      */
     esp_tee_pms_cache_config();
 }
+
+IRAM_ATTR inline void esp_tee_ns_app_entry(uint32_t ns_entry_addr)
+{
+    typedef void (*entry_t)(void) __attribute__((noreturn));
+    entry_t entry = ((entry_t) ns_entry_addr);
+
+    /* Switch to non-secure world and launch App. */
+    (*entry)();
+}

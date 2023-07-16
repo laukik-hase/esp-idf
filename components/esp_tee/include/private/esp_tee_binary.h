@@ -65,8 +65,16 @@ void esp_tee_chip_app_init(void);
 void esp_tee_chip_sec_init(uint32_t ns_entry_addr);
 
 /**
- * @brief Entry point to the TEE binary during secure service call. It decipher the call and dispatch it
- *         to corresponding Secure Service API in secure world.
+ * @brief Entry point to App after TEE initilization completes.
+ *
+ * @param ns_entry_addr non-secure entry address at boot time.
+ */
+void esp_tee_ns_app_entry(uint32_t ns_entry_addr);
+
+/**
+ * @brief Entry point to the TEE binary during secure service call.
+ *        It decipher the call and dispatch it to corresponding
+ *        Secure Service API in secure world.
  *
  * @param argc number of argument to the Secure Service.
  * @param ap pointer to the input argument list.

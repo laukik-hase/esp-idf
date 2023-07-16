@@ -69,7 +69,8 @@
     lw   t2, RV_STK_T2(sp)
     lw   s0, RV_STK_S0(sp)
     lw   s1, RV_STK_S1(sp)
-    lw   a0, RV_STK_A0(sp)
+/*  skip to preserve return value from secure service.
+    lw   a0, RV_STK_A0(sp)*/
     lw   a1, RV_STK_A1(sp)
     lw   a2, RV_STK_A2(sp)
     lw   a3, RV_STK_A3(sp)
@@ -145,9 +146,10 @@ _panic_handler:
 	bne t0, t1, _user_ecall
 
 _machine_ecall:
-	csrr t2, mepc
-	addi t2,t2,4
-	csrw mepc,t2
+    beqz a1, _restore_skip
+    restore_general_regs RV_STK_FRMSZ
+_restore_skip:
+	csrw mepc, ra
 	li t3, 0x1800
 	csrc mstatus, t3
 	mret
@@ -161,12 +163,9 @@ _user_ecall:
 	2. Set interrupt mask
 	3. Clear interrupt mask
 	*/
-    save_general_regs RV_STK_FRMSZ
 	/*save_regs*/
-    restore_general_regs RV_STK_FRMSZ
-	/*restore_regs*/
-	csrr t2, mepc
-    sw   t2, RV_STK_MEPC(sp)
+    save_general_regs RV_STK_FRMSZ
+    save_mepc
     la     t2, esp_tee_app_config
     lw     t2, ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR(t2)
     csrw   mepc, t2
