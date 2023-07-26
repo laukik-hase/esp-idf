@@ -1,0 +1,94 @@
+/*
+ * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#include <stdint.h>
+#include <stdlib.h>
+#include <stddef.h>
+
+#include "esp_flash_partitions.h"
+
+/**
+ * @brief Map a region of flash to data memory
+ *
+ * @important In esp_tee code, only one region can be esp_tee_flash_mmaped at once.
+ *            The previous region must be esp_tee_flash_munmapped before another region is mapped.
+ *
+ * Call esp_tee_flash_munmap once for each successful call to esp_tee_flash_mmap.
+ *
+ * @param offset - Starting flash offset to map to memory.
+ * @param length - Length of data to map.
+ *
+ * @return Pointer to mapped data memory (at src_addr), or NULL
+ * if an allocation error occured.
+ */
+const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size);
+
+/**
+ * @brief Unmap a previously mapped region of flash
+ *
+ * Call esp_tee_flash_munmap once for each successful call to esp_tee_flash_mmap.
+ */
+void esp_tee_flash_munmap(const void *mapping);
+
+/**
+ * @brief Get the partition table entry of a partition to be found,
+ *        given its type, subtype and label
+ *        If label is NULL, the first partition with matching type and
+ *        subtype is returned.
+ *
+ * @param type                          Partition type
+ * @param subtype                       Partition subtype
+ * @param label                         Partition label
+ * @return const esp_partition_info_t*  Pointer to the partition table entry of the requested partition,
+ *                                      NULL (if partition is not found)
+ */
+const esp_partition_info_t *esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label);
+
+/**
+ * @brief  Read data from Flash.
+ *
+ * @note If flash encryption is enabled, data on flash
+ *       WILL BE decrypted transparently as part of the read.
+ *
+ * @note All of src, dest and size have to be 4-byte aligned.
+ *
+ * @param  src             source address of the data in Flash.
+ * @param  dest            pointer to the destination buffer
+ * @param  size            length of data
+ * @param  read_decrypted  If true and flash encryption is enabled,
+ *                         data on flash will be decrypted transparently
+ *                         as part of the read.
+ *
+ * @return int   0: no error; -1 otherwise.
+ */
+int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decrypted);
+
+/**
+ * @brief  Write data to Flash.
+ *
+ * @note All of dest_addr, src and size have to be 4-byte aligned.
+ *       If write_encrypted is set, dest_addr and size must be 32-byte aligned.
+ *
+ * @note In TEE, when write_encrypted == true, the src buffer is encrypted in place.
+ *
+ * @param  dest_addr        Destination address to write in flash
+ * @param  src              Pointer to the data to write to flash
+ * @param  size             Length of data in bytes.
+ * @param  write_encrypted  If true and flash encryption is enabled,
+ *                          data will be written encrypted on flash.
+ *
+ * @return int        0: no error; -1 otherwise.
+ */
+int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_encrypted);
+
+/**
+ * @brief  Erase the Flash range.
+ *
+ * @param  start_addr  start addr to erase, should be sector aligned
+ * @param  size        length to erase, should be sector aligned.
+ *
+ * @return int         0: no error; -1 otherwise.
+ */
+int esp_tee_flash_erase_range(size_t start_addr, size_t size);

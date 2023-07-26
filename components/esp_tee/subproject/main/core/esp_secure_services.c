@@ -6,27 +6,30 @@
 
 #include <stdarg.h>
 #include "esp_cpu.h"
-#include "esp_tee_test.h"
-#include "esp_tee_aes.h"
-#include "esp_tee_sha.h"
-#include "esp_tee_hmac.h"
-#include "esp_tee_random.h"
-#include "esp_tee.h"
-#include "secure_service_num.h"
-#include "esp_tee_test.h"
 #include "esp_efuse.h"
 #include "hal/efuse_hal.h"
+
 #include "esp_rom_efuse.h"
 #include "esp_flash_encrypt.h"
 #include "hal/sha_hal.h"
 #include "soc/soc_caps.h"
 
+#include "esp_tee.h"
+#include "esp_tee_test.h"
+#include "secure_service_num.h"
+
+#include "esp_tee_aes.h"
+#include "esp_tee_sha.h"
+#include "esp_tee_hmac.h"
+#include "esp_tee_random.h"
+#include "flash/esp_tee_flash.h"
+
+#if CONFIG_IDF_TARGET_ARCH_XTENSA
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "soc/world_controller_reg.h"
 #include "esp_tee_pms_int.h"
 #include "permc_ll.h"
 #endif
-#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "xtensa/hal.h"
 #include "xtensa/corebits.h"
 #include "xtensa/xtruntime.h"
@@ -232,6 +235,21 @@ bool _ss_esp_flash_encryption_enabled(void)
         flash_crypt_cnt >>= 1;
     }
     return enabled;
+}
+
+int _ss_esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decrypted)
+{
+    return esp_tee_flash_read(src_addr, dest, size, read_decrypted);
+}
+
+int _ss_esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_encrypted)
+{
+    return esp_tee_flash_write(dest_addr, src, size, write_encrypted);
+}
+
+int _ss_esp_tee_flash_erase_range(size_t start_addr, size_t size)
+{
+    return esp_tee_flash_erase_range(start_addr, size);
 }
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE

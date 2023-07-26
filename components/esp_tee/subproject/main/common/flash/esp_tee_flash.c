@@ -1,0 +1,415 @@
+/*
+ * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#include <string.h>
+#include <sys/queue.h>
+
+#include "hal/mmu_ll.h"
+#include "hal/cache_hal.h"
+#include "hal/mmu_hal.h"
+#include "hal/efuse_hal.h"
+
+#include "soc/soc_caps.h"
+
+#include "bootloader_flash_priv.h"
+#include "esp_cpu.h"
+#include "esp_err.h"
+
+#include "esp_rom_spiflash.h"
+#include "esp_rom_sys.h"
+
+#include "esp_tee.h"
+#include "esp_tee_flash.h"
+#include "sdkconfig.h"
+
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+#include "permc_ll.h"
+#endif
+
+static __attribute__((unused)) const char *TAG = "esp_tee_flash";
+
+/* TODO: Need to reserve last 3 MMU blocks for TEE,
+ *       IDF app should not use them
+ * MMU: the third and second blocks from the last
+ *      are used for esp_tee_flash_mmap,
+ *      the last block for esp_tee_flash_read
+ */
+#define MMU_BLOCK_0_VADDR    (SOC_DROM_LOW)
+#define MMAP_MMU_TOTAL_SIZE  (DRAM0_CACHE_ADDRESS_HIGH - DRAM0_CACHE_ADDRESS_LOW)
+#define MMU_END_VADDR        (MMU_BLOCK_0_VADDR + MMAP_MMU_TOTAL_SIZE)
+
+#define MMU_BLOCK_L_2_VADDR  (MMU_END_VADDR - 3 * SPI_FLASH_MMU_PAGE_SIZE)
+#define MMU_BLOCK_L_VADDR    (MMU_END_VADDR - 1 * SPI_FLASH_MMU_PAGE_SIZE)
+#define MMAP_MMU_TEE_SIZE    (2 * SPI_FLASH_MMU_PAGE_SIZE)
+
+#ifdef CONFIG_EFUSE_VIRTUAL_KEEP_IN_FLASH
+#define IS_ENCRYPTION_VIRTUAL (!efuse_hal_flash_encryption_enabled())
+#else
+#define IS_ENCRYPTION_VIRTUAL 0
+#endif
+
+#if CONFIG_IDF_TARGET_ESP32S3
+#define LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr)    tee_flash_lock_reg_if_addr_in_prot_range(dest_addr, true)
+#define UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr)  tee_flash_lock_reg_if_addr_in_prot_range(dest_addr, false)
+#else
+/* TODO: Flash permission control is yet to be implemented on RISC-V */
+#define LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr)    (void)(dest_addr)
+#define UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr)  (void)(dest_addr)
+#endif
+
+/* NOTE: Disabling logs selectively for this module */
+#if _DEBUG
+#define TEE_FLASH_LOG(TAG, ...)  ESP_LOGD(TAG, ...)
+#else
+#define TEE_FLASH_LOG(TAG, ...)  (void)(0)
+#endif
+
+// esp_tee can mmap only one partition at a time
+static bool is_tee_flash_mmapped;
+
+// Required for esp_tee_flash_munmap()
+static uint32_t current_mapped_size;
+
+// Current esp_tee mapping (ab)used for esp_tee_flash_read()
+static uint32_t current_read_mapping = UINT32_MAX;
+
+// List storing all the partition table entries
+typedef struct _partition_list {
+    SLIST_ENTRY(_partition_list) next;
+    esp_partition_info_t partition;
+} partition_list_t;
+
+SLIST_HEAD(partition_list, _partition_list) partition_table_list;
+
+extern void spi_common_set_dummy_output(esp_rom_spiflash_read_mode_t mode);
+extern void spi_dummy_len_fix(uint8_t spi, uint8_t freqdiv);
+
+/* NOTE: This function should be called before calling esp_rom flash APIs.
+ * It configures the flash parameters correctly as required by the ROM flash APIs
+ */
+static void setup_flash_config_for_rom_api(void)
+{
+    uint32_t freqdiv = 0;
+
+#if CONFIG_ESPTOOLPY_FLASHFREQ_80M && !CONFIG_ESPTOOLPY_OCT_FLASH
+    freqdiv = 1;
+#elif CONFIG_ESPTOOLPY_FLASHFREQ_80M && CONFIG_ESPTOOLPY_OCT_FLASH
+    freqdiv = 2;
+#elif CONFIG_ESPTOOLPY_FLASHFREQ_40M
+    freqdiv = 2;
+#elif CONFIG_ESPTOOLPY_FLASHFREQ_26M
+    freqdiv = 3;
+#elif CONFIG_ESPTOOLPY_FLASHFREQ_20M
+    freqdiv = 4;
+#elif CONFIG_ESPTOOLPY_FLASHFREQ_120M
+    freqdiv = 2;
+#endif
+
+    esp_rom_spiflash_read_mode_t read_mode;
+#if CONFIG_ESPTOOLPY_FLASHMODE_QIO
+    read_mode = ESP_ROM_SPIFLASH_QIO_MODE;
+#elif CONFIG_ESPTOOLPY_FLASHMODE_QOUT
+    read_mode = ESP_ROM_SPIFLASH_QOUT_MODE;
+#elif CONFIG_ESPTOOLPY_FLASHMODE_DIO
+    read_mode = ESP_ROM_SPIFLASH_DIO_MODE;
+#elif CONFIG_ESPTOOLPY_FLASHMODE_DOUT
+    read_mode = ESP_ROM_SPIFLASH_DOUT_MODE;
+#elif CONFIG_ESPTOOLPY_FLASH_SAMPLE_MODE_STR
+    read_mode = ESP_ROM_SPIFLASH_OPI_STR_MODE;
+#elif CONFIG_ESPTOOLPY_FLASH_SAMPLE_MODE_DTR
+    read_mode = ESP_ROM_SPIFLASH_OPI_DTR_MODE;
+#endif
+
+    spi_dummy_len_fix(1, freqdiv);
+    spi_common_set_dummy_output(read_mode);
+    esp_rom_spiflash_config_clk(freqdiv, 1);
+
+#if !CONFIG_ESPTOOLPY_OCT_FLASH
+    esp_rom_spiflash_config_readmode(read_mode);
+#endif
+}
+
+const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
+{
+    if (is_tee_flash_mmapped) {
+        TEE_FLASH_LOG(TAG, "error - tried to esp_tee_flash_mmap twice");
+        return NULL; /* can't map twice */
+    }
+
+    if (size > MMAP_MMU_TEE_SIZE) {
+        TEE_FLASH_LOG(TAG, "error - esp_tee_flash_mmap excess size %x", size);
+        return NULL;
+    }
+
+    uint32_t src_paddr_aligned = src_paddr & MMU_FLASH_MASK;
+    //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
+    uint32_t size_after_paddr_aligned = (src_paddr - src_paddr_aligned) + size;
+    /**
+     * @note 1
+     * Will add here a check to make sure the vaddr is on read-only and executable buses, since we use others for psram
+     * Now simply check if it's valid vaddr, didn't check if it's readable, writable or executable.
+     * TODO: IDF-4710
+     */
+    if (mmu_ll_check_valid_ext_vaddr_region(0, MMU_BLOCK_L_2_VADDR, size_after_paddr_aligned, MMU_VADDR_DATA | MMU_VADDR_INSTRUCTION) == 0) {
+        TEE_FLASH_LOG(TAG, "error - vaddr not valid");
+        return NULL;
+    }
+
+    //-------------stop cache to do the MMU mapping--------------
+    cache_hal_disable(CACHE_TYPE_ALL);
+
+    //---------------Do mapping------------------------
+    TEE_FLASH_LOG(TAG, "rodata starts from paddr=0x%08x, size=0x%x, will be mapped to vaddr=0x%08x", src_paddr, size, MMU_BLOCK_L_2_VADDR);
+    /**
+     * This hal won't return error, it assumes the inputs are valid. The related check should be done in `esp_tee_flash_mmap()`.
+     * See above comments (note 1) about IDF-4710
+     */
+    uint32_t actual_mapped_len = 0;
+    mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_2_VADDR, src_paddr_aligned, size_after_paddr_aligned, &actual_mapped_len);
+    TEE_FLASH_LOG(TAG, "after mapping, starting from paddr=0x%08x and vaddr=0x%08x, (0x%x) 0x%x bytes are mapped", src_paddr_aligned, MMU_BLOCK_L_2_VADDR, size_after_paddr_aligned, actual_mapped_len);
+
+    /**
+     * If after mapping, your code stucks, it possibly means that some of the buses are not enabled, check `cache_ll_l1_enable_bus()`
+     * For now, keep this unchanged.
+     */
+
+    //-------------enable cache--------------
+    cache_hal_enable(CACHE_TYPE_ALL);
+
+    is_tee_flash_mmapped = true;
+    current_mapped_size = actual_mapped_len;
+
+    return (void *)(MMU_BLOCK_L_2_VADDR + (src_paddr - src_paddr_aligned));
+}
+
+void esp_tee_flash_munmap(const void *mapping)
+{
+    if (is_tee_flash_mmapped)  {
+        cache_hal_disable(CACHE_TYPE_ALL);
+        mmu_hal_unmap_region(0, MMU_BLOCK_L_2_VADDR, current_mapped_size);
+
+        is_tee_flash_mmapped = false;
+        current_mapped_size = 0;
+        current_read_mapping = UINT32_MAX;
+
+        cache_hal_enable(CACHE_TYPE_ALL);
+    }
+}
+
+static partition_list_t *create_partition_entry(const esp_partition_info_t* partition_info)
+{
+    partition_list_t *partition_entry = calloc(1, sizeof(partition_list_t));
+    assert(partition_entry != NULL);
+    memcpy(&partition_entry->partition, partition_info, sizeof(esp_partition_info_t));
+    return partition_entry;
+}
+
+static void get_partition_table(void)
+{
+    if (SLIST_EMPTY(&partition_table_list)) {
+        const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
+        if (partition_table == NULL) {
+            TEE_FLASH_LOG(TAG, "error - %s - esp_tee_flash_mmap failed!", __func__);
+            return;
+        }
+
+        SLIST_INIT(&partition_table_list);
+
+        for (size_t num_parts = 0; num_parts < ESP_PARTITION_TABLE_MAX_ENTRIES; num_parts++) {
+            const esp_partition_info_t *part = &partition_table[num_parts];
+            if (part->type == PART_TYPE_END && part->subtype == PART_SUBTYPE_END) {
+                break;
+            }
+
+            partition_list_t *partition = create_partition_entry(part);
+            SLIST_INSERT_HEAD(&partition_table_list, partition, next);
+        }
+        esp_tee_flash_munmap(partition_table);
+    }
+}
+
+const esp_partition_info_t *esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label)
+{
+    /* NOTE: Fetch the partition table */
+    get_partition_table();
+
+    esp_partition_info_t *partition = NULL;
+    partition_list_t *partition_entry;
+
+    SLIST_FOREACH(partition_entry, &partition_table_list, next) {
+        if (partition_entry->partition.type == type && partition_entry->partition.subtype == subtype) {
+            if (label == NULL || !memcmp(label, partition_entry->partition.label, strnlen(label, sizeof(partition_entry->partition.label)))) {
+                partition = &partition_entry->partition;
+                break;
+            }
+        }
+    }
+    return (const esp_partition_info_t *)partition;
+}
+
+static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t size)
+{
+    uint32_t *dest_words = (uint32_t *)dest;
+    uint32_t actual_mapped_len = 0;
+
+    for (size_t word = 0; word < size / 4; word++) {
+        uint32_t word_src = src_addr + word * 4;      /* Read this offset from flash */
+        uint32_t map_at = word_src & MMU_FLASH_MASK;  /* Map this 64KB block from flash */
+        uint32_t *map_ptr;
+
+        /* Move the 64KB mmu mapping window to fit map_at */
+        if (map_at != current_read_mapping) {
+
+            //----------Stop cache for mapping----------------
+            cache_hal_disable(CACHE_TYPE_ALL);
+
+            //---------------Do mapping------------------------
+            TEE_FLASH_LOG(TAG, "mmu set block paddr=0x%08x (was 0x%08x)", map_at, current_read_mapping);
+
+            actual_mapped_len = 0;
+            mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_VADDR, map_at, SPI_FLASH_MMU_PAGE_SIZE - 1, &actual_mapped_len);
+            current_read_mapping = map_at;
+
+            //-------------enable cache-------------------------
+            cache_hal_enable(CACHE_TYPE_ALL);
+        }
+        map_ptr = (uint32_t *)(MMU_BLOCK_L_VADDR + (word_src - map_at));
+        dest_words[word] = *map_ptr;
+    }
+
+    //---------------Do unmapping------------------------
+    cache_hal_disable(CACHE_TYPE_ALL);
+    mmu_hal_unmap_region(0, MMU_BLOCK_L_VADDR, actual_mapped_len);
+    current_read_mapping = UINT32_MAX;
+    cache_hal_enable(CACHE_TYPE_ALL);
+
+    return 0;
+}
+
+#if CONFIG_IDF_TARGET_ESP32S3
+static uint32_t flash_pms_area1_start_paddr = UINT32_MAX;
+static uint32_t flash_pms_area1_end_paddr = UINT32_MAX;
+
+static void get_flash_pms_area1_info(void)
+{
+    size_t flash_pms_area1_size = 0;
+    permc_ll_flash_cache_get_split_line(PERMC_SPLIT_LINE_1, &flash_pms_area1_start_paddr, &flash_pms_area1_size);
+    flash_pms_area1_end_paddr = flash_pms_area1_start_paddr + flash_pms_area1_size * FLASH_BLOCK_SIZE;
+}
+
+static void tee_flash_lock_reg_if_addr_in_prot_range(size_t dest_addr, bool lock)
+{
+    if (flash_pms_area1_start_paddr == UINT32_MAX || flash_pms_area1_end_paddr == UINT32_MAX) {
+        get_flash_pms_area1_info();
+    }
+
+    if (dest_addr >= flash_pms_area1_start_paddr && dest_addr < flash_pms_area1_end_paddr) {
+        if (lock) {
+            permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
+        } else {
+            permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
+        }
+    }
+}
+
+static int rom_spiflash_read_workaround(void)
+{
+    /* NOTE: Fetching the Flash PMS Area1 boundaries */
+    get_flash_pms_area1_info();
+
+    uint8_t buf[0x04] = {[0 ... 3] = 0xFF};
+    uint32_t wr_paddr = flash_pms_area1_end_paddr - sizeof(buf);
+
+    UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
+    int ret = esp_rom_spiflash_write(wr_paddr, (uint32_t *)buf, sizeof(buf));
+    LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
+    return ret;
+}
+#endif
+
+static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t size)
+{
+#if CONFIG_IDF_TARGET_ESP32S3
+    /* NOTE: Setting up one-time workaround for esp_rom_spiflash_read API */
+    static bool is_first_call = true;
+    if (is_first_call) {
+        rom_spiflash_read_workaround();
+        is_first_call = false;
+    }
+#endif
+
+    setup_flash_config_for_rom_api();
+    UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
+
+    cache_hal_disable(CACHE_TYPE_ALL);
+    int ret = esp_rom_spiflash_read(src_addr, (uint32_t *)dest, size);
+    cache_hal_enable(CACHE_TYPE_ALL);
+
+    LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
+
+    return ret;
+}
+
+int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decrypted)
+{
+    int ret = -1;
+
+    if ((src_addr & 3) || (size & 3) || ((intptr_t)dest & 3)) {
+        TEE_FLASH_LOG(TAG, "error - %s - src_addr / size / dest is not 4-byte aligned", __func__);
+        return ret;
+    }
+
+    if (read_decrypted) {
+        return esp_tee_flash_read_allow_decrypt(src_addr, dest, size);
+    } else {
+        return esp_tee_flash_read_no_decrypt(src_addr, dest, size);
+    }
+}
+
+int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_encrypted)
+{
+    int ret = -1;
+    size_t alignment = write_encrypted ? 32 : 4;
+
+    if ((dest_addr % alignment != 0) || (size % alignment != 0)) {
+        TEE_FLASH_LOG(TAG, "error - %s - dest_addr / size not %d-byte aligned", __func__, alignment);
+        return ret;
+    }
+
+    if (((intptr_t)src % 4) != 0) {
+        TEE_FLASH_LOG(TAG, "error - %s - src is not 4 byte aligned", __func__);
+        return ret;
+    }
+
+    setup_flash_config_for_rom_api();
+    UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr);
+
+    cache_hal_disable(CACHE_TYPE_ALL);
+    if (write_encrypted && !IS_ENCRYPTION_VIRTUAL) {
+        ret = esp_rom_spiflash_write_encrypted(dest_addr, src, size);
+    } else {
+        ret = esp_rom_spiflash_write(dest_addr, src, size);
+    }
+    cache_hal_enable(CACHE_TYPE_ALL);
+
+    LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr);
+
+    return ret;
+}
+
+int esp_tee_flash_erase_range(size_t start_addr, size_t size)
+{
+    if (start_addr % FLASH_SECTOR_SIZE != 0 || size % FLASH_SECTOR_SIZE != 0) {
+        TEE_FLASH_LOG(TAG, "error - %s - start_addr / size is not sector-size aligned", __func__);
+        return -1;
+    }
+
+    setup_flash_config_for_rom_api();
+    UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(start_addr);
+    int ret = esp_rom_spiflash_erase_area((uint32_t)start_addr, (uint32_t)size);
+    LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(start_addr);
+
+    return ret;
+}

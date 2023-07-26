@@ -589,6 +589,30 @@ static inline void permc_ll_flash_cache_set_split_line(permc_split_line_t line, 
     }
 }
 
+static inline void permc_ll_flash_cache_get_split_line(permc_split_line_t line, uint32_t *paddr, size_t *size_in_pages)
+{
+    switch (line) {
+        case PERMC_SPLIT_LINE_0:
+            *paddr = REG_GET_FIELD(APB_CTRL_FLASH_ACE0_ADDR_REG, APB_CTRL_FLASH_ACE0_ADDR_S);
+            *size_in_pages = REG_GET_FIELD(APB_CTRL_FLASH_ACE0_SIZE_REG, APB_CTRL_FLASH_ACE0_SIZE);
+            break;
+        case PERMC_SPLIT_LINE_1:
+            *paddr = REG_GET_FIELD(APB_CTRL_FLASH_ACE1_ADDR_REG, APB_CTRL_FLASH_ACE1_ADDR_S);
+            *size_in_pages = REG_GET_FIELD(APB_CTRL_FLASH_ACE1_SIZE_REG, APB_CTRL_FLASH_ACE1_SIZE);
+            break;
+        case PERMC_SPLIT_LINE_2:
+            *paddr = REG_GET_FIELD(APB_CTRL_FLASH_ACE2_ADDR_REG, APB_CTRL_FLASH_ACE2_ADDR_S);
+            *size_in_pages = REG_GET_FIELD(APB_CTRL_FLASH_ACE2_SIZE_REG, APB_CTRL_FLASH_ACE2_SIZE);
+            break;
+        case PERMC_SPLIT_LINE_3:
+            *paddr = REG_GET_FIELD(APB_CTRL_FLASH_ACE3_ADDR_REG, APB_CTRL_FLASH_ACE3_ADDR_S);
+            *size_in_pages = REG_GET_FIELD(APB_CTRL_FLASH_ACE3_SIZE_REG, APB_CTRL_FLASH_ACE3_SIZE);
+            break;
+        default:
+            assert(0);
+    }
+}
+
 static inline void permc_ll_flash_cache_set_perm(permc_area_t area, permc_world_t world, permc_flags_t flags)
 {
     uint32_t shift = (FLASH_ICACHE_S * world);
