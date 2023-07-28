@@ -9,7 +9,7 @@
 #include "secure_service_num.h"
 #include "dummy_service.h"
 
-TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee]")
+TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee][basic]")
 {
     uint32_t a, b, val, lval;
     esp_cpu_priv_mode_t world;
@@ -48,7 +48,7 @@ TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee]")
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Sample app world switch failed");
 }
 
-TEST_CASE("Test multiple calls to sample app (basic services)", "[esp_tee]")
+TEST_CASE("Test multiple calls to sample app (basic services)", "[esp_tee][basic]")
 {
     uint32_t val = 0;
     esp_cpu_priv_mode_t world = 0;
@@ -65,7 +65,7 @@ TEST_CASE("Test multiple calls to sample app (basic services)", "[esp_tee]")
     }
 }
 
-TEST_CASE("Custom secure service call", "[esp_tee]")
+TEST_CASE("Custom secure service call", "[esp_tee][basic]")
 {
     dummy_secure_service();
 }

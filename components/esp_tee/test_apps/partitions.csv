@@ -1,11 +1,11 @@
 # ESP-IDF Partition Table
-# Name,   Type, SubType, Offset, Size, Flags
-tee,      tee,  tee,           ,128K,
-# TODO: IDF-7187
-#       This example does not use it but the application assumes this flash region belongs to TEE
-#       Reserve this area for now
-secure_enclave, data,undefined, ,4K,
-scratch, data, undefined,       ,60k,
-nvs,      data, nvs,           , 24K,
-phy_init, data, phy,           , 4K,
-factory,  app,  factory,       , 1M,
+# Name,         Type,  SubType,   Offset, Size, Flags
+tee,            tee,   tee,       , 128K,
+# TODO: IDF-7187: This example does not use the below
+# partition but the application assumes this flash region
+# belongs to TEE - reserving this area for now
+secure_enclave, data,  undefined, , 64K,
+nvs,            data,  nvs,       , 24K,
+phy_init,       data,  phy,       , 4K,
+factory,        app,   factory,   , 1M,
+flash_test,     data,  undefined, , 8K,

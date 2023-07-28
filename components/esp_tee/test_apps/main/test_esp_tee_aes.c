@@ -63,7 +63,7 @@ static const uint8_t iv[] = {
 
     print("ciphertext: {}".format(as_c_array(ct)))
 */
-TEST_CASE("Test mbedtls CBC AES-256", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CBC AES-256", "[esp_tee][basic]")
 {
     const unsigned SZ = 1600;
     mbedtls_aes_context ctx;
@@ -110,7 +110,7 @@ TEST_CASE("Test mbedtls CBC AES-256", "[esp_tee][aes]")
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls CTR AES-256", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CTR AES-256", "[esp_tee][basic]")
 {
     const unsigned SZ = 1000;
     mbedtls_aes_context ctx;
@@ -159,7 +159,7 @@ TEST_CASE("Test mbedtls CTR AES-256", "[esp_tee][aes]")
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls OFB AES-256", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls OFB AES-256", "[esp_tee][basic]")
 {
     const unsigned SZ = 1000;
     mbedtls_aes_context ctx;
@@ -207,7 +207,7 @@ TEST_CASE("Test mbedtls OFB AES-256", "[esp_tee][aes]")
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls CFB-8 AES-256", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CFB-8 AES-256", "[esp_tee][basic]")
 {
     const unsigned SZ = 1000;
     mbedtls_aes_context ctx;
@@ -253,7 +253,7 @@ TEST_CASE("Test mbedtls CFB-8 AES-256", "[esp_tee][aes]")
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls CFB-128 AES-256", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CFB-128 AES-256", "[esp_tee][basic]")
 {
     const unsigned SZ = 1000;
     mbedtls_aes_context ctx;
@@ -401,12 +401,12 @@ static void aes_ctr_stream_test(void)
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls CTR stream", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CTR stream", "[esp_tee][basic]")
 {
     aes_ctr_stream_test();
 }
 
-TEST_CASE("Test mbedtls OFB stream", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls OFB stream", "[esp_tee][basic]")
 {
     const unsigned SZ = 100;
     mbedtls_aes_context ctx;
@@ -496,7 +496,7 @@ TEST_CASE("Test mbedtls OFB stream", "[esp_tee][aes]")
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls CFB8 stream", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CFB8 stream", "[esp_tee][basic]")
 {
     const unsigned SZ = 32;
     mbedtls_aes_context ctx;
@@ -581,7 +581,7 @@ TEST_CASE("Test mbedtls CFB8 stream", "[esp_tee][aes]")
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls CFB128 stream", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CFB128 stream", "[esp_tee][basic]")
 {
     const unsigned SZ = 32;
     mbedtls_aes_context ctx;
@@ -686,7 +686,7 @@ TEST_CASE("Test mbedtls CFB128 stream", "[esp_tee][aes]")
 */
 
 /* Test the case where the input and output buffers point to the same location */
-TEST_CASE("Test mbedtls CTR, input buf = output buf", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls CTR, input buf = output buf", "[esp_tee][basic]")
 {
     const unsigned SZ = 1000;
     mbedtls_aes_context ctx;
@@ -730,7 +730,7 @@ TEST_CASE("Test mbedtls CTR, input buf = output buf", "[esp_tee][aes]")
     free(buf);
 }
 
-TEST_CASE("Test mbedtls OFB, chained DMA descriptors", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls OFB, chained DMA descriptors", "[esp_tee][basic]")
 {
     // Max bytes in a single DMA descriptor is 4095
     const unsigned SZ = 6000;
@@ -837,7 +837,7 @@ void aes_ctr_alignment_test(uint32_t input_buf_caps, uint32_t output_buf_caps)
     free(decryptedtext);
 }
 
-TEST_CASE("Test mbedtls AES internal mem alignment", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls AES internal mem alignment", "[esp_tee][basic]")
 {
     uint32_t internal_dma_caps = MALLOC_CAP_DMA | MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL;
     aes_ctr_alignment_test(internal_dma_caps, internal_dma_caps);
@@ -1407,7 +1407,7 @@ void aes_ext_flash_ctr_test(uint32_t output_buf_caps)
 }
 
 /* Tests how crypto DMA handles data from external flash */
-TEST_CASE("Test mbedtls AES external flash", "[esp_tee][aes]")
+TEST_CASE("Test mbedtls AES external flash", "[esp_tee][basic]")
 {
     aes_ext_flash_ctr_test(MALLOC_CAP_DMA | MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 }

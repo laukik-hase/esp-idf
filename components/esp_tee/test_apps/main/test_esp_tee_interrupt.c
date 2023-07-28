@@ -15,7 +15,7 @@ extern volatile uint32_t *get_ns_int_count(void);
 
 static const char *TAG = "test_esp_tee_intr";
 
-TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
+TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][basic]")
 {
     uint32_t val;
     esp_cpu_priv_mode_t world;
@@ -58,7 +58,7 @@ TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
 
 }
 
-TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][interrupt]")
+TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][basic]")
 {
     uint32_t cnt;
     esp_cpu_priv_mode_t world;
@@ -75,7 +75,7 @@ TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][interrupt]")
 
 }
 
-TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][interrupt]")
+TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][basic]")
 {
     uint32_t val;
     esp_cpu_priv_mode_t world;
@@ -111,7 +111,7 @@ TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][interrupt]")
     timer_test_deinit();
 }
 
-TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[esp_tee][interrupt]")
+TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[esp_tee][basic]")
 {
     esp_cpu_priv_mode_t world;
 
