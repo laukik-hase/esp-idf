@@ -78,7 +78,10 @@ void esp_tee_init(uint32_t ns_entry_addr)
     asm volatile("mov %0, sp" : "=r" (btld_sp));
 
     /* Switch to secure world stack. */
-    asm volatile("mov sp, %0" :: "r" ((uint32_t)&_tee_stack));
+    /* HACK: Temporarily disabled for fixing failure on the
+     * tee_secure_enclave example
+     */
+    // asm volatile("mov sp, %0" :: "r" ((uint32_t)&_tee_stack));
 #endif
 
     /* SoC specific secure initialization. */
