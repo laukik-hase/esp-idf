@@ -124,24 +124,19 @@ SECTIONS
     KEEP(*(.DoubleExceptionVector.text));
     . = 0x400;
     _invalid_pc_placeholder = ABSOLUTE(.);
+   *(.*Vector.literal)
 
     KEEP (*(.w0.entry))
     _tee_vec_end = .;
 
     _tee_iram_start = .;
 
-    *libesp_tee.a:esp_world0_switch.*(.text._world0_entry .literal._world0_entry)
-    *libesp_tee.a:esp_tee_vector.*(.literal .text .literal.* .text.*)
-    *libesp_tee.a:esp_world0_switch.*(.literal .text .literal.* .text.*)
-    *libesp_tee.a:esp_world_controller.*(.literal .text .literal.* .text.*)
-    *libesp_tee.a:esp_tee_init.*(.literal .text .literal.* .text.*)
-    *libesp_tee.a:esp_secure_services.*(.literal .text .literal.* .text.*)
-    *libesp_tee.a:esp_aes.*(.literal .text .literal.* .text.*)
-    *libesp_tee.a:esp_aes_gdma_impl.*(.literal .text .literal.* .text.*)
-    *(.literal .text .literal.* .text.* .stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
-    /* 16B padding for possible CPU prefetch and 256B alignment for PMS split lines */
-    . += 16;
-    . = ALIGN(256);
+    *(.literal .text .iram1 .literal.* .text.* .iram1.*)
+    *(stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
+
+    /* 16B padding for possible CPU prefetch and 256B alignment for PMS split lines for ESP32-S3 */
+    . += CONFIG_SOC_MEMPROT_CPU_PREFETCH_PAD_SIZE;
+    . = ALIGN(CONFIG_SOC_MEMPROT_MEM_ALIGN_SIZE);
 
     _tee_iram_end = .;
 
@@ -153,8 +148,7 @@ SECTIONS
     . = ALIGN (8);
     _tee_dram_start = ABSOLUTE(.);
     _tee_bss_start = ABSOLUTE(.);
-    *(.bss)
-    *(.bss.*)
+    *(.bss .bss.*)
     . = ALIGN (8);
     _tee_bss_end = ABSOLUTE(.);
   } > dram_tee_seg
@@ -162,16 +156,15 @@ SECTIONS
   .dram.tee.data :
   {
     _tee_data_start = ABSOLUTE(.);
-    *(.data)
-    *(.data.*)
+    *(.data .data.*)
+    *(.dram1 .dram1.*)
     _tee_data_end = ABSOLUTE(.);
    } > dram_tee_seg
 
   .dram.tee.rodata :
   {
     _tee_rodata_start = ABSOLUTE(.);
-    *(.rodata)
-    *(.rodata.*)
+    *(.rodata .rodata.*)
     _tee_rodata_end = ABSOLUTE(.);
     _tee_dram_end = ABSOLUTE(.);
   } > dram_tee_seg
@@ -180,23 +173,23 @@ SECTIONS
   {
     . = ALIGN (8);
     _tee_heap_start = ABSOLUTE(.);
-    . = ORIGIN(dram_tee_seg) + LENGTH(dram_tee_seg) - 0x01;
+    . = ORIGIN(dram_tee_seg) + LENGTH(dram_tee_seg);
     _tee_heap_end = ABSOLUTE(.);
   } > dram_tee_seg
 
   .dram.tee.stack :
   {
-    . = ALIGN (8);
+    . = ALIGN (16);
     _tee_stack_bottom = ABSOLUTE(.);
-    . = ORIGIN(stack_tee_seg) + LENGTH(stack_tee_seg) - 0x01 - XTENSA_BASE_SAVE_AREA_SIZE;
+    . = ORIGIN(stack_tee_seg) + LENGTH(stack_tee_seg) - XTENSA_BASE_SAVE_AREA_SIZE;
     _tee_stack = ABSOLUTE(.);
   } > stack_tee_seg
 
   .dram.tee.intr_stack :
   {
-    . = ALIGN (8);
+    . = ALIGN (16);
     _tee_intr_stack_bottom = ABSOLUTE(.);
-    . = ORIGIN(intr_stack_tee_seg) + LENGTH(intr_stack_tee_seg) - 0x01 - XTENSA_BASE_SAVE_AREA_SIZE;
+    . = ORIGIN(intr_stack_tee_seg) + LENGTH(intr_stack_tee_seg) - XTENSA_BASE_SAVE_AREA_SIZE;
     _tee_intr_stack = ABSOLUTE(.);
   } > intr_stack_tee_seg
 }
