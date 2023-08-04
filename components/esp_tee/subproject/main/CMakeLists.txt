@@ -31,10 +31,6 @@ endif()
 # Log module
 list(APPEND srcs "common/esp_log.c")
 
-# Custom heap module
-list(APPEND srcs "common/heap/heap_tlsf.c"
-                 "common/heap/multi_heap.c")
-
 # Panic handler implementation for TEE
 list(APPEND srcs "common/panic/esp_tee_panic.c")
 

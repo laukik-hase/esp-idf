@@ -5,7 +5,7 @@
  */
 
 #include "esp_tee.h"
-#include "heap/multi_heap.h"
+#include "multi_heap.h"
 #ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "xtensa/hal.h"
 #else

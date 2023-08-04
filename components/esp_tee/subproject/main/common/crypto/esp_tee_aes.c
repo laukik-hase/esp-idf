@@ -28,7 +28,7 @@
 #include "soc/reg_base.h"
 #include "soc/soc_caps.h"
 
-#include "heap/multi_heap.h"
+#include "multi_heap.h"
 #include "esp_tee.h"
 #include "esp_tee_aes.h"
 #include "esp_tee_int.h"

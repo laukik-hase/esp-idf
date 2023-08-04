@@ -23,7 +23,7 @@
 #include "hal/sha_hal.h"
 
 #include "esp_tee.h"
-#include "heap/multi_heap.h"
+#include "multi_heap.h"
 
 static const char *TAG = "esp_tee_sha_dma";
 

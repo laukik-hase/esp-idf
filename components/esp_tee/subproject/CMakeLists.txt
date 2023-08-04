@@ -19,6 +19,9 @@ set(COMPONENTS esp_tee esptool_py partition_table main ${CUSTOM_SECURE_SERVICE_C
 list(APPEND EXTRA_COMPONENT_DIRS ${CUSTOM_SECURE_SERVICE_COMPONENT_DIR})
 set(ESP_TEE_BUILD 1)
 
+# TEE-specific components
+list(APPEND COMPONENTS tee_heap)
+
 # Include sdkconfig.h derived from the parent build.
 include_directories(${CONFIG_DIR})
 
