@@ -22,7 +22,7 @@
 #include "esp_tee_sha.h"
 #include "esp_tee_hmac.h"
 #include "esp_tee_random.h"
-#include "flash/esp_tee_flash.h"
+#include "esp_tee_flash.h"
 
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
 #if CONFIG_IDF_TARGET_ESP32S3

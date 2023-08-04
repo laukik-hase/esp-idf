@@ -59,9 +59,6 @@ list(APPEND srcs "common/crypto/esp_tee_aes.c"
 # Secure timer module
 list(APPEND srcs "common/timer/esp_tee_secure_timer.c")
 
-# TEE Partition manager module
-list(APPEND srcs "common/flash/esp_tee_flash.c")
-
 # Helper source files for example and component tests
 list(APPEND srcs "example/esp_tee_example.c")
 
@@ -69,10 +66,6 @@ set(include "include"
             "common"
             "$ENV{IDF_PATH}/components/efuse/private_include/."
             "$ENV{IDF_PATH}/components/efuse/${target}/private_include/.")
-
-if(CONFIG_IDF_TARGET_ESP32S3)
-    list(APPEND include "soc/${target}/include")
-endif()
 
 if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
     list(APPEND srcs "test/esp_tee_test_app.c"

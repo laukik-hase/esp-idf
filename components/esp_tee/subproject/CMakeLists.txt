@@ -20,14 +20,14 @@ list(APPEND EXTRA_COMPONENT_DIRS ${CUSTOM_SECURE_SERVICE_COMPONENT_DIR})
 set(ESP_TEE_BUILD 1)
 
 # TEE-specific components
-list(APPEND COMPONENTS tee_heap)
+list(APPEND COMPONENTS tee_flash_mgr tee_hal tee_heap)
 
 # Include sdkconfig.h derived from the parent build.
 include_directories(${CONFIG_DIR})
 
 # TODO: Look for cleaner way than setting BOOTLOADER_BUILD for TEE build in components used by TEE binary
 include("${IDF_PATH}/tools/cmake/project.cmake")
-set(common_req esp_common esp_hw_support esp_rom freertos hal newlib soc)
+set(common_req esp_common esp_hw_support esp_rom freertos hal newlib soc spi_flash)
 
 if(CONFIG_IDF_TARGET_ARCH_XTENSA)
     list(APPEND common_req xtensa)
