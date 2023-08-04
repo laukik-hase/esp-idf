@@ -8,15 +8,19 @@
 #include "soc/sensitive_reg.h"
 #include "soc/system_reg.h"
 #include "soc/efuse_reg.h"
+#include "soc/soc.h"
 #include "esp_tee.h"
 #include "esp_tee_int.h"
 #include "hal/cpu_ll.h"
 #include "permc_ll.h"
 #include "rom/cache.h"
 
-#define TEE_FLASH_OFFSET          0x10000
-#define TEE_FLASH_SIZE            0x30000           // Including secure enclave partition
-#define FLASH_CACHE_PAGE_SIZE       0x10000
+/* TEE IRAM end addresss */
+#define SRAM_IRAM_TEE_END               (SOC_IRAM_LOW + CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE + CONFIG_SECURE_TEE_IRAM_SIZE)
+
+#define TEE_FLASH_OFFSET                (0x10000)
+#define TEE_FLASH_SIZE                  (0x30000)  // Including secure enclave partition
+#define FLASH_CACHE_PAGE_SIZE           (0x10000)
 
 extern uint32_t _w0_lowint1_context_restore;
 extern uint32_t _tee_vec_start;
@@ -157,11 +161,11 @@ static void esp_tee_pms_iram_config(void)
     // lock the write access to that region
     permc_ll_iram_set_split_line(PERMC_SPLIT_LINE_0, (intptr_t)&_w1_Vector_config_end);
 
-    permc_ll_iram_set_split_line(PERMC_SPLIT_LINE_1, (intptr_t)&_tee_iram_end);
+    permc_ll_iram_set_split_line(PERMC_SPLIT_LINE_1, (intptr_t)(SRAM_IRAM_TEE_END));
 
     /*
-     * AREA_0: Region between IRAM_START and _tee_iram_end (W0: RWX, W1: RWX)
-     * AREA_1: Region between _tee_iram_end and _w1_Vector_config_end  (W0: RX, W1: RX)
+     * AREA_0: Region between IRAM_START and SRAM_IRAM_TEE_END (W0: RWX, W1: RWX)
+     * AREA_1: Region between SRAM_IRAM_TEE_END and _w1_Vector_config_end  (W0: RX, W1: RX)
      *         This region contains the W1 vector table as well as pointer to TEE functions,
      *         these should not be modified after TEE has setup these entries
      * AREA_2: Region between _w1_Vector_config_end and IDSPLIT_LINE (W0: None, W1: RWX)
