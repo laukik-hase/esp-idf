@@ -182,6 +182,7 @@ SECTIONS
     . = ALIGN (16);
     _tee_stack_bottom = ABSOLUTE(.);
     . = ORIGIN(stack_tee_seg) + LENGTH(stack_tee_seg) - XTENSA_BASE_SAVE_AREA_SIZE;
+    . = ALIGN (16);
     _tee_stack = ABSOLUTE(.);
   } > stack_tee_seg
 
@@ -190,6 +191,7 @@ SECTIONS
     . = ALIGN (16);
     _tee_intr_stack_bottom = ABSOLUTE(.);
     . = ORIGIN(intr_stack_tee_seg) + LENGTH(intr_stack_tee_seg) - XTENSA_BASE_SAVE_AREA_SIZE;
+    . = ALIGN (16);
     _tee_intr_stack = ABSOLUTE(.);
   } > intr_stack_tee_seg
 }

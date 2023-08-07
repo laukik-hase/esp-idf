@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -8,16 +8,27 @@
 #include "multi_heap.h"
 #ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "xtensa/hal.h"
+#include "xt_instr_macros.h"
 #else
 #include "riscv/rv_utils.h"
 #endif
 
 /* Secure world memory map symbols. */
 extern uint32_t _tee_stack;
+extern uint32_t _tee_intr_stack_bottom;
 extern uint32_t _tee_heap_start;
 extern uint32_t _tee_heap_end;
 extern uint32_t _tee_bss_start;
 extern uint32_t _tee_bss_end;
+
+#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
+typedef struct {
+    uint32_t btld_sp;
+    uint32_t btld_ps;
+    uint32_t btld_winbase;
+    uint32_t btld_winstart;
+} esp_tee_ctx_t;
+#endif
 
 #define TEE_HEAP_SIZE (((uint32_t)&_tee_heap_end - (uint32_t)&_tee_heap_start) + 1)
 
@@ -54,14 +65,25 @@ static void tee_init_app_config(void)
  * @brief TEE initialization function called by bootloader at boot time.
  *        Performs secure world initialization before switching to non-secure world.
  */
-void esp_tee_init(uint32_t ns_entry_addr)
+void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
 {
     typedef void (*entry_t)(void) __attribute__((noreturn));
     entry_t entry = ((entry_t) ns_entry_addr);
-    uint32_t btld_sp;
 
     /* Clear BSS */
     memset(&_tee_bss_start, 0, (&_tee_bss_end - &_tee_bss_start) * sizeof(_tee_bss_start));
+
+#ifdef CONFIG_IDF_TARGET_ARCH_RISCV
+    uint32_t btld_sp;
+#else
+    /* We need some registers to be stored while switching the stack, here
+     * we are using end of TEE interrupt stack as the region for that purpose.
+     * This is short lived memory usage and during initialization step only.
+     * There is almost no chance of a interrupt being fired during this routine,
+     * so the bottom end of the TEE interrupt stack should be a safe option.
+     */
+    esp_tee_ctx_t *ctx = (esp_tee_ctx_t *) ((uint32_t) &_tee_intr_stack_bottom);
+#endif
 
     /* TEE compatibility check and App config data initialization. */
     tee_init_app_config();
@@ -74,14 +96,21 @@ void esp_tee_init(uint32_t ns_entry_addr)
     asm volatile("mv sp, %0" :: "r" ((uint32_t)&_tee_stack));
 
 #else
-    /* Take backup of bootloader stack. */
-    asm volatile("mov %0, sp" : "=r" (btld_sp));
+    /* We have to spill all the windows to the stack first as the new stack pointer
+     * represents a clean new environment. */
+    xthal_window_spill();
+    /* Take backup of current register context */
+    asm volatile("mov %0, sp \n"         \
+                 "rsr.ps %1 \n"          \
+                 "rsr.windowbase %2 \n"  \
+                 "rsr.windowstart %3 \n" \
+                 : "=r" (ctx->btld_sp),
+                   "=r" (ctx->btld_ps),
+                   "=r" (ctx->btld_winbase),
+                   "=r" (ctx->btld_winstart) :);
 
-    /* Switch to secure world stack. */
-    /* HACK: Temporarily disabled for fixing failure on the
-     * tee_secure_enclave example
-     */
-    // asm volatile("mov sp, %0" :: "r" ((uint32_t)&_tee_stack));
+    /* Switch to secure world stack */
+    SET_STACK((uint32_t) &_tee_stack);
 #endif
 
     /* SoC specific secure initialization. */
@@ -89,20 +118,33 @@ void esp_tee_init(uint32_t ns_entry_addr)
 
     /* TEE Secure World heap initialization. */
     int ret = tee_heap_register(((void *)&_tee_heap_start), TEE_HEAP_SIZE);
-    assert(ret != -1);
+    assert(ret == 0);
 
     /* Switch back to bootloader stack. */
 #ifdef CONFIG_IDF_TARGET_ARCH_RISCV
     asm volatile("mv sp, %0" :: "r" (btld_sp));
 #else
-    asm volatile("mov sp, %0" :: "r" (btld_sp));
-#endif
-
-#ifdef CONFIG_IDF_TARGET_ARCH_XTENSA
     /* Spill live register from secure world context before
      * switching to non-secure world.
      */
     xthal_window_spill();
+
+    /* Disable window overflow exception before restoring window registers */
+    const uint32_t ps_woe = ctx->btld_ps & ~(PS_WOE_MASK);
+    asm volatile ("wsr.ps %0 \n"          \
+                  "rsync \n"              \
+                  "wsr.windowbase %1 \n"  \
+                  "rsync \n"              \
+                  "wsr.windowstart %2 \n" \
+                  "rsync \n"              \
+                  "mov sp, %3 \n"         \
+                  "wsr.ps %4 \n"          \
+                  "rsync \n"              \
+                  :: "r"(ps_woe),
+                  "r"(ctx->btld_winbase),
+                  "r"(ctx->btld_winstart),
+                  "r"(ctx->btld_sp),
+                  "r"(ctx->btld_ps));
 #endif
 
     ESP_LOGI(TAG, "New heap initialized - At %p | Size: %d B", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
