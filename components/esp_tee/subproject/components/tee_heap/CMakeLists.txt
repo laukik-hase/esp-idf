@@ -1,4 +1,4 @@
-set(srcs "tlsf/heap_tlsf.c"
+set(srcs "tlsf/tlsf.c"
          "multi_heap.c")
 
 set(include_dirs  "include" "tlsf")

@@ -3,12 +3,13 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
+#include "tlsf.h"
+#include "tlsf_common.h"
+#include "tlsf_block_functions.h"
 #include "multi_heap.h"
 
 /* Handle to a registered TEE heap */
-static multi_heap_handle_t tee_heap = NULL;
-
-typedef struct multi_heap_info heap_t;
+static multi_heap_handle_t tee_heap;
 
 inline static void multi_heap_assert(bool condition, const char *format, int line, intptr_t address)
 {
@@ -21,18 +22,6 @@ inline static void multi_heap_assert(bool condition, const char *format, int lin
 #define MULTI_HEAP_ASSERT(CONDITION, ADDRESS) \
     multi_heap_assert((CONDITION), "CORRUPT HEAP: multi_heap.c:%d detected at 0x%08x\n", \
                         __LINE__, (intptr_t)(ADDRESS))
-
-/* Return true if this block is free. */
-static inline bool is_free(const block_header_t *block)
-{
-    return ((block->size & 0x01) != 0);
-}
-
-/* Data size of the block (excludes this block's header) */
-static inline size_t block_data_size(const block_header_t *block)
-{
-    return (block->size & ~0x03);
-}
 
 /* Check a block is valid for this heap. Used to verify parameters. */
 static void assert_valid_block(const heap_t *heap, const block_header_t *block)
@@ -48,7 +37,7 @@ static void assert_valid_block(const heap_t *heap, const block_header_t *block)
 int tee_heap_register(void *start_ptr, size_t size)
 {
     assert(start_ptr);
-    if (size < (tlsf_size() + tlsf_block_size_min() + sizeof(heap_t))) {
+    if (size < (sizeof(heap_t))) {
         //Region too small to be a heap.
         return -1;
     }
@@ -56,13 +45,16 @@ int tee_heap_register(void *start_ptr, size_t size)
     heap_t *result = (heap_t *)start_ptr;
     size -= sizeof(heap_t);
 
-    result->heap_data = tlsf_create_with_pool(start_ptr + sizeof(heap_t), size);
-    if (!result->heap_data) {
+    /* Do not specify any maximum size for the allocations so that the default configuration is used */
+    const size_t max_bytes = 0;
+
+    result->heap_data = tlsf_create_with_pool(start_ptr + sizeof(heap_t), size, max_bytes);
+    if (result->heap_data == NULL) {
         return -1;
     }
 
     result->lock = NULL;
-    result->free_bytes = size - tlsf_size();
+    result->free_bytes = size - tlsf_size(result->heap_data);
     result->pool_size = size;
     result->minimum_free_bytes = result->free_bytes;
 

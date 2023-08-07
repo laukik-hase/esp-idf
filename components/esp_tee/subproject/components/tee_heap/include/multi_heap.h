@@ -4,8 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #pragma once
+#include <string.h>
 #include "esp_tee.h"
-#include "heap_tlsf.h"
+#include "tlsf.h"
 
 /* NOTE: Definition of printf used in heap_tlsf.c */
 #define printf  (tee_printf)
@@ -19,21 +20,22 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 struct multi_heap_info {
     void *lock;
     size_t free_bytes;
     size_t minimum_free_bytes;
     size_t pool_size;
-    tlsf_t heap_data;
+    void *heap_data;
 };
+
+typedef struct multi_heap_info heap_t;
 
 /** @brief Opaque handle to a registered heap */
 typedef struct multi_heap_info *multi_heap_handle_t;
 
 /** @brief malloc() a buffer in a given heap
  *
- * Semantics are the same as standard malloc(), only the returned buffer will be allocated in the specified heap.
+ * Semantics are the same as standard malloc(), only the returned buffer will be allocated in the TEE heap.
  *
  * @param size Size of desired buffer.
  *
@@ -41,11 +43,19 @@ typedef struct multi_heap_info *multi_heap_handle_t;
  */
 void *tee_heap_malloc(size_t size);
 
+/** @brief calloc() a buffer in a given heap
+ *
+ * Semantics are the same as standard calloc(), only the returned buffer will be allocated in the TEE heap.
+ *
+ * @param size Size of desired buffer.
+ *
+ * @return Pointer to new memory, or NULL if allocation fails.
+ */
 void *tee_heap_calloc(size_t n, size_t size);
 
 /** @brief free() a buffer in a given heap.
  *
- * Semantics are the same as standard free(), only the argument 'p' must be NULL or have been allocated in the specified heap.
+ * Semantics are the same as standard free(), only the argument 'p' must be NULL or have been allocated in the TEE heap.
  *
  * @param p NULL, or a pointer previously returned from multi_heap_malloc() or multi_heap_realloc() for the same heap.
  */
