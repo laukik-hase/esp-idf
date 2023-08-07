@@ -5,7 +5,10 @@ if(esp_tee_build)
                      "private_include"
                      "bootloader_flash/include")
 
-    idf_component_register(INCLUDE_DIRS "${tee_inc_dirs}")
+    set(tee_srcs "src/flash_partitions.c")
+
+    idf_component_register(SRCS ${tee_srcs}
+                           INCLUDE_DIRS ${tee_inc_dirs})
     return()
 endif()
 

@@ -206,13 +206,19 @@ static partition_list_t *create_partition_entry(const esp_partition_info_t* part
     return partition_entry;
 }
 
-static void get_partition_table(void)
+static int get_partition_table(void)
 {
     if (SLIST_EMPTY(&partition_table_list)) {
         const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
         if (partition_table == NULL) {
             TEE_FLASH_LOG(TAG, "error - %s - esp_tee_flash_mmap failed!", __func__);
-            return;
+            return -1;
+        }
+
+        int num_partitions = 0;
+        if (esp_partition_table_verify(partition_table, false, &num_partitions) != 0) {
+            TEE_FLASH_LOG(TAG, "error - %s - partition table verification failed!", __func__);
+            return -1;
         }
 
         SLIST_INIT(&partition_table_list);
@@ -228,12 +234,16 @@ static void get_partition_table(void)
         }
         esp_tee_flash_munmap(partition_table);
     }
+
+    return 0;
 }
 
 const esp_partition_info_t *esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label)
 {
     /* NOTE: Fetch the partition table */
-    get_partition_table();
+    if (get_partition_table() != 0) {
+        return NULL;
+    }
 
     esp_partition_info_t *partition = NULL;
     partition_list_t *partition_entry;
