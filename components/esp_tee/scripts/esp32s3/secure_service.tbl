@@ -27,3 +27,4 @@
 25          custom      esp_tee_flash_read                         6
 26          custom      esp_tee_flash_write                        6
 27          custom      esp_tee_flash_erase_range                  6
+28          custom      esp_tee_flash_find_partition               6

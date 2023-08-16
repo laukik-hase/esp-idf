@@ -238,25 +238,23 @@ static int get_partition_table(void)
     return 0;
 }
 
-const esp_partition_info_t *esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label)
+int esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label, esp_partition_info_t *dest_ptr)
 {
     /* NOTE: Fetch the partition table */
-    if (get_partition_table() != 0) {
-        return NULL;
+    if (dest_ptr == NULL || get_partition_table() != 0) {
+        return -1;
     }
-
-    esp_partition_info_t *partition = NULL;
     partition_list_t *partition_entry;
 
     SLIST_FOREACH(partition_entry, &partition_table_list, next) {
         if (partition_entry->partition.type == type && partition_entry->partition.subtype == subtype) {
             if (label == NULL || !memcmp(label, partition_entry->partition.label, strnlen(label, sizeof(partition_entry->partition.label)))) {
-                partition = &partition_entry->partition;
+                memcpy(dest_ptr, &partition_entry->partition, sizeof(esp_partition_info_t));
                 break;
             }
         }
     }
-    return (const esp_partition_info_t *)partition;
+    return 0;
 }
 
 static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t size)

@@ -38,13 +38,15 @@ void esp_tee_flash_munmap(const void *mapping);
  *        If label is NULL, the first partition with matching type and
  *        subtype is returned.
  *
- * @param type                          Partition type
- * @param subtype                       Partition subtype
- * @param label                         Partition label
- * @return const esp_partition_info_t*  Pointer to the partition table entry of the requested partition,
- *                                      NULL (if partition is not found)
+ * @param type      Partition type
+ * @param subtype   Partition subtype
+ * @param label     Partition label
+ * @param dest_ptr  Pointer to where the the partition table entry of
+ *                  the requested partition is to be copied
+ *
+ * @return int   0: no error; -1 otherwise.
  */
-const esp_partition_info_t *esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label);
+int esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label, esp_partition_info_t *dest_ptr);
 
 /**
  * @brief  Read data from Flash.

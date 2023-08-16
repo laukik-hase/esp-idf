@@ -252,6 +252,11 @@ int _ss_esp_tee_flash_erase_range(size_t start_addr, size_t size)
     return esp_tee_flash_erase_range(start_addr, size);
 }
 
+int _ss_esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label, esp_partition_info_t *dest_ptr)
+{
+    return esp_tee_flash_find_partition(type, subtype, label, dest_ptr);
+}
+
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
 
 uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_add (uint32_t a, uint32_t b)
