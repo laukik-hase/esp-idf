@@ -178,7 +178,7 @@ int esp_tee_hmac_calculate(hmac_key_id_t key_id, esp_sha_type sha_type,
     int ret = -1;
 
     if (key_id > TEE_MAX_KEY_ID) {
-        ESP_LOGE(TAG, "Invalid key!");
+        ESP_LOGE(TAG, "Invalid HMAC key!");
         return ret;
     }
 

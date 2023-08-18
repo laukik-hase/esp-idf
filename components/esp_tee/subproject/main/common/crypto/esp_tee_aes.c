@@ -222,11 +222,7 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     bool output_needs_realloc = false;
     int ret = 0;
 
-    if (len == 0) {
-        ESP_LOGE(TAG, "Invalid data length!");
-        return -1;
-    }
-    if ((stream_bytes != 0) && (stream_out == NULL)) {
+    if ((len == 0) || (stream_bytes != 0 && stream_out == NULL)) {
         ESP_LOGE(TAG, "Invalid input parameters!");
         return -1;
     }
@@ -509,6 +505,7 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
 
 
     if (!valid_key_length(ctx)) {
+        ESP_LOGE(TAG, "Invalid key length!");
         return -1;
     }
 
@@ -600,6 +597,7 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
     }
 
     if (!valid_key_length(ctx)) {
+        ESP_LOGE(TAG, "Invalid key length!");
         return -1;
     }
 
@@ -731,6 +729,7 @@ int esp_aes_crypt_ecb(esp_aes_context *ctx,
     }
 
     if (!valid_key_length(ctx)) {
+        ESP_LOGE(TAG, "Invalid key length!");
         return -1;
     }
 

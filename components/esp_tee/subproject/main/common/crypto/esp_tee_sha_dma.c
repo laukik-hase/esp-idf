@@ -237,7 +237,7 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
     if (!s_check_dma_capable(buf)  && (buf_len != 0)) {
         dma_cap_buf = tee_heap_malloc(sizeof(unsigned char) * buf_len);
         if (dma_cap_buf == NULL) {
-            tee_printf("Failed to allocate memory\n");
+            ESP_LOGE(TAG, "Failed to allocate memory");
             ret = -1;
             goto cleanup;
         }

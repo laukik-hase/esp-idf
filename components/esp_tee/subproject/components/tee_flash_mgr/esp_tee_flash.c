@@ -59,13 +59,6 @@ static __attribute__((unused)) const char *TAG = "esp_tee_flash";
 #define UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr)  (void)(dest_addr)
 #endif
 
-/* NOTE: Disabling logs selectively for this module */
-#if _DEBUG
-#define TEE_FLASH_LOG(TAG, ...)  ESP_LOGD(TAG, ##__VA_ARGS__)
-#else
-#define TEE_FLASH_LOG(TAG, ...)  (void)(0)
-#endif
-
 // esp_tee can mmap only one partition at a time
 static bool is_tee_flash_mmapped;
 
@@ -139,12 +132,12 @@ uint32_t esp_tee_flash_mmap_get_free_pages(void)
 const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
 {
     if (is_tee_flash_mmapped) {
-        TEE_FLASH_LOG(TAG, "[error] tried to esp_tee_flash_mmap twice");
+        ESP_LOGE(TAG, "tried to esp_tee_flash_mmap twice");
         return NULL; /* can't map twice */
     }
 
     if (size > MMAP_MMU_TEE_SIZE) {
-        TEE_FLASH_LOG(TAG, "[error] esp_tee_flash_mmap excess size %x", size);
+        ESP_LOGE(TAG, "esp_tee_flash_mmap excess size %x", size);
         return NULL;
     }
 
@@ -158,7 +151,7 @@ const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
      * TODO: IDF-4710
      */
     if (mmu_ll_check_valid_ext_vaddr_region(0, MMU_BLOCK_L_2_VADDR, size_after_paddr_aligned, MMU_VADDR_DATA | MMU_VADDR_INSTRUCTION) == 0) {
-        TEE_FLASH_LOG(TAG, "[error] vaddr not valid");
+        ESP_LOGE(TAG, "vaddr not valid");
         return NULL;
     }
 
@@ -166,14 +159,14 @@ const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
     cache_hal_disable(CACHE_TYPE_ALL);
 
     //---------------Do mapping------------------------
-    TEE_FLASH_LOG(TAG, "rodata starts from paddr=0x%08x, size=0x%x, will be mapped to vaddr=0x%08x", src_paddr, size, MMU_BLOCK_L_2_VADDR);
+    ESP_LOGD(TAG, "rodata starts from paddr=0x%08x, size=0x%x, will be mapped to vaddr=0x%08x", src_paddr, size, MMU_BLOCK_L_2_VADDR);
     /**
      * This hal won't return error, it assumes the inputs are valid. The related check should be done in `esp_tee_flash_mmap()`.
      * See above comments (note 1) about IDF-4710
      */
     uint32_t actual_mapped_len = 0;
     mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_2_VADDR, src_paddr_aligned, size_after_paddr_aligned, &actual_mapped_len);
-    TEE_FLASH_LOG(TAG, "after mapping, starting from paddr=0x%08x and vaddr=0x%08x, (0x%x) 0x%x bytes are mapped", src_paddr_aligned, MMU_BLOCK_L_2_VADDR, size_after_paddr_aligned, actual_mapped_len);
+    ESP_LOGD(TAG, "after mapping, starting from paddr=0x%08x and vaddr=0x%08x, (0x%x) 0x%x bytes are mapped", src_paddr_aligned, MMU_BLOCK_L_2_VADDR, size_after_paddr_aligned, actual_mapped_len);
 
     /**
      * If after mapping, your code stucks, it possibly means that some of the buses are not enabled, check `cache_ll_l1_enable_bus()`
@@ -216,13 +209,13 @@ static int get_partition_table(void)
     if (SLIST_EMPTY(&partition_table_list)) {
         const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
         if (partition_table == NULL) {
-            TEE_FLASH_LOG(TAG, "[error] %s - esp_tee_flash_mmap failed!", __func__);
+            ESP_LOGE(TAG, "%s - esp_tee_flash_mmap failed!", __func__);
             return -1;
         }
 
         int num_partitions = 0;
         if (esp_partition_table_verify(partition_table, false, &num_partitions) != 0) {
-            TEE_FLASH_LOG(TAG, "[error] %s - partition table verification failed!", __func__);
+            ESP_LOGE(TAG, "%s - partition table verification failed!", __func__);
             return -1;
         }
 
@@ -279,7 +272,7 @@ static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t 
             cache_hal_disable(CACHE_TYPE_ALL);
 
             //---------------Do mapping------------------------
-            TEE_FLASH_LOG(TAG, "mmu set block paddr=0x%08x (was 0x%08x)", map_at, current_read_mapping);
+            ESP_LOGD(TAG, "mmu set block paddr=0x%08x (was 0x%08x)", map_at, current_read_mapping);
 
             actual_mapped_len = 0;
             mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_VADDR, map_at, SPI_FLASH_MMU_PAGE_SIZE - 1, &actual_mapped_len);
@@ -370,7 +363,7 @@ int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decry
     int ret = -1;
 
     if ((src_addr & 3) || (size & 3) || ((intptr_t)dest & 3)) {
-        TEE_FLASH_LOG(TAG, "[error] %s - src_addr / size / dest is not 4-byte aligned", __func__);
+        ESP_LOGE(TAG, "%s - src_addr / size / dest is not 4-byte aligned", __func__);
         return ret;
     }
 
@@ -387,12 +380,12 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
     size_t alignment = write_encrypted ? 32 : 4;
 
     if ((dest_addr % alignment != 0) || (size % alignment != 0)) {
-        TEE_FLASH_LOG(TAG, "[error] %s - dest_addr / size not %d-byte aligned", __func__, alignment);
+        ESP_LOGE(TAG, "%s - dest_addr / size not %d-byte aligned", __func__, alignment);
         return ret;
     }
 
     if (((intptr_t)src % 4) != 0) {
-        TEE_FLASH_LOG(TAG, "[error] %s - src is not 4 byte aligned", __func__);
+        ESP_LOGE(TAG, "%s - src is not 4 byte aligned", __func__);
         return ret;
     }
 
@@ -415,7 +408,7 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
 int esp_tee_flash_erase_range(size_t start_addr, size_t size)
 {
     if (start_addr % FLASH_SECTOR_SIZE != 0 || size % FLASH_SECTOR_SIZE != 0) {
-        TEE_FLASH_LOG(TAG, "[error] %s - start_addr / size is not sector-size aligned", __func__);
+        ESP_LOGE(TAG, "%s - start_addr / size is not sector-size aligned", __func__);
         return -1;
     }
 
