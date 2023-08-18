@@ -8,6 +8,14 @@
 #include <stddef.h>
 
 #include "esp_flash_partitions.h"
+#include "esp_image_format.h"
+
+/**
+ * @brief Get number of free pages
+ *
+ * @return Number of free pages
+ */
+uint32_t esp_tee_flash_mmap_get_free_pages(void);
 
 /**
  * @brief Map a region of flash to data memory
@@ -94,3 +102,26 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
  * @return int         0: no error; -1 otherwise.
  */
 int esp_tee_flash_erase_range(size_t start_addr, size_t size);
+
+/**
+ * @brief Verify an app image.
+ *
+ * If encryption is enabled, data will be transparently decrypted.
+ *
+ * @param mode Mode of operation (verify or silent verify).
+ * @param part Partition to load the app from.
+ * @param[inout] data Pointer to the image metadata structure which is be filled in by this function.
+ *                    'start_addr' member should be set (to the start address of the image.)
+ *                    Other fields will all be initialised by this function.
+ *
+ * Image validation checks:
+ * - Magic byte.
+ * - Partition smaller than 16MB.
+ * - All segments & image fit in partition.
+ * - 8 bit image checksum is valid.
+ * - SHA-256 of image is valid (if image has this appended).
+ * - (Signature) if signature verification is enabled.
+ *
+ * @return int         0: no error; -1 otherwise.
+ */
+int esp_tee_flash_image_verify(esp_image_load_mode_t mode, const esp_partition_pos_t *part, esp_image_metadata_t *data);

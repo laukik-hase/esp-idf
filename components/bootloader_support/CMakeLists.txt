@@ -5,10 +5,23 @@ if(esp_tee_build)
                      "private_include"
                      "bootloader_flash/include")
 
-    set(tee_srcs "src/flash_partitions.c")
+    set(tee_srcs "src/flash_partitions.c"
+                 "src/${IDF_TARGET}/bootloader_sha.c"
+                 "src/bootloader_common_loader.c"
+                 "src/esp_image_format.c")
+
+    if(CONFIG_SECURE_BOOT_V2_ENABLED)
+        if(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME OR CONFIG_SECURE_SIGNED_APPS_ECDSA_V2_SCHEME)
+            list(APPEND tee_srcs "src/secure_boot_v2/secure_boot_signatures_bootloader.c"
+                                 "src/secure_boot_v2/secure_boot.c"
+                                 "src/${IDF_TARGET}/secure_boot_secure_features.c")
+        endif()
+        list(APPEND priv_requires efuse)
+    endif()
 
     idf_component_register(SRCS ${tee_srcs}
-                           INCLUDE_DIRS ${tee_inc_dirs})
+                           INCLUDE_DIRS ${tee_inc_dirs}
+                           PRIV_REQUIRES efuse)
     return()
 endif()
 

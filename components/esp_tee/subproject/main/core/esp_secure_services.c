@@ -257,6 +257,11 @@ int _ss_esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *
     return esp_tee_flash_find_partition(type, subtype, label, dest_ptr);
 }
 
+int _ss_esp_tee_flash_image_verify(esp_image_load_mode_t mode, const esp_partition_pos_t *part, esp_image_metadata_t *data)
+{
+    return esp_tee_flash_image_verify(mode, part, data);
+}
+
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
 
 uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_add (uint32_t a, uint32_t b)

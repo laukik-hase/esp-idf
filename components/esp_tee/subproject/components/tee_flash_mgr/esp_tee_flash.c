@@ -61,7 +61,7 @@ static __attribute__((unused)) const char *TAG = "esp_tee_flash";
 
 /* NOTE: Disabling logs selectively for this module */
 #if _DEBUG
-#define TEE_FLASH_LOG(TAG, ...)  ESP_LOGD(TAG, ...)
+#define TEE_FLASH_LOG(TAG, ...)  ESP_LOGD(TAG, ##__VA_ARGS__)
 #else
 #define TEE_FLASH_LOG(TAG, ...)  (void)(0)
 #endif
@@ -131,15 +131,20 @@ static void setup_flash_config_for_rom_api(void)
 #endif
 }
 
+uint32_t esp_tee_flash_mmap_get_free_pages(void)
+{
+    return MMAP_MMU_TEE_SIZE;
+}
+
 const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
 {
     if (is_tee_flash_mmapped) {
-        TEE_FLASH_LOG(TAG, "error - tried to esp_tee_flash_mmap twice");
+        TEE_FLASH_LOG(TAG, "[error] tried to esp_tee_flash_mmap twice");
         return NULL; /* can't map twice */
     }
 
     if (size > MMAP_MMU_TEE_SIZE) {
-        TEE_FLASH_LOG(TAG, "error - esp_tee_flash_mmap excess size %x", size);
+        TEE_FLASH_LOG(TAG, "[error] esp_tee_flash_mmap excess size %x", size);
         return NULL;
     }
 
@@ -153,7 +158,7 @@ const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
      * TODO: IDF-4710
      */
     if (mmu_ll_check_valid_ext_vaddr_region(0, MMU_BLOCK_L_2_VADDR, size_after_paddr_aligned, MMU_VADDR_DATA | MMU_VADDR_INSTRUCTION) == 0) {
-        TEE_FLASH_LOG(TAG, "error - vaddr not valid");
+        TEE_FLASH_LOG(TAG, "[error] vaddr not valid");
         return NULL;
     }
 
@@ -211,13 +216,13 @@ static int get_partition_table(void)
     if (SLIST_EMPTY(&partition_table_list)) {
         const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
         if (partition_table == NULL) {
-            TEE_FLASH_LOG(TAG, "error - %s - esp_tee_flash_mmap failed!", __func__);
+            TEE_FLASH_LOG(TAG, "[error] %s - esp_tee_flash_mmap failed!", __func__);
             return -1;
         }
 
         int num_partitions = 0;
         if (esp_partition_table_verify(partition_table, false, &num_partitions) != 0) {
-            TEE_FLASH_LOG(TAG, "error - %s - partition table verification failed!", __func__);
+            TEE_FLASH_LOG(TAG, "[error] %s - partition table verification failed!", __func__);
             return -1;
         }
 
@@ -365,7 +370,7 @@ int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decry
     int ret = -1;
 
     if ((src_addr & 3) || (size & 3) || ((intptr_t)dest & 3)) {
-        TEE_FLASH_LOG(TAG, "error - %s - src_addr / size / dest is not 4-byte aligned", __func__);
+        TEE_FLASH_LOG(TAG, "[error] %s - src_addr / size / dest is not 4-byte aligned", __func__);
         return ret;
     }
 
@@ -382,12 +387,12 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
     size_t alignment = write_encrypted ? 32 : 4;
 
     if ((dest_addr % alignment != 0) || (size % alignment != 0)) {
-        TEE_FLASH_LOG(TAG, "error - %s - dest_addr / size not %d-byte aligned", __func__, alignment);
+        TEE_FLASH_LOG(TAG, "[error] %s - dest_addr / size not %d-byte aligned", __func__, alignment);
         return ret;
     }
 
     if (((intptr_t)src % 4) != 0) {
-        TEE_FLASH_LOG(TAG, "error - %s - src is not 4 byte aligned", __func__);
+        TEE_FLASH_LOG(TAG, "[error] %s - src is not 4 byte aligned", __func__);
         return ret;
     }
 
@@ -410,7 +415,7 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
 int esp_tee_flash_erase_range(size_t start_addr, size_t size)
 {
     if (start_addr % FLASH_SECTOR_SIZE != 0 || size % FLASH_SECTOR_SIZE != 0) {
-        TEE_FLASH_LOG(TAG, "error - %s - start_addr / size is not sector-size aligned", __func__);
+        TEE_FLASH_LOG(TAG, "[error] %s - start_addr / size is not sector-size aligned", __func__);
         return -1;
     }
 

@@ -1,5 +1,5 @@
-set(srcs "esp_tee_flash.c")
-
+set(srcs "esp_tee_flash.c"
+         "esp_tee_image.c")
 set(include_dirs  "include")
 
 idf_component_register(SRCS ${srcs}

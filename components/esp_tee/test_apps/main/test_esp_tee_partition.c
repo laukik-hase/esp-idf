@@ -8,6 +8,8 @@
 #include "unity.h"
 #include "esp_log.h"
 
+#include "esp_flash_partitions.h"
+#include "esp_image_format.h"
 #include "spi_flash_mmap.h"
 #include "esp_partition.h"
 
@@ -62,4 +64,15 @@ TEST_CASE("Test flash erase-write-read multiple cycles from TEE side", "[esp_tee
         offset ^= (1 << 12);
         test_tee_erase_write_read_cycle(offset);
     }
+}
+
+TEST_CASE("Test flash find and verify partition from TEE side", "[esp_tee][flash]")
+{
+    esp_partition_info_t tee = {};
+    uint32_t val = esp_tee_service_call(5, SS_ESP_TEE_FLASH_FIND_PARTITION, ESP_PARTITION_TYPE_TEE, ESP_PARTITION_SUBTYPE_TEE_TW, NULL, &tee);
+    TEST_ASSERT_EQUAL_UINT32(0, val);
+
+    esp_image_metadata_t tee_metadata = {};
+    val = esp_tee_service_call(4, SS_ESP_TEE_FLASH_IMAGE_VERIFY, ESP_IMAGE_VERIFY, &tee.pos, &tee_metadata);
+    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
