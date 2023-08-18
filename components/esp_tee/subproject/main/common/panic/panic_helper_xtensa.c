@@ -7,9 +7,12 @@
 
 #include "esp_tee.h"
 
+#include "esp_attr.h"
 #include "esp_cpu.h"
 #include "esp_memory_utils.h"
 #include "esp_cpu_utils.h"
+
+#define tee_panic_print(format, ...) esp_rom_printf(DRAM_STR(format), ##__VA_ARGS__)
 
 typedef struct {
     uint32_t pc;            /* PC of the current frame */
@@ -32,7 +35,7 @@ static bool tee_backtrace_get_next_frame(tee_backtrace_frame_t *frame)
 
 static void print_entry(uint32_t pc, uint32_t sp)
 {
-    tee_printf(" 0x%08X:0x%08X", pc, sp);
+    tee_panic_print(" 0x%08X:0x%08X", pc, sp);
 }
 
 static int tee_backtrace_print_from_frame(int depth, const tee_backtrace_frame_t *frame)
@@ -46,7 +49,7 @@ static int tee_backtrace_print_from_frame(int depth, const tee_backtrace_frame_t
     tee_backtrace_frame_t stk_frame = { 0 };
     memcpy(&stk_frame, frame, sizeof(tee_backtrace_frame_t));
 
-    tee_printf("\r\n\r\nBacktrace:");
+    tee_panic_print("\r\n\r\nBacktrace:");
     print_entry(esp_cpu_process_stack_pc(stk_frame.pc), stk_frame.sp);
 
     // Check if first frame is valid
@@ -66,12 +69,12 @@ static int tee_backtrace_print_from_frame(int depth, const tee_backtrace_frame_t
     // Print backtrace termination marker
     int ret = 0;
     if (corrupted) {
-        tee_printf(" |<-CORRUPTED");
+        tee_panic_print(" |<-CORRUPTED");
         ret =  -1;
     } else if (stk_frame.next_pc != 0) {    //Backtrace continues
-        tee_printf(" |<-CONTINUES");
+        tee_panic_print(" |<-CONTINUES");
     }
-    tee_printf("\r\n\r\n");
+    tee_panic_print("\r\n\r\n");
     return ret;
 }
 
@@ -94,13 +97,13 @@ void panic_print_registers(const void *f, int core)
         "A14     ", "A15     ", "SAR     ", "EXCCAUSE", "EXCVADDR", "LBEG    ", "LEND    ", "LCOUNT  "
     };
 
-    tee_printf("\nCore %d register dump:", core);
+    tee_panic_print("\nCore %d register dump:", core);
 
     for (int x = 0; x < 24; x += 4) {
-        tee_printf("\r\n");
+        tee_panic_print("\r\n");
         for (int y = 0; y < 4; y++) {
             if (sdesc[x + y][0] != 0) {
-                tee_printf("%s: 0x%08x  ", sdesc[x + y], regs[x + y + 1]);
+                tee_panic_print("%s: 0x%08x  ", sdesc[x + y], regs[x + y + 1]);
             }
         }
     }
@@ -133,6 +136,6 @@ void panic_print_exccause(const void *f, int core)
     const char *desc = "Exception was unhandled.";
     const void *addr = ((void *) ((XtExcFrame *) frame)->pc);
 
-    tee_printf("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
-    tee_printf("Fault addr: %p\n", addr);
+    tee_panic_print("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
+    tee_panic_print("Fault addr: %p\n", addr);
 }
