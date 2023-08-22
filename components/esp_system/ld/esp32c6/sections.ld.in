@@ -152,8 +152,7 @@ SECTIONS
 
     _invalid_pc_placeholder = ABSOLUTE(.);
 
-    . = 0x400;
-
+    . = 0x300;
      _tee_config = ABSOLUTE(.);
     *libesp_tee.a:(.tee_config);
 

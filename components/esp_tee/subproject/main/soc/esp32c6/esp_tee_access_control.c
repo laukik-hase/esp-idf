@@ -10,7 +10,7 @@
 #include "esp_fault.h"
 #include "esp_tee.h"
 
-#define SOC_WORLD1_IRAM_LOW             0x40810000
+#define SOC_NS_IRAM_START      (SOC_IRAM_LOW + CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE)
 
 static void esp_tee_configure_invalid_regions(void)
 {
@@ -46,9 +46,10 @@ static void esp_tee_configure_invalid_regions(void)
     PMA_ENTRY_SET_TOR(11, SOC_PERIPHERAL_HIGH, PMA_NONE);
     PMA_ENTRY_SET_TOR(12, UINT32_MAX, PMA_TOR | PMA_NONE);
 
+    // 8. Using PMA to configure the TEE text and data section access attribute. */
     PMA_ENTRY_SET_TOR(13, SOC_IRAM_LOW, PMA_NONE);
-    PMA_ENTRY_SET_TOR(14, (SOC_IRAM_LOW + 0x8000), PMA_TOR | PMA_RX);
-    PMA_ENTRY_SET_TOR(15, (SOC_IRAM_LOW + 0x10000), PMA_TOR | PMA_RW);
+    PMA_ENTRY_SET_TOR(14, (SOC_IRAM_LOW + CONFIG_SECURE_TEE_IRAM_SIZE), PMA_TOR | PMA_RX);
+    PMA_ENTRY_SET_TOR(15, (SOC_NS_IRAM_START), PMA_TOR | PMA_RW);
 }
 
 void esp_tee_configure_region_protection(void)
@@ -111,7 +112,7 @@ void esp_tee_configure_region_protection(void)
     } else {
         // 5. IRAM and DRAM
         // Splitting WORLD1 SRAM region into IRAM and DRAM
-        PMP_ENTRY_SET(5, (int)SOC_WORLD1_IRAM_LOW, NONE);
+        PMP_ENTRY_SET(5, (int)SOC_NS_IRAM_START, NONE);
         PMP_ENTRY_SET(6, (int)esp_tee_app_config.ns_iram_end, PMP_TOR | RX);
         PMP_ENTRY_SET(7, SOC_DRAM_HIGH, PMP_TOR | RW);
     }

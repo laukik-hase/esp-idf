@@ -4,22 +4,53 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-MEMORY
-{
-  iram_tee_seg (RWX) :                   org = 0x40800000, len = 0x8000
-  dram_tee_seg (RW)  :                   org = 0x40808000, len = 0x8000
-}
+#include "sdkconfig.h"
+
+#define SRAM_IRAM_START            (0x40800000)
+#define SRAM_IRAM_TEE_ORG          (SRAM_IRAM_START)
+#define SRAM_DRAM_TEE_ORG          (SRAM_IRAM_START + CONFIG_SECURE_TEE_IRAM_SIZE)
+#define SRAM_IRAM_ORG              (SRAM_IRAM_TEE_ORG + CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE)
+
+#define SRAM_DRAM_TEE_SIZE         (CONFIG_SECURE_TEE_DRAM_SIZE - CONFIG_SECURE_TEE_STACK_SIZE - CONFIG_SECURE_TEE_INTR_STACK_SIZE)
+#define SRAM_DRAM_TEE_END          (SRAM_DRAM_TEE_ORG + SRAM_DRAM_TEE_SIZE)
+
+/* TEE interrupt stack is placed at the end of the TEE DRAM segment.
+ * The top of the TEE stack is before the end of interrupt stack
+ * and the bottom of the stack is at _heap_end.
+ */
+#define SRAM_STACK_TEE_ORG         (SRAM_DRAM_TEE_END)
+#define SRAM_INTR_STACK_TEE_ORG    (SRAM_DRAM_TEE_END + CONFIG_SECURE_TEE_STACK_SIZE)
+
+/**
+ * These values are the same in every app binary for the same chip target.
+ *
+ * Values that may change when the app is rebuilt, or in a new ESP-IDF version,
+ * should be stored via esp_app_tee_config structure
+ */
+
+PROVIDE ( esp_tee_app_config        = SRAM_IRAM_ORG + 0x300 );
 
 /* Default entry point: */
 ENTRY(esp_tee_init);
 
-PROVIDE ( esp_tee_app_config        = 0x40810000 + 0x400 );
+MEMORY
+{
+/* IRAM Configuration */
+  iram_tee_seg (RWX) :                   org = SRAM_IRAM_TEE_ORG, len = CONFIG_SECURE_TEE_IRAM_SIZE
 
-_tee_heap_size = 0x2000;
+/* DRAM Configuration */
+  dram_tee_seg (RW)  :                   org = SRAM_DRAM_TEE_ORG, len = SRAM_DRAM_TEE_SIZE
+
+/* TEE Stack Configuration */
+  stack_tee_seg (RW)  :                  org = SRAM_STACK_TEE_ORG, len = CONFIG_SECURE_TEE_STACK_SIZE
+
+/* TEE Interrupt Stack Configuration */
+  intr_stack_tee_seg (RW)  :             org = SRAM_INTR_STACK_TEE_ORG, len = CONFIG_SECURE_TEE_INTR_STACK_SIZE
+}
 
 SECTIONS
 {
-  .tee_vectors :
+  .iram.tee :
   {
    . = ALIGN(4);
    _tee_vec_start = ABSOLUTE(.);
@@ -29,20 +60,12 @@ SECTIONS
    _invalid_pc_placeholder = ABSOLUTE(.);
    _tee_vec_end = ABSOLUTE(.);
 
-/*  } > iram_tee_seg
-
-  .text :
-  {
-   . = ALIGN(4);*/
    _tee_iram_start = ABSOLUTE(.);
-   *libesp_tee.a:esp_tee_vector.*(.literal .text .literal.* .text.*)
-   *libesp_tee.a:esp_tee_init.*(.literal .text .literal.* .text.*)
-   *libesp_tee.a:esp_tee_int.*(.literal .text .literal.* .text.*)
    *(.literal .text .literal.* .text.* .stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
    _tee_iram_end = ABSOLUTE(.);
   } > iram_tee_seg
 
-  .dram0.bss (NOLOAD) :
+  .dram.tee.bss (NOLOAD) :
   {
     . = ALIGN (8);
     _tee_dram_start = ABSOLUTE(.);
@@ -53,7 +76,7 @@ SECTIONS
     _tee_bss_end = ABSOLUTE(.);
   } > dram_tee_seg
 
-  .dram0.data :
+  .dram.tee.data :
   {
     _data_start = ABSOLUTE(.);
     *(.data)
@@ -61,7 +84,7 @@ SECTIONS
     _data_end = ABSOLUTE(.);
    } > dram_tee_seg
 
-  .dram0.rodata :
+  .dram.tee.rodata :
   {
     _rodata_start = ABSOLUTE(.);
     *(.rodata)
@@ -70,17 +93,29 @@ SECTIONS
     _tee_dram_end = ABSOLUTE(.);
   } > dram_tee_seg
 
-  .dram0.heap :
+  .dram.tee.heap :
   {
     . = ALIGN (8);
     _tee_heap_start = ABSOLUTE(.);
-    . = _tee_heap_size;
+    . = ORIGIN(dram_tee_seg) + LENGTH(dram_tee_seg);
     _tee_heap_end = ABSOLUTE(.);
   } > dram_tee_seg
-  _tee_stack = _tee_dram_start + 0x3C00;
-  /* FIXME: IDF-7997 - This should be updated based on the stack configuration macro */
-  _tee_stack_bottom = _tee_stack - 0x800;
-  __int_stack = _tee_dram_start + 0x4000;
-}
 
-PROVIDE ( esp_tee_app_config        =  0x40810254);
+  .dram.tee.stack :
+  {
+    . = ALIGN (8);
+    _tee_stack_bottom = ABSOLUTE(.);
+    . = ORIGIN(stack_tee_seg) + LENGTH(stack_tee_seg);
+    . = ALIGN (8);
+    _tee_stack = ABSOLUTE(.);
+  } > stack_tee_seg
+
+  .dram.tee.intr_stack :
+  {
+    . = ALIGN (8);
+    _tee_intr_stack_bottom = ABSOLUTE(.);
+    . = ORIGIN(intr_stack_tee_seg) + LENGTH(intr_stack_tee_seg);
+    . = ALIGN (8);
+    _tee_intr_stack = ABSOLUTE(.);
+  } > intr_stack_tee_seg
+}
