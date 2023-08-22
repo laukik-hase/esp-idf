@@ -11,14 +11,16 @@
 #include "hal/mmu_hal.h"
 #include "hal/efuse_hal.h"
 
-#include "soc/soc_caps.h"
-
-#include "bootloader_flash_priv.h"
 #include "esp_cpu.h"
 #include "esp_err.h"
+#include "soc/soc_caps.h"
 
 #include "esp_rom_spiflash.h"
 #include "esp_rom_sys.h"
+
+#include "bootloader_utility_tee.h"
+#include "bootloader_flash_priv.h"
+#include "esp_tee_ota_utils.h"
 
 #include "esp_tee.h"
 #include "esp_tee_flash.h"
@@ -432,4 +434,67 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size)
     }
 
     return ret;
+}
+
+/* NOTE: Re-definition of weak symbols */
+esp_err_t esp_tee_ota_utils_write_tee_otadata_sector(esp_tee_ota_select_entry_t *tee_otadata, uint32_t offset)
+{
+    esp_err_t err = ESP_FAIL;
+
+    int ret = -1;
+    ret = esp_tee_flash_erase_range(offset, FLASH_SECTOR_SIZE);
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to erase otadata sector");
+        goto exit;
+    }
+
+    bool write_encrypted = efuse_hal_flash_encryption_enabled();
+    ret = esp_tee_flash_write(offset, tee_otadata, sizeof(esp_tee_ota_select_entry_t), write_encrypted);
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to write otadata sector");
+        goto exit;
+    }
+    err = ESP_OK;
+
+exit:
+    return err;
+}
+
+esp_err_t esp_tee_ota_utils_read_tee_otadata(const esp_partition_pos_t *tee_ota_info, esp_tee_ota_select_entry_t *two_otadata)
+{
+    esp_err_t err = ESP_FAIL;
+
+    if (tee_ota_info->offset == 0) {
+        err = ESP_ERR_NOT_FOUND;
+        goto exit;
+    }
+
+    // partition table has TEE OTA data partition
+    if (tee_ota_info->size < 2 * FLASH_SECTOR_SIZE) {
+        ESP_LOGE(TAG, "tee_ota_info partition size %"PRIu32" is too small (minimum %d bytes)", tee_ota_info->size, (2 * FLASH_SECTOR_SIZE));
+        err = ESP_ERR_INVALID_SIZE;
+        goto exit; // can't proceed
+    }
+
+    int ret = -1;
+    ret = esp_tee_flash_read(tee_ota_info->offset, &two_otadata[0], sizeof(esp_tee_ota_select_entry_t), true);
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to read first otadata sector");
+        goto exit;
+    }
+
+    ret = esp_tee_flash_read(tee_ota_info->offset + FLASH_SECTOR_SIZE, &two_otadata[1], sizeof(esp_tee_ota_select_entry_t), true);
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to read second otadata sector");
+        goto exit;
+    }
+    err = ESP_OK;
+
+exit:
+    return err;
+}
+
+esp_err_t esp_tee_ota_utils_verify_image(esp_image_load_mode_t mode, const esp_partition_pos_t *part, esp_image_metadata_t *data)
+{
+    return esp_tee_flash_image_verify(mode, part, data);
 }

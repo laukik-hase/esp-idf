@@ -33,6 +33,15 @@ bool bootloader_utility_load_partition_table(bootloader_state_t* bs);
  */
 int bootloader_utility_get_selected_boot_partition(const bootloader_state_t *bs);
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+/**
+ * @brief
+ *
+ * @param bs
+ */
+void bootloader_utility_load_tee_image(const bootloader_state_t *bs);
+#endif
+
 /**
  * @brief Load the selected partition and start application.
  *

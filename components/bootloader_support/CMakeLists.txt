@@ -8,7 +8,8 @@ if(esp_tee_build)
     set(tee_srcs "src/flash_partitions.c"
                  "src/${IDF_TARGET}/bootloader_sha.c"
                  "src/bootloader_common_loader.c"
-                 "src/esp_image_format.c")
+                 "src/esp_image_format.c"
+                 "src/bootloader_utility_tee.c")
 
     if(CONFIG_SECURE_BOOT_V2_ENABLED)
         if(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME OR CONFIG_SECURE_SIGNED_APPS_ECDSA_V2_SCHEME)
@@ -66,6 +67,9 @@ if(BOOTLOADER_BUILD OR CONFIG_APP_BUILD_TYPE_RAM)
     "src/${IDF_TARGET}/bootloader_soc.c"
     "src/${IDF_TARGET}/bootloader_${IDF_TARGET}.c"
     )
+    if(CONFIG_SECURE_ENABLE_TEE)
+        list(APPEND srcs "src/bootloader_utility_tee.c")
+    endif()
     list(APPEND priv_requires hal)
     if(CONFIG_ESP_ROM_REV0_HAS_NO_ECDSA_INTERFACE)
         list(APPEND srcs

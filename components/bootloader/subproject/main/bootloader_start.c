@@ -13,10 +13,6 @@
 
 static const char *TAG = "boot";
 
-#ifdef CONFIG_SECURE_ENABLE_TEE
-esp_image_metadata_t tee_data = { 0 };
-#endif
-
 static int select_partition_number(bootloader_state_t *bs);
 static int selected_boot_partition(const bootloader_state_t *bs);
 
@@ -57,19 +53,9 @@ void __attribute__((noreturn)) call_start_cpu0(void)
         bootloader_reset();
     }
 
+    // 2.1 Load the TEE image
 #ifdef CONFIG_SECURE_ENABLE_TEE
-    // 2.1. Load the TEE image
-    esp_err_t err = ESP_FAIL;
-#if CONFIG_SECURE_BOOT_V2_ENABLED
-    err = esp_image_verify(ESP_IMAGE_LOAD, bs.tee[0], &tee_data);
-#else
-    err = bootloader_load_image_no_verify(&bs.tee[0], &tee_data);
-#endif
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to load TEE app!!!");
-        bootloader_reset();
-    }
-    ESP_LOGI(TAG, "Loaded TEE app from partition at offset 0x%x (size: 0x%x)", bs.tee[0].offset, bs.tee[0].size);
+    bootloader_utility_load_tee_image(&bs);
 #endif
 
     // 3. Load the app image for booting

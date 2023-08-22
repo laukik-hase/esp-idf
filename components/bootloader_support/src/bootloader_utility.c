@@ -21,9 +21,11 @@
 #elif CONFIG_IDF_TARGET_ESP32S2
 #include "esp32s2/rom/secure_boot.h"
 #elif CONFIG_IDF_TARGET_ESP32S3
+#include "esp_rom_crc.h"
 #include "esp32s3/rom/secure_boot.h"
 #ifdef CONFIG_SECURE_ENABLE_TEE
 #include "soc/world_controller_reg.h"
+#include "bootloader_utility_tee.h"
 #endif
 #elif CONFIG_IDF_TARGET_ESP32C3
 #include "esp32c3/rom/efuse.h"
@@ -45,6 +47,9 @@
 #include "esp32c6/rom/uart.h"
 #include "esp32c6/rom/gpio.h"
 #include "esp32c6/rom/secure_boot.h"
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#include "bootloader_utility_tee.h"
+#endif
 #elif CONFIG_IDF_TARGET_ESP32H2
 #include "esp32h2/rom/efuse.h"
 #include "esp32h2/rom/crc.h"
@@ -85,10 +90,6 @@
 #include "bootloader_soc.h"
 #include "esp_efuse.h"
 #include "esp_fault.h"
-
-#ifdef CONFIG_SECURE_ENABLE_TEE
-extern esp_image_metadata_t tee_data;
-#endif
 
 static const char *TAG = "boot";
 
@@ -540,6 +541,31 @@ void bootloader_utility_load_boot_image_from_deep_sleep(void)
 }
 #endif
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+static esp_image_metadata_t tee_data;
+static uint8_t tee_boot_part = UINT8_MAX;
+
+void bootloader_utility_load_tee_image(const bootloader_state_t *bs)
+{
+    esp_err_t err = ESP_FAIL;
+    uint8_t tee_active_part = bootloader_utility_tee_get_boot_partition(&bs->tee_ota_info);
+    if (tee_active_part > PART_SUBTYPE_TEE_1) {
+        ESP_LOGE(TAG, "Failed to find valid TEE app");
+        bootloader_reset();
+    }
+
+    const esp_partition_pos_t *tee_active_part_pos = &bs->tee[tee_active_part];
+    err = bootloader_load_image(tee_active_part_pos, &tee_data);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to load TEE app");
+        bootloader_reset();
+    }
+    tee_boot_part = tee_active_part;
+
+    ESP_LOGI(TAG, "Loaded TEE app from partition at offset 0x%"PRIx32, tee_active_part_pos->offset);
+}
+#endif
+
 #define TRY_LOG_FORMAT "Trying partition index %d offs 0x%"PRIx32" size 0x%"PRIx32
 
 void bootloader_utility_load_boot_image(const bootloader_state_t *bs, int start_index)
@@ -942,7 +968,7 @@ static void set_cache_and_start_app(
                 if (drom_addr != 0) {
                     ESP_LOGE(TAG, MAP_ERR_MSG, "TEE DROM");
                 } else {
-                    ESP_LOGW(TAG, "Mapping segment %d as %s", i, "TEE DROM");
+                    ESP_LOGD(TAG, "Mapping segment %d as %s", i, "TEE DROM");
                 }
                 drom_addr = tee_data.segment_data[i];
                 drom_load_addr = header->load_addr;
@@ -952,7 +978,7 @@ static void set_cache_and_start_app(
                 if (irom_addr != 0) {
                     ESP_LOGE(TAG, MAP_ERR_MSG, "TEE IROM");
                 } else {
-                    ESP_LOGW(TAG, "Mapping segment %d as %s", i, "TEE IROM");
+                    ESP_LOGD(TAG, "Mapping segment %d as %s", i, "TEE IROM");
                 }
                 irom_addr = tee_data.segment_data[i];
                 irom_load_addr = header->load_addr;
@@ -964,22 +990,22 @@ static void set_cache_and_start_app(
         if (drom_addr != 0) {
             uint32_t drom_load_addr_aligned = drom_load_addr & MMU_FLASH_MASK;
             uint32_t drom_addr_aligned = drom_addr & MMU_FLASH_MASK;
-            ESP_EARLY_LOGW(TAG, "rodata starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", drom_addr, drom_load_addr, drom_size);
+            ESP_EARLY_LOGV(TAG, "rodata starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", drom_addr, drom_load_addr, drom_size);
             //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
             drom_size = (drom_load_addr - drom_load_addr_aligned) + drom_size;
             mmu_hal_map_region(0, MMU_TARGET_FLASH0, drom_load_addr_aligned, drom_addr_aligned, drom_size, &actual_mapped_len);
-            ESP_EARLY_LOGW(TAG, "after mapping rodata, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", drom_addr_aligned, drom_load_addr_aligned, actual_mapped_len);
+            ESP_EARLY_LOGV(TAG, "after mapping rodata, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", drom_addr_aligned, drom_load_addr_aligned, actual_mapped_len);
         }
 
         if (irom_addr != 0) {
             uint32_t irom_load_addr_aligned = irom_load_addr & MMU_FLASH_MASK;
             uint32_t irom_addr_aligned = irom_addr & MMU_FLASH_MASK;
-            ESP_EARLY_LOGW(TAG, "text starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", irom_addr, irom_load_addr, irom_size);
+            ESP_EARLY_LOGV(TAG, "text starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", irom_addr, irom_load_addr, irom_size);
             //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
             irom_size = (irom_load_addr - irom_load_addr_aligned) + irom_size;
 
             mmu_hal_map_region(0, MMU_TARGET_FLASH0, irom_load_addr_aligned, irom_addr_aligned, irom_size, &actual_mapped_len);
-            ESP_EARLY_LOGW(TAG, "after mapping text, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", irom_addr_aligned, irom_load_addr_aligned, actual_mapped_len);
+            ESP_EARLY_LOGV(TAG, "after mapping text, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", irom_addr_aligned, irom_load_addr_aligned, actual_mapped_len);
         }
 
         if (drom_load_addr_aligned != 0) {
@@ -1027,11 +1053,11 @@ static void set_cache_and_start_app(
      * This call will not return back. After TEE initialization,
      * it will switch to World1 and execute App image.
      */
-    typedef void (*esp_tee_init_t)(uint32_t) __attribute__((noreturn));
+    typedef void (*esp_tee_init_t)(uint32_t, uint8_t) __attribute__((noreturn));
     esp_tee_init_t esp_tee_init = ((esp_tee_init_t) tee_data.image.entry_addr);
 
-    ESP_LOGI(TAG, "esp_tee_init : 0x%"PRIx32, (uint32_t)esp_tee_init);
-    (*esp_tee_init)(entry_addr);
+    ESP_LOGI(TAG, "Starting TEE, entry point is 0x%"PRIx32, (uint32_t)esp_tee_init);
+    (*esp_tee_init)(entry_addr, tee_boot_part);
 #else
     typedef void (*entry_t)(void) __attribute__((noreturn));
     entry_t entry = ((entry_t) entry_addr);
