@@ -14,12 +14,12 @@
 #include "hal/cpu_ll.h"
 #include "permc_ll.h"
 #include "rom/cache.h"
+#include "esp_flash_partitions.h"
+#include "esp_tee_flash.h"
 
 /* TEE IRAM end addresss */
 #define SRAM_IRAM_TEE_END               (SOC_IRAM_LOW + CONFIG_ESP32S3_INSTRUCTION_CACHE_SIZE + CONFIG_SECURE_TEE_IRAM_SIZE)
 
-#define TEE_FLASH_OFFSET                (0x10000)
-#define TEE_FLASH_SIZE                  (0x30000)  // Including secure enclave partition
 #define FLASH_CACHE_PAGE_SIZE           (0x10000)
 
 extern uint32_t _w0_lowint1_context_restore;
@@ -427,11 +427,35 @@ static void esp_tee_pms_pif_config(void)
 
 }
 
+static int get_tee_region_info(uint32_t *start_addr, uint32_t *size)
+{
+    esp_partition_info_t part_info = {0};
+
+    int ret = esp_tee_flash_find_partition(PART_TYPE_TEE, PART_SUBTYPE_TEE_0, NULL, &part_info);
+    if (ret == 0) {
+        *start_addr = part_info.pos.offset;
+
+        // Searching PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE partition
+        ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL, &part_info);
+
+        // Searching PART_SUBTYPE_DATA_TEE_OTA partition
+        // Assuming TEE 1 and TEE OTA data are co-dependent, no further checks required
+        if (ret != 0) {
+            ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_OTA, NULL, &part_info);
+        }
+
+        if (ret == 0) {
+            *size = (part_info.pos.offset + part_info.pos.size) - *start_addr;
+        }
+    }
+
+    return ret;
+}
+
 IRAM_ATTR static void esp_tee_pms_flash_config(void)
 {
-    uint32_t tee_addr, tee_size;
-    tee_addr = TEE_FLASH_OFFSET;
-    tee_size = TEE_FLASH_SIZE;
+    uint32_t tee_addr = UINT32_MAX, tee_size = UINT32_MAX;
+    assert(!get_tee_region_info(&tee_addr, &tee_size));
 
     /* Invalidate Cache */
     uint32_t autoload = Cache_Suspend_DCache();
@@ -516,11 +540,14 @@ IRAM_ATTR void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     /* PMS configuration for SRAM separation between worlds. */
     esp_tee_pms_ram_config();
 
-    /* PMS configuration for flash access between worlds. */
-    esp_tee_pms_flash_config();
-
     /* PMS configuration for Peripherals separation between worlds. */
     esp_tee_pms_pif_config();
+}
+
+IRAM_ATTR void esp_tee_chip_sec_flash_init(void)
+{
+    /* PMS configuration for flash access between worlds. */
+    esp_tee_pms_flash_config();
 
     /* Configuring the cache size here as these registers are
      * protected from the application.

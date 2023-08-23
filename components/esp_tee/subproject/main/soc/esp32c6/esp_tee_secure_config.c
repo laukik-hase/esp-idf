@@ -47,6 +47,11 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     return;
 }
 
+void esp_tee_chip_sec_flash_init(void)
+{
+  /* TODO: To-be-implemented for C6 */
+}
+
 IRAM_ATTR inline void esp_tee_ns_app_entry(uint32_t ns_entry_addr)
 {
 

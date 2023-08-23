@@ -58,11 +58,16 @@ void esp_tee_world_ctrl_config(uint32_t entry_addr);
 void esp_tee_chip_app_init(void);
 
 /**
- * @brief Chip specific TEE secure initialization.
+ * @brief Chip specific TEE secure initialization except flash and cache.
  *
  * @param ns_entry_addr non-secure entry address at boot time.
  */
 void esp_tee_chip_sec_init(uint32_t ns_entry_addr);
+
+/**
+ * @brief Chip specific TEE secure initialization for flash and cache.
+ */
+void esp_tee_chip_sec_flash_init(void);
 
 /**
  * @brief Entry point to App after TEE initilization completes.

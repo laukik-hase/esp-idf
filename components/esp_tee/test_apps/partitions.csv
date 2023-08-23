@@ -1,9 +1,7 @@
 # ESP-IDF Partition Table
 # Name,         Type,  SubType,     Offset, Size, Flags
 tee,            tee,   tee_0,       , 128K,
-# TODO: IDF-7187: This example does not use the below
-# partition but the application assumes this flash region
-# belongs to TEE - reserving this area for now
+# HACK: Required for ROM read API workaround
 secure_enclave, data,  tee_sec_enc, , 64K,
 nvs,            data,  nvs,         , 24K,
 phy_init,       data,  phy,         , 4K,

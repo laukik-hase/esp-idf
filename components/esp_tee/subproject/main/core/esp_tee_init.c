@@ -111,12 +111,20 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
     SET_STACK((uint32_t) &_tee_stack);
 #endif
 
-    /* SoC specific secure initialization. */
+    /* SoC specific secure initialization except flash and cache */
     esp_tee_chip_sec_init(ns_entry_addr);
 
     /* TEE Secure World heap initialization. */
     int ret = tee_heap_register(((void *)&_tee_heap_start), TEE_HEAP_SIZE);
     assert(ret == 0);
+
+    /* NOTE: For setting the flash PMS regional boundaries (the start address and the total size),
+     * we need to find the TEE partitions. The API `esp_tee_flash_find_partition` uses a
+     * dynamically allocated linked list to store the partition table entries.
+     * Thus, the TEE heap needs to be registered before setting the flash PMS config.
+     */
+    /* SoC specific secure initialization for flash and cache */
+    esp_tee_chip_sec_flash_init();
 
     /* Switch back to bootloader stack. */
 #ifdef CONFIG_IDF_TARGET_ARCH_RISCV

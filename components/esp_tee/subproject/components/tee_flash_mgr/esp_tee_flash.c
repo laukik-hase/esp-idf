@@ -292,6 +292,7 @@ static void get_flash_pms_area1_info(void)
     flash_pms_area1_end_paddr = flash_pms_area1_start_paddr + flash_pms_area1_size * FLASH_BLOCK_SIZE;
 }
 
+/* TODO: Unlock the flash region only if the dest_addr lies in a partition other than the current TEE partition */
 static void tee_flash_lock_reg_if_addr_in_prot_range(size_t dest_addr, bool lock)
 {
     if (flash_pms_area1_start_paddr == UINT32_MAX || flash_pms_area1_end_paddr == UINT32_MAX) {
