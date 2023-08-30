@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020-2021 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2020-2023 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -35,14 +35,6 @@ void bootloader_init_mem(void)
     REG_WRITE(LP_APM0_FUNC_CTRL_REG, 0);
     REG_WRITE(HP_APM_FUNC_CTRL_REG, 0);
 
-#if CONFIG_SECURE_ENABLE_TEE
-    REG_WRITE(HP_APM_REGION_FILTER_EN_REG, 0);
-
-    REG_WRITE(TEE_M0_MODE_CTRL_REG, 1);
-    REG_WRITE(TEE_M1_MODE_CTRL_REG, 1);
-    REG_WRITE(TEE_M2_MODE_CTRL_REG, 1);
-    REG_WRITE(TEE_M3_MODE_CTRL_REG, 1);
-#endif
 #endif
 
 #ifdef CONFIG_BOOTLOADER_REGION_PROTECTION_ENABLE

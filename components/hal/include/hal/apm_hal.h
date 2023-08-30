@@ -20,6 +20,7 @@ typedef struct {
     uint32_t regn_start_addr;
     uint32_t regn_end_addr;
     uint32_t regn_pms;
+    bool     filter_enable;
 } apm_hp_hal_region_config_data_t;
 
 /**
@@ -115,7 +116,7 @@ void apm_hp_hal_clk_gating_enable(bool enable);
  * peripherals to the given secure mode.
  * All this information should be passed by the TEE mode initialization code.
  */
-void apm_hp_hal_master_sec_mode_config(apm_hp_secure_mode_config_t *sec_mode_data);
+void apm_hp_hal_master_sec_mode_config(apm_hp_secure_mode_config_t *sec_mode_data, uint32_t regn_count);
 
 /**
  * @brief APM/TEE/HP System Reg reset event bypass enable

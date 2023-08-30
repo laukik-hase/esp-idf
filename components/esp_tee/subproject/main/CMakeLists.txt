@@ -32,6 +32,7 @@ endif()
 
 if(CONFIG_IDF_TARGET_ESP32C6)
     list(APPEND srcs "soc/${target}/esp_tee_access_control.c")
+    list(APPEND srcs "soc/${target}/esp_tee_apm_config.c")
 endif()
 
 # Common module implementation for TEE
@@ -51,6 +52,7 @@ endif()
 # Sources and headers shared with IDF
 list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"
                  "$ENV{IDF_PATH}/components/hal/sha_hal.c"
+                 "$ENV{IDF_PATH}/components/hal/apm_hal.c"
                  "$ENV{IDF_PATH}/components/soc/dport_access_common.c"
                  "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c"
                  "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_api.c"

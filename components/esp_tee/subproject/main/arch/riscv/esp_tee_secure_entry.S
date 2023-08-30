@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
+#include "soc/tee_reg.h"
 
     .global   esp_tee_service_dispatcher
 
@@ -28,7 +29,17 @@ _sec_world_entry:
 #Switching stack to secure world
     la sp, _tee_stack # secure world stack
 
+#Switch To TEE mode.
+    li t0, TEE_M0_MODE_CTRL_REG
+    li t1, 0x0 #APM_LL_SECURE_MODE_TEE
+    sw t1, 0(t0)
+
     jal esp_tee_service_dispatcher
+
+#Switch To REE0 mode.
+    li t0, TEE_M0_MODE_CTRL_REG
+    li t1, 0x1 #APM_LL_SECURE_MODE_REE0
+    sw t1, 0(t0)
 
 # Switching the stack back to non-secure world.
     la t0, ns_sp
