@@ -155,8 +155,7 @@ const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
         return NULL;
     }
 
-    //-------------stop cache to do the MMU mapping--------------
-    cache_hal_disable(CACHE_TYPE_ALL);
+    cache_hal_invalidate_addr(MMU_BLOCK_L_2_VADDR, MMAP_MMU_TEE_SIZE);
 
     //---------------Do mapping------------------------
     ESP_LOGD(TAG, "rodata starts from paddr=0x%08x, size=0x%x, will be mapped to vaddr=0x%08x", src_paddr, size, MMU_BLOCK_L_2_VADDR);
@@ -173,9 +172,6 @@ const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
      * For now, keep this unchanged.
      */
 
-    //-------------enable cache--------------
-    cache_hal_enable(CACHE_TYPE_ALL);
-
     is_tee_flash_mmapped = true;
     current_mapped_size = actual_mapped_len;
 
@@ -185,14 +181,11 @@ const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
 void esp_tee_flash_munmap(const void *mapping)
 {
     if (is_tee_flash_mmapped)  {
-        cache_hal_disable(CACHE_TYPE_ALL);
         mmu_hal_unmap_region(0, MMU_BLOCK_L_2_VADDR, current_mapped_size);
 
         is_tee_flash_mmapped = false;
         current_mapped_size = 0;
         current_read_mapping = UINT32_MAX;
-
-        cache_hal_enable(CACHE_TYPE_ALL);
     }
 }
 
@@ -267,9 +260,8 @@ static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t 
 
         /* Move the 64KB mmu mapping window to fit map_at */
         if (map_at != current_read_mapping) {
-
-            //----------Stop cache for mapping----------------
-            cache_hal_disable(CACHE_TYPE_ALL);
+            //---------------Invalidating entries at to-be-mapped v_addr------------------------
+            cache_hal_invalidate_addr(MMU_BLOCK_L_VADDR, SPI_FLASH_MMU_PAGE_SIZE);
 
             //---------------Do mapping------------------------
             ESP_LOGD(TAG, "mmu set block paddr=0x%08x (was 0x%08x)", map_at, current_read_mapping);
@@ -277,19 +269,14 @@ static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t 
             actual_mapped_len = 0;
             mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_VADDR, map_at, SPI_FLASH_MMU_PAGE_SIZE - 1, &actual_mapped_len);
             current_read_mapping = map_at;
-
-            //-------------enable cache-------------------------
-            cache_hal_enable(CACHE_TYPE_ALL);
         }
         map_ptr = (uint32_t *)(MMU_BLOCK_L_VADDR + (word_src - map_at));
         dest_words[word] = *map_ptr;
     }
 
     //---------------Do unmapping------------------------
-    cache_hal_disable(CACHE_TYPE_ALL);
     mmu_hal_unmap_region(0, MMU_BLOCK_L_VADDR, actual_mapped_len);
     current_read_mapping = UINT32_MAX;
-    cache_hal_enable(CACHE_TYPE_ALL);
 
     return 0;
 }
@@ -329,7 +316,9 @@ static int rom_spiflash_read_workaround(void)
     uint32_t wr_paddr = flash_pms_area1_end_paddr - sizeof(buf);
 
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
+    cache_hal_suspend(CACHE_TYPE_ALL);
     int ret = esp_rom_spiflash_write(wr_paddr, (uint32_t *)buf, sizeof(buf));
+    cache_hal_resume(CACHE_TYPE_ALL);
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
     return ret;
 }
@@ -349,9 +338,9 @@ static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t siz
     setup_flash_config_for_rom_api();
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
 
-    cache_hal_disable(CACHE_TYPE_ALL);
+    cache_hal_suspend(CACHE_TYPE_ALL);
     int ret = esp_rom_spiflash_read(src_addr, (uint32_t *)dest, size);
-    cache_hal_enable(CACHE_TYPE_ALL);
+    cache_hal_resume(CACHE_TYPE_ALL);
 
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
 
@@ -392,13 +381,13 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
     setup_flash_config_for_rom_api();
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr);
 
-    cache_hal_disable(CACHE_TYPE_ALL);
+    cache_hal_suspend(CACHE_TYPE_ALL);
     if (write_encrypted && !IS_ENCRYPTION_VIRTUAL) {
         ret = esp_rom_spiflash_write_encrypted(dest_addr, src, size);
     } else {
         ret = esp_rom_spiflash_write(dest_addr, src, size);
     }
-    cache_hal_enable(CACHE_TYPE_ALL);
+    cache_hal_resume(CACHE_TYPE_ALL);
 
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr);
 
@@ -407,15 +396,39 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
 
 int esp_tee_flash_erase_range(size_t start_addr, size_t size)
 {
+    int ret = -1;
+
     if (start_addr % FLASH_SECTOR_SIZE != 0 || size % FLASH_SECTOR_SIZE != 0) {
         ESP_LOGE(TAG, "%s - start_addr / size is not sector-size aligned", __func__);
-        return -1;
+        return ret;
     }
+
+    size_t start = start_addr / FLASH_SECTOR_SIZE;
+    size_t end = start + size / FLASH_SECTOR_SIZE;
+    const size_t sectors_per_block = FLASH_BLOCK_SIZE / FLASH_SECTOR_SIZE;
+
+    esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
     setup_flash_config_for_rom_api();
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(start_addr);
-    int ret = esp_rom_spiflash_erase_area((uint32_t)start_addr, (uint32_t)size);
+
+    cache_hal_suspend(CACHE_TYPE_ALL);
+    for (size_t sector = start; sector != end && rc == ESP_ROM_SPIFLASH_RESULT_OK; ) {
+        if (sector % sectors_per_block == 0 && end - sector >= sectors_per_block) {
+            rc = esp_rom_spiflash_erase_block(sector / sectors_per_block);
+            sector += sectors_per_block;
+        } else {
+            rc = esp_rom_spiflash_erase_sector(sector);
+            ++sector;
+        }
+    }
+    cache_hal_resume(CACHE_TYPE_ALL);
+
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(start_addr);
+
+    if (rc == ESP_ROM_SPIFLASH_RESULT_OK) {
+        ret = 0;
+    }
 
     return ret;
 }
