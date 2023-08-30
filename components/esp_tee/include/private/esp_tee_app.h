@@ -27,6 +27,15 @@ extern "C" {
  */
 uint32_t esp_tee_service_call(int argc, ...);
 
+/**
+ * @brief TEE interface API used by untrusted side application to call secure service API,
+ *        disableds the cache and all interrupts before raising the service call.
+ *
+ * @param argc argument count, passed to this function alog with pointer to argument list.
+ *
+ * @return return value from secure service API.
+ */
+uint32_t esp_tee_service_call_with_noniram_intr_disabled(int argc, ...);
 
 /**
  * @brief Low level routine to switch context form non-secur to secure world.

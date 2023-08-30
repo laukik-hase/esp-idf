@@ -35,7 +35,7 @@ else()
 
     idf_component_register(INCLUDE_DIRS include
                            SRCS ${srcs}
-                           PRIV_REQUIRES efuse esp_system)
+                           PRIV_REQUIRES efuse esp_system spi_flash)
 
     if(CONFIG_SECURE_ENABLE_TEE AND CONFIG_IDF_TARGET_ESP32S3)
         # make sure the version of _xt_nmi in nmi_app_handler.S is always linked
