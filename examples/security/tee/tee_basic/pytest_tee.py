@@ -9,10 +9,10 @@ from pytest_embedded import Dut
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
-def test_example_tee(dut: Dut) -> None:
-    binary_file = os.path.join(dut.app.binary_path, 'tee_example.bin')
+def test_example_tee_basic(dut: Dut) -> None:
+    binary_file = os.path.join(dut.app.binary_path, 'tee_basic.bin')
     bin_size = os.path.getsize(binary_file)
-    logging.info('tee_example_bin_size : {}KB'.format(bin_size // 1024))
+    logging.info('tee_basic_bin_size : {}KB'.format(bin_size // 1024))
     # start test
     dut.expect('Example to perform AES operation on TEE side...', timeout=30)
     dut.expect('AES encryption operation passed!', timeout=30)

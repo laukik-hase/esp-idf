@@ -6,12 +6,12 @@ examples/security/flash_encryption:
       temporary: true
       reason: lack of runners
 
-examples/security/tee:
+examples/security/tee/tee_basic:
   enable:
     - if: IDF_TARGET == "esp32s3"
       reason: only supported with esp32s3 for now
 
-examples/security/tee_secure_enclave:
+examples/security/tee/tee_secure_enclave:
   enable:
     - if: IDF_TARGET == "esp32s3"
       reason: only supported with esp32s3 for now
