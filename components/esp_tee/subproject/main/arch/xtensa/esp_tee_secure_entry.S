@@ -7,6 +7,8 @@
 #include "soc/sensitive_reg.h"
 #include "xtensa/corebits.h"
 
+#define XT_STK_FRMSZ1 0x154
+
     .type   esp_tee_service_dispatcher, @function
 
     .section .w0.entry
@@ -110,15 +112,29 @@ _loop:
     bge   a2, a3, _loop
 
 # Re-enabling the interupt which were disabled during the W1->W0 switch.
+    # Find W1 stack pointer
+    movi a13, w1_sp
+    l32i a13, a13, 0
+    # W1 stack offset where previous world regs are stored
+    addi a13, a13, -XT_STK_FRMSZ1
+    # PS register offset is 80
+    l32i a14, a13, 80
+    # Find `INTLEVEL` (last 4 bits) from W1 PS register
+    movi a13, PS_INTLEVEL_MASK
+    and a12, a14, a13
+
     rsr  a13, PS
     movi a14, ~PS_INTLEVEL_MASK
     and  a13, a13, a14
+    # Restore same `INTLEVEL` as it was before the W1->W0 switch
+    or a13, a13, a12
     wsr  a13, PS
     isync
 
     call4 esp_tee_service_dispatcher
 
-    mov.n a2, a6    # Reurn status from TS
+# Return status from TS
+    mov.n a2, a6
     mov.n a3, a7
     mov.n a4, a8
     mov.n a5, a9
