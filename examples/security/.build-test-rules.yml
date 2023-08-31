@@ -15,3 +15,8 @@ examples/security/tee/tee_secure_enclave:
   enable:
     - if: IDF_TARGET == "esp32s3"
       reason: only supported with esp32s3 for now
+
+examples/security/tee/tee_secure_ota:
+  enable:
+    - if: IDF_TARGET == "esp32s3"
+      reason: only supported with esp32s3 for now

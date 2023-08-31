@@ -13,6 +13,10 @@
 #include "riscv/rv_utils.h"
 #endif
 
+#include "esp_rom_sys.h"
+#include "esp_tee_flash.h"
+#include "bootloader_utility_tee.h"
+
 /* Secure world memory map symbols. */
 extern uint32_t _tee_stack;
 extern uint32_t _tee_intr_stack_bottom;
@@ -62,10 +66,33 @@ static void tee_init_app_config(void)
 }
 
 /**
+ * @brief  Mark the current TEE image as valid and cancelling rollback
+ *
+ */
+void tee_mark_app_and_valid_cancel_rollback(void)
+{
+    esp_partition_info_t tee_ota_info;
+    int ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_OTA, NULL, &tee_ota_info);
+    if (ret != 0) {
+        ESP_LOGD(TAG, "No TEE OTA data partition found");
+        return;
+    }
+
+    const esp_partition_pos_t tee_ota_pos = tee_ota_info.pos;
+    esp_err_t err = bootloader_utility_tee_mark_app_valid_and_cancel_rollback(&tee_ota_pos);
+    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
+        ESP_LOGE(TAG, "Failed to cancel rollback (0x%08x)", err);
+        esp_rom_software_reset_system();
+    }
+
+    /* TODO: [IDF-8267] Wipe out the TEE passive partition once the TEE OTA rollback succeeds */
+}
+
+/**
  * @brief TEE initialization function called by bootloader at boot time.
  *        Performs secure world initialization before switching to non-secure world.
  */
-void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
+void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint8_t tee_boot_part)
 {
 
     /* Clear BSS */
@@ -115,8 +142,7 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
     esp_tee_chip_sec_init(ns_entry_addr);
 
     /* TEE Secure World heap initialization. */
-    int ret = tee_heap_register(((void *)&_tee_heap_start), TEE_HEAP_SIZE);
-    assert(ret == 0);
+    assert(tee_heap_register(((void *)&_tee_heap_start), TEE_HEAP_SIZE) == 0);
 
     /* NOTE: For setting the flash PMS regional boundaries (the start address and the total size),
      * we need to find the TEE partitions. The API `esp_tee_flash_find_partition` uses a
@@ -154,6 +180,16 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr)
 #endif
 
     ESP_LOGI(TAG, "New heap initialized - At %p | Size: %d B", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
+
+    /* NOTE: Setting up the permissible flash operation address range*/
+    assert(esp_tee_flash_setup_prot_ctx(tee_boot_part) == ESP_OK);
+
+    /* NOTE: As image rollback is mandatorily enabled for TEE OTA,
+     * the most optimum checkpoint to mark the current app valid and
+     * cancel rollback is right before the TEE ends and is about to
+     * pass control to the non-secure app (see below).
+     */
+    tee_mark_app_and_valid_cancel_rollback();
 
     /* Switch to non-secure world and launch App. */
     esp_tee_ns_app_entry(ns_entry_addr);
