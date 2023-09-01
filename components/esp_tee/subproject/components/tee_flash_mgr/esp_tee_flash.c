@@ -61,6 +61,20 @@ static __attribute__((unused)) const char *TAG = "esp_tee_flash";
 #define UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr)  (void)(dest_addr)
 #endif
 
+// Structure containing the valid flash address range for flash operations through TEE
+typedef struct {
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+    uint32_t flash_pms_a1_start_paddr;
+    uint32_t tee_active_start_paddr;
+    uint32_t tee_active_end_paddr;
+    uint32_t flash_pms_a1_end_paddr;
+#else
+    uint32_t reserved;
+#endif
+} tee_flash_protect_info_t;
+
+static tee_flash_protect_info_t tee_prot_ctx;
+
 // esp_tee can mmap only one partition at a time
 static bool is_tee_flash_mmapped;
 
@@ -124,6 +138,51 @@ static void setup_flash_config_for_rom_api(void)
 #if !CONFIG_ESPTOOLPY_OCT_FLASH
     esp_rom_spiflash_config_readmode(read_mode);
 #endif
+}
+
+/* TODO: [IDF-8268] As `esp_err.h` header is available
+ * in TEE, we can have service calls directly return the
+ * common ESP_ERR_X error codes for improving the error
+ * propagation and handling.
+ */
+static esp_err_t spi_to_esp_err(esp_rom_spiflash_result_t r)
+{
+    switch (r) {
+    case ESP_ROM_SPIFLASH_RESULT_OK:
+        return ESP_OK;
+    default:
+        return ESP_FAIL;
+    }
+}
+
+esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
+{
+    static bool is_first_call = true;
+
+    if (is_first_call) {
+#if CONFIG_IDF_TARGET_ESP32S3
+        /* Flash PMS Area 1 boundaries */
+        size_t flash_pms_a1_size;
+        permc_ll_flash_cache_get_split_line(PERMC_SPLIT_LINE_1, &tee_prot_ctx.flash_pms_a1_start_paddr, &flash_pms_a1_size);
+        tee_prot_ctx.flash_pms_a1_end_paddr = tee_prot_ctx.flash_pms_a1_start_paddr + (flash_pms_a1_size * FLASH_BLOCK_SIZE);
+
+        /* TEE active partition boundaries */
+        esp_partition_info_t tee_active_info = {};
+        if (esp_tee_flash_find_partition(PART_TYPE_TEE, tee_boot_part, NULL, &tee_active_info) != 0) {
+            ESP_LOGE(TAG, "Failed to find the current TEE partition info!");
+            return ESP_FAIL;
+        }
+
+        tee_prot_ctx.tee_active_start_paddr = tee_active_info.pos.offset;
+        tee_prot_ctx.tee_active_end_paddr = tee_active_info.pos.offset + tee_active_info.pos.size;
+#else
+    // To-be-implemented for C6
+    tee_prot_ctx.reserved = UINT32_MAX;
+#endif
+        is_first_call = false;
+    }
+
+    return ESP_OK;
 }
 
 uint32_t esp_tee_flash_mmap_get_free_pages(void)
@@ -243,11 +302,11 @@ int esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *labe
         if (partition_entry->partition.type == type && partition_entry->partition.subtype == subtype) {
             if (label == NULL || !memcmp(label, partition_entry->partition.label, strnlen(label, sizeof(partition_entry->partition.label)))) {
                 memcpy(dest_ptr, &partition_entry->partition, sizeof(esp_partition_info_t));
-                break;
+                return 0;
             }
         }
     }
-    return 0;
+    return -1;
 }
 
 static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t size)
@@ -284,79 +343,77 @@ static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t 
 }
 
 #if CONFIG_IDF_TARGET_ESP32S3
-static uint32_t flash_pms_area1_start_paddr = UINT32_MAX;
-static uint32_t flash_pms_area1_end_paddr = UINT32_MAX;
 
-static void get_flash_pms_area1_info(void)
-{
-    size_t flash_pms_area1_size = 0;
-    permc_ll_flash_cache_get_split_line(PERMC_SPLIT_LINE_1, &flash_pms_area1_start_paddr, &flash_pms_area1_size);
-    flash_pms_area1_end_paddr = flash_pms_area1_start_paddr + flash_pms_area1_size * FLASH_BLOCK_SIZE;
-}
-
-/* TODO: Unlock the flash region only if the dest_addr lies in a partition other than the current TEE partition */
 static void tee_flash_lock_reg_if_addr_in_prot_range(size_t dest_addr, bool lock)
 {
-    if (flash_pms_area1_start_paddr == UINT32_MAX || flash_pms_area1_end_paddr == UINT32_MAX) {
-        get_flash_pms_area1_info();
-    }
-
-    if (dest_addr >= flash_pms_area1_start_paddr && dest_addr < flash_pms_area1_end_paddr) {
-        if (lock) {
-            permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
-        } else {
-            permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
-        }
+    if (lock) {
+        permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
+    } else {
+        permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
     }
 }
 
+/* NOTE: Setting up one-time workaround for esp_rom_spiflash_read API */
 static int rom_spiflash_read_workaround(void)
 {
-    /* NOTE: Fetching the Flash PMS Area1 boundaries */
-    get_flash_pms_area1_info();
+    static bool is_first_call = true;
+    if (is_first_call) {
+        uint8_t buf[0x04] = {[0 ... 3] = 0xFF};
+        uint32_t wr_paddr = tee_prot_ctx.flash_pms_a1_end_paddr - sizeof(buf);
 
-    uint8_t buf[0x04] = {[0 ... 3] = 0xFF};
-    uint32_t wr_paddr = flash_pms_area1_end_paddr - sizeof(buf);
+        UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
 
-    UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
-    cache_hal_suspend(CACHE_TYPE_ALL);
-    int ret = esp_rom_spiflash_write(wr_paddr, (uint32_t *)buf, sizeof(buf));
-    cache_hal_resume(CACHE_TYPE_ALL);
-    LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
-    return ret;
+        cache_hal_suspend(CACHE_TYPE_ALL);
+        int ret = esp_rom_spiflash_write(wr_paddr, (uint32_t *)buf, sizeof(buf));
+        cache_hal_resume(CACHE_TYPE_ALL);
+
+        LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(wr_paddr);
+        is_first_call = false;
+        return ret;
+    }
+
+    return 0;
 }
 #endif
+
+static bool tee_addr_in_allowed_range(size_t dest_addr)
+{
+#if CONFIG_IDF_TARGET_ESP32S3
+    /* NOTE: Address lies in the flash PMS area 1 region but not in the active TEE partition */
+    return ((dest_addr >= tee_prot_ctx.flash_pms_a1_start_paddr) && (dest_addr < tee_prot_ctx.flash_pms_a1_end_paddr)) &&
+           ((dest_addr < tee_prot_ctx.tee_active_start_paddr) || dest_addr >= (tee_prot_ctx.tee_active_end_paddr));
+#else
+    return true;
+#endif
+}
 
 static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t size)
 {
-#if CONFIG_IDF_TARGET_ESP32S3
-    /* NOTE: Setting up one-time workaround for esp_rom_spiflash_read API */
-    static bool is_first_call = true;
-    if (is_first_call) {
-        rom_spiflash_read_workaround();
-        is_first_call = false;
-    }
-#endif
+    esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
+    rom_spiflash_read_workaround();
     setup_flash_config_for_rom_api();
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
 
     cache_hal_suspend(CACHE_TYPE_ALL);
-    int ret = esp_rom_spiflash_read(src_addr, (uint32_t *)dest, size);
+    rc = esp_rom_spiflash_read(src_addr, (uint32_t *)dest, size);
     cache_hal_resume(CACHE_TYPE_ALL);
 
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
 
-    return ret;
+    return spi_to_esp_err(rc);
 }
 
 int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decrypted)
 {
-    int ret = -1;
-
     if ((src_addr & 3) || (size & 3) || ((intptr_t)dest & 3)) {
         ESP_LOGE(TAG, "%s - src_addr / size / dest is not 4-byte aligned", __func__);
-        return ret;
+        return -1;
+    }
+
+    if (!tee_addr_in_allowed_range(src_addr)) {
+        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+        return -1;
     }
 
     if (read_decrypted) {
@@ -368,42 +425,51 @@ int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decry
 
 int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_encrypted)
 {
-    int ret = -1;
     size_t alignment = write_encrypted ? 32 : 4;
 
     if ((dest_addr % alignment != 0) || (size % alignment != 0)) {
         ESP_LOGE(TAG, "%s - dest_addr / size not %d-byte aligned", __func__, alignment);
-        return ret;
+        return -1;
     }
 
     if (((intptr_t)src % 4) != 0) {
         ESP_LOGE(TAG, "%s - src is not 4 byte aligned", __func__);
-        return ret;
+        return -1;
     }
+
+    if (!tee_addr_in_allowed_range(dest_addr)) {
+        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+        return -1;
+    }
+
+    esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
     setup_flash_config_for_rom_api();
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr);
 
     cache_hal_suspend(CACHE_TYPE_ALL);
     if (write_encrypted && !IS_ENCRYPTION_VIRTUAL) {
-        ret = esp_rom_spiflash_write_encrypted(dest_addr, src, size);
+        rc = esp_rom_spiflash_write_encrypted(dest_addr, src, size);
     } else {
-        ret = esp_rom_spiflash_write(dest_addr, src, size);
+        rc = esp_rom_spiflash_write(dest_addr, src, size);
     }
     cache_hal_resume(CACHE_TYPE_ALL);
 
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(dest_addr);
 
-    return ret;
+    return spi_to_esp_err(rc);
 }
 
 int esp_tee_flash_erase_range(size_t start_addr, size_t size)
 {
-    int ret = -1;
-
     if (start_addr % FLASH_SECTOR_SIZE != 0 || size % FLASH_SECTOR_SIZE != 0) {
         ESP_LOGE(TAG, "%s - start_addr / size is not sector-size aligned", __func__);
-        return ret;
+        return -1;
+    }
+
+    if (!tee_addr_in_allowed_range(start_addr)) {
+        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+        return -1;
     }
 
     size_t start = start_addr / FLASH_SECTOR_SIZE;
@@ -429,11 +495,7 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size)
 
     LOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(start_addr);
 
-    if (rc == ESP_ROM_SPIFLASH_RESULT_OK) {
-        ret = 0;
-    }
-
-    return ret;
+    return spi_to_esp_err(rc);
 }
 
 /* NOTE: Re-definition of weak symbols */
@@ -441,8 +503,12 @@ esp_err_t esp_tee_ota_utils_write_tee_otadata_sector(esp_tee_ota_select_entry_t 
 {
     esp_err_t err = ESP_FAIL;
 
-    int ret = -1;
-    ret = esp_tee_flash_erase_range(offset, FLASH_SECTOR_SIZE);
+    if (tee_otadata == NULL) {
+        err = ESP_ERR_INVALID_ARG;
+        goto exit;
+    }
+
+    int ret = esp_tee_flash_erase_range(offset, FLASH_SECTOR_SIZE);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to erase otadata sector");
         goto exit;
@@ -464,20 +530,22 @@ esp_err_t esp_tee_ota_utils_read_tee_otadata(const esp_partition_pos_t *tee_ota_
 {
     esp_err_t err = ESP_FAIL;
 
+    if (tee_ota_info == NULL || two_otadata == NULL) {
+        err = ESP_ERR_INVALID_ARG;
+        goto exit;
+    }
+
     if (tee_ota_info->offset == 0) {
         err = ESP_ERR_NOT_FOUND;
         goto exit;
     }
 
-    // partition table has TEE OTA data partition
     if (tee_ota_info->size < 2 * FLASH_SECTOR_SIZE) {
-        ESP_LOGE(TAG, "tee_ota_info partition size %"PRIu32" is too small (minimum %d bytes)", tee_ota_info->size, (2 * FLASH_SECTOR_SIZE));
         err = ESP_ERR_INVALID_SIZE;
-        goto exit; // can't proceed
+        goto exit;
     }
 
-    int ret = -1;
-    ret = esp_tee_flash_read(tee_ota_info->offset, &two_otadata[0], sizeof(esp_tee_ota_select_entry_t), true);
+    int ret = esp_tee_flash_read(tee_ota_info->offset, &two_otadata[0], sizeof(esp_tee_ota_select_entry_t), true);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to read first otadata sector");
         goto exit;

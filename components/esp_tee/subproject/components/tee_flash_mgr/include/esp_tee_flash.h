@@ -7,8 +7,18 @@
 #include <stdlib.h>
 #include <stddef.h>
 
+#include "esp_err.h"
 #include "esp_flash_partitions.h"
 #include "esp_image_format.h"
+
+/**
+ * @brief Setup the context holding the permissible address ranges for flash operations through TEE
+ *
+ * @param tee_boot_part Active TEE partition
+ *
+ * @return esp_err_t ESP_OK: no error; ESP_FAIL otherwise.
+ */
+esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part);
 
 /**
  * @brief Get number of free pages
