@@ -23,6 +23,7 @@
 #include "esp_tee_hmac.h"
 #include "esp_tee_random.h"
 #include "esp_tee_flash.h"
+#include "esp_tee_ota_ops.h"
 
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
 #if CONFIG_IDF_TARGET_ESP32S3
@@ -235,6 +236,21 @@ bool _ss_esp_flash_encryption_enabled(void)
         flash_crypt_cnt >>= 1;
     }
     return enabled;
+}
+
+int _ss_esp_tee_ota_begin(void)
+{
+    return esp_tee_ota_begin();
+}
+
+int _ss_esp_tee_ota_write(uint32_t rel_offset, void *data, size_t size)
+{
+    return esp_tee_ota_write(rel_offset, data, size);
+}
+
+int _ss_esp_tee_ota_end(void)
+{
+    return esp_tee_ota_end();
 }
 
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE

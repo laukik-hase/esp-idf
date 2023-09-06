@@ -24,3 +24,6 @@
 22          IDF         esp_flash_encryption_enabled               6
 23          IDF         esp_sha_512_t_init_hash                    6
 24          IDF         esp_rom_efuse_get_flash_gpio_info          6
+25          custom      esp_tee_ota_begin                          6
+26          custom      esp_tee_ota_write                          6
+27          custom      esp_tee_ota_end                            6

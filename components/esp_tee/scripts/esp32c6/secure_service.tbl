@@ -22,3 +22,6 @@
 20          IDF         efuse_hal_chip_revision                    6
 21          IDF         efuse_hal_get_disable_wafer_version_major  6
 22          IDF         esp_flash_encryption_enabled               6
+23          custom      esp_tee_ota_begin                          6
+24          custom      esp_tee_ota_write                          6
+25          custom      esp_tee_ota_end                            6
