@@ -24,9 +24,9 @@ int esp_aes_block_operation(int mode, const void *input, void *output);
 
 uint32_t tee_esp_efuse_reg_read(uint32_t reg);
 
-int esp_tee_test_store_prohibited(void);
+int esp_tee_test_store_prohibited(uint32_t type);
 int esp_tee_test_illegal_instr(void);
-int esp_tee_test_instr_fetch_prohibited(void);
+int esp_tee_test_instr_fetch_prohibited(uint32_t type);
 
 #ifdef __cplusplus
 }

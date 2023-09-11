@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -300,9 +300,9 @@ uint32_t _ss_tee_efuse_reg_read(uint32_t reg)
     return (*(volatile uint32_t *)(reg));
 }
 
-int _ss_esp_tee_test_store_prohibited(void)
+int _ss_esp_tee_test_store_prohibited(uint32_t type)
 {
-    return esp_tee_test_store_prohibited();
+    return esp_tee_test_store_prohibited(type);
 }
 
 int _ss_esp_tee_test_illegal_instr(void)
@@ -310,9 +310,9 @@ int _ss_esp_tee_test_illegal_instr(void)
     return esp_tee_test_illegal_instr();
 }
 
-int _ss_esp_tee_test_instr_fetch_prohibited(void)
+int _ss_esp_tee_test_instr_fetch_prohibited(uint32_t type)
 {
-    return esp_tee_test_instr_fetch_prohibited();
+    return esp_tee_test_instr_fetch_prohibited(type);
 }
 
 #endif
