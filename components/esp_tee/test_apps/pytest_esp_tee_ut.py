@@ -42,12 +42,3 @@ def test_esp_tee_secure_exceptions(dut: IdfDut) -> None:
         dut.write(f'"Test {rsn} from TEE"')
         dut.expect_exact('Secure exception occurred')
         dut.expect_exact(f"Guru Meditation Error: Core 0 panic'ed ({rsn})")
-
-
-@pytest.mark.esp32s3
-@pytest.mark.generic
-@pytest.mark.parametrize('config', ['flash_op'], indirect=True)
-def test_esp_tee_flash_read_write_erase(dut: IdfDut) -> None:
-    dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[flash]')
-    dut.expect_unity_test_output(timeout=120)

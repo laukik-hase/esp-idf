@@ -1,2 +1,0 @@
-# TEE: Flash operations' limitation
-CONFIG_FREERTOS_UNICORE=y

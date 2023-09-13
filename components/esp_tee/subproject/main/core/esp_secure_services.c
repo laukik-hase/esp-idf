@@ -237,31 +237,6 @@ bool _ss_esp_flash_encryption_enabled(void)
     return enabled;
 }
 
-int _ss_esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decrypted)
-{
-    return esp_tee_flash_read(src_addr, dest, size, read_decrypted);
-}
-
-int _ss_esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_encrypted)
-{
-    return esp_tee_flash_write(dest_addr, src, size, write_encrypted);
-}
-
-int _ss_esp_tee_flash_erase_range(size_t start_addr, size_t size)
-{
-    return esp_tee_flash_erase_range(start_addr, size);
-}
-
-int _ss_esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label, esp_partition_info_t *dest_ptr)
-{
-    return esp_tee_flash_find_partition(type, subtype, label, dest_ptr);
-}
-
-int _ss_esp_tee_flash_image_verify(esp_image_load_mode_t mode, const esp_partition_pos_t *part, esp_image_metadata_t *data)
-{
-    return esp_tee_flash_image_verify(mode, part, data);
-}
-
 #if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
 
 uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_add (uint32_t a, uint32_t b)
