@@ -64,7 +64,7 @@ IRAM_ATTR inline void esp_tee_ns_app_entry(uint32_t ns_entry_addr)
 {
 
     /* Switch HP_CPU to REE0 mode. */
-    apm_tee_hal_set_master_secure_mode(APM_LL_MASTER_HPCORE, APM_LL_SECURE_MODE_REE0);
+    apm_tee_hal_set_master_secure_mode(HP_APM_CTRL, APM_LL_MASTER_HPCORE, APM_LL_SECURE_MODE_REE0);
 
     /* Switch to non-secure world and launch App. */
     _m2u_switch(ns_entry_addr, 0);

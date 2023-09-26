@@ -7,10 +7,10 @@
 #include "hal/apm_hal.h"
 #include "soc/soc.h"
 
-apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
+/* HP APM Range and Filter configuration. */
+apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     /* Region0: DEBUG region access. (RWX) */
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 0,
         .regn_start_addr = SOC_DEBUG_LOW,
         .regn_end_addr   = SOC_DEBUG_HIGH,
@@ -19,7 +19,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region1: I-ROM region access. (RX)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 1,
         .regn_start_addr = SOC_IROM_MASK_LOW,
         .regn_end_addr   = SOC_IROM_MASK_HIGH,
@@ -28,7 +27,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region2: D-ROM region access. (R)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 2,
         .regn_start_addr = SOC_DROM_MASK_LOW,
         .regn_end_addr   = SOC_DROM_MASK_HIGH,
@@ -37,7 +35,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region3: I-Cache region access. (RX)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 3,
         .regn_start_addr = SOC_IROM_LOW,
         .regn_end_addr   = SOC_IROM_HIGH,
@@ -46,7 +43,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region4: D-Cache region access. (R)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 4,
         .regn_start_addr = SOC_DROM_LOW,
         .regn_end_addr   = SOC_DROM_HIGH,
@@ -55,7 +51,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region5: LP memory region access. (RWX)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 5,
         .regn_start_addr = SOC_RTC_IRAM_LOW,
         .regn_end_addr   = SOC_RTC_IRAM_HIGH,
@@ -64,7 +59,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region6: Peripherals region access. (RW)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 6,
         .regn_start_addr = SOC_PERIPHERAL_LOW,
         .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
@@ -73,7 +67,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region7: Peripherals region access. (RW)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 7,
         .regn_start_addr = DR_REG_IO_MUX_BASE,
         .regn_end_addr   = (DR_REG_TEE_BASE - 0x4),
@@ -82,7 +75,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region8: Peripherals region access. (RW)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 8,
         .regn_start_addr = DR_REG_MISC_BASE,
         .regn_end_addr   = (DR_REG_LP_TEE_BASE - 0x4),
@@ -91,7 +83,6 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
     /* Region9: Peripherals region access. (RW)*/
     {
-        .sec_mode = APM_LL_SECURE_MODE_REE0,
         .regn_num = 9,
         .regn_start_addr = DR_REG_OPT_DEBUG_BASE,
         .regn_end_addr   = 0x600D0000, //PWDET_CONF_REG,
@@ -100,13 +91,17 @@ apm_hp_hal_region_config_data_t hp_apm_pms_data[] = {
     },
 };
 
-apm_hp_secure_mode_config_t sec_mode_data = {
+/* HP APM configuration for the Masters. */
+apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data = {
+    .apm_ctrl   = HP_APM_CTRL,
+    .apm_m_cnt  = HP_APM_MAX_ACCESS_PATH,
     .sec_mode   = APM_LL_SECURE_MODE_REE0,
     .master_ids = 0xFFFFFFF7,
     .pms_data   = hp_apm_pms_data,
 };
 
 void esp_tee_apm_config() {
-    uint32_t regn_count = sizeof(hp_apm_pms_data)/sizeof(apm_hp_hal_region_config_data_t);
-    apm_hp_hal_master_sec_mode_config(&sec_mode_data, regn_count);
+
+    hp_apm_sec_mode_data.regn_count = sizeof(hp_apm_pms_data)/sizeof(apm_ctrl_region_config_data_t);
+    apm_hal_apm_ctrl_master_sec_mode_config(&hp_apm_sec_mode_data);
 }
