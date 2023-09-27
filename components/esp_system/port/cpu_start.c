@@ -502,7 +502,7 @@ void IRAM_ATTR call_start_cpu0(void)
 #endif
 #endif // !CONFIG_APP_BUILD_TYPE_PURE_RAM_APP
 
-#if !CONFIG_SECURE_ENABLE_TEE && !CONFIG_IDF_TARGET_ESP32C6
+#if !CONFIG_SECURE_ENABLE_TEE
     bootloader_init_mem();
 #endif
 

@@ -8,6 +8,8 @@
 #include "hal/apm_hal.h"
 #include "soc/soc.h"
 
+#define SRAM_IRAM_ORIG (SOC_IRAM_LOW + CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE)
+
 static const char *TAG = "esp_tee_apm";
 
 /*----------------HP APM Configuration-----------------------*/
@@ -67,7 +69,8 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     {
         .regn_num = 6,
         .regn_start_addr = SOC_PERIPHERAL_LOW,
-        .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
+//#TODO: IDF-8501 Enabling Crypto peripheral acess to REE for now.
+        .regn_end_addr   = 0x600D0000, //(DR_REG_AES_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
@@ -92,6 +95,14 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
         .regn_num = 9,
         .regn_start_addr = DR_REG_OPT_DEBUG_BASE,
         .regn_end_addr   = 0x600D0000, //PWDET_CONF_REG,
+        .regn_pms        = 0x6,
+        .filter_enable   = 1,
+    },
+    /* Region10: IRAM region access. (RW)*/
+    {
+        .regn_num = 10,
+        .regn_start_addr = SRAM_IRAM_ORIG,
+        .regn_end_addr   = SOC_IRAM_HIGH,
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
