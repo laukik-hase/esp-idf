@@ -542,7 +542,8 @@ void bootloader_utility_load_boot_image_from_deep_sleep(void)
 #endif
 
 #ifdef CONFIG_SECURE_ENABLE_TEE
-static esp_image_metadata_t tee_data;
+/* NOTE: Required by other sources for secure boot routine */
+esp_image_metadata_t tee_data;
 static uint8_t tee_boot_part = UINT8_MAX;
 
 void bootloader_utility_load_tee_image(const bootloader_state_t *bs)

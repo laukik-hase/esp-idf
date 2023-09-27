@@ -11,9 +11,10 @@
 
 #include "esp_log.h"
 #include "esp_err.h"
-#include "esp_image_format.h"
+#include "hal/efuse_hal.h"
 
 #include "spi_flash_mmap.h"
+#include "esp_image_format.h"
 #include "bootloader_utility_tee.h"
 
 #include "esp_tee.h"
@@ -32,7 +33,6 @@ typedef struct {
     esp_tee_ota_state_t tee_ota_state;
     esp_partition_pos_t tee_ota_data;
     esp_partition_info_t tee_next;
-    uint32_t curr_write_offset;
 } esp_tee_ota_handle_t;
 
 /* Global handle for managing TEE OTA */
@@ -90,7 +90,6 @@ esp_err_t esp_tee_ota_begin(void)
     }
 
     memcpy(&ota_handle.tee_next, &tee_next, sizeof(esp_partition_info_t));
-    ota_handle.curr_write_offset = ota_handle.tee_next.pos.offset;
     ota_handle.tee_ota_state = ESP_TEE_OTA_IN_PROGRESS;
 
     return ESP_OK;
@@ -113,13 +112,13 @@ esp_err_t esp_tee_ota_write(uint32_t rel_offset, const void *data, size_t size)
         return ESP_FAIL;
     }
 
-    int ret = esp_tee_flash_write(ota_handle.curr_write_offset, (void *)data, size, false);
+    bool write_encrypted = efuse_hal_flash_encryption_enabled();
+    int ret = esp_tee_flash_write(ota_handle.tee_next.pos.offset + rel_offset, (void *)data, size, write_encrypted);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to write partition!");
         return ESP_ERR_FLASH_OP_FAIL;
     }
 
-    ota_handle.curr_write_offset += size;
     return ESP_OK;
 }
 

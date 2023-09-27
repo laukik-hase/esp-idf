@@ -125,7 +125,7 @@ SECTIONS
     _tee_iram_start = .;
 
     *(.literal .text .iram1 .literal.* .text.* .iram1.*)
-    *(stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
+    *(.stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
 
     /* 16B padding for possible CPU prefetch and 256B alignment for PMS split lines for ESP32-S3 */
     . += CONFIG_SOC_MEMPROT_CPU_PREFETCH_PAD_SIZE;

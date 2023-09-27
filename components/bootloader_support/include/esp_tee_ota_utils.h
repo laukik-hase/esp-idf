@@ -22,7 +22,7 @@ extern "C" {
 typedef struct {
     uint32_t magic;          // A magic byte for otadata structure
     uint8_t version;         // OTA image version
-    uint8_t boot_partition;  // This is the default boot partition if try_partition is –1
+    uint8_t boot_partition;  // Default boot partition
     uint8_t ota_state;       // OTA_DATA states for checking operability of the app
     uint8_t reserved_1;      // Reserved field 1
     uint32_t reserved_2;     // Reserved field 2
