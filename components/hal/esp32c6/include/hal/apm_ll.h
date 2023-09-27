@@ -209,19 +209,11 @@ typedef struct {
  * @param sec_mode Secure mode
  */
 static inline void apm_tee_ll_set_master_secure_mode(apm_ll_apm_ctrl_t apm_ctrl, apm_ll_master_id_t master_id,
-<<<<<<< HEAD
                                                      apm_ll_secure_mode_t sec_mode)
 {
     if (apm_ctrl == HP_APM_CTRL) {
         REG_WRITE(TEE_LL_MODE_CTRL_REG(master_id), sec_mode);
     } else if ((apm_ctrl == LP_APM0_CTRL) || (apm_ctrl == LP_APM_CTRL)) {
-=======
-                                                    apm_ll_secure_mode_t sec_mode)
-{
-    if (apm_ctrl == HP_APM_CTRL) {
-        REG_WRITE(TEE_LL_MODE_CTRL_REG(master_id), sec_mode);
-    } else if((apm_ctrl == LP_APM0_CTRL) || (apm_ctrl == LP_APM_CTRL)) {
->>>>>>> d5058af208... esp_tee: esp32c6 LP CPU access and filter configuration.
         REG_WRITE(LP_TEE_M0_MODE_CTRL_REG, sec_mode);
     }
 }

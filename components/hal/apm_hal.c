@@ -108,7 +108,8 @@ void apm_hal_apm_ctrl_master_sec_mode_config(apm_ctrl_secure_mode_config_t *sec_
         sec_mode_data->pms_data[i].sec_mode = sec_mode_data->sec_mode;
         sec_mode_data->pms_data[i].apm_ctrl = sec_mode_data->apm_ctrl;
         apm_hal_apm_ctrl_region_config(&sec_mode_data->pms_data[i]);
-        apm_hal_apm_ctrl_region_filter_enable(sec_mode_data->pms_data[i].apm_ctrl, i,
+        apm_hal_apm_ctrl_region_filter_enable(sec_mode_data->pms_data[i].apm_ctrl,
+                                              sec_mode_data->pms_data[i].regn_num,
                                               sec_mode_data->pms_data[i].filter_enable);
     }
 

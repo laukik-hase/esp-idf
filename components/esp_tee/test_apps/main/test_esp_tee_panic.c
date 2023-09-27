@@ -34,52 +34,46 @@ TEST_CASE("Test PMS violation on core1", "[esp_tee][panic][pms_violation]")
 #endif
 
 /* ---------------------------------------------------- Basic Exceptions for TEE tests ---------------------------------------------------- */
-
+#if CONFIG_IDF_TARGET_ESP32C6 //TODO: IDF-8487: Does not work for ESP32S3.
 TEST_CASE("Test StoreProhibited from TEE: Reserved memory", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 0);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 0);
     TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
+#endif
 
 TEST_CASE("Test StoreProhibited from TEE: Text memory", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 1);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 1);
     TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
 
 TEST_CASE("Test StoreProhibited from TEE: Illegal memory", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 2);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 2);
     TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
 
 TEST_CASE("Test IllegalInstruction from TEE", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(1, SS_ESP_TEE_TEST_ILLEGAL_INSTR);
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_ILLEGAL_INSTR);
     TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
 
 TEST_CASE("Test InstrFetchProhibited from TEE: Stack memory", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 0);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 0);
     TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
 
 TEST_CASE("Test InstrFetchProhibited from TEE: Heap memory", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 1);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 1);
     TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }
 
 TEST_CASE("Test InstrFetchProhibited from TEE: Illegal memory", "[esp_tee][panic][exception]")
 {
-    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 2);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 2);
     TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 }

@@ -4,9 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "esp_tee.h"
+#include "esp_tee_int.h"
 #include "hal/apm_hal.h"
 #include "soc/soc.h"
 
+static const char *TAG = "esp_tee_apm";
 
 /*----------------HP APM Configuration-----------------------*/
 
@@ -100,7 +102,7 @@ apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data = {
     .apm_ctrl   = HP_APM_CTRL,
     .apm_m_cnt  = HP_APM_MAX_ACCESS_PATH,
     .sec_mode   = APM_LL_SECURE_MODE_REE0,
-    .master_ids = 0xFFFFFFF7,
+    .master_ids = 0xFFFFFFFE,
     .pms_data   = hp_apm_pms_data,
 };
 
@@ -164,17 +166,78 @@ apm_ctrl_secure_mode_config_t lp_apm_sec_mode_data = {
 
 /*---------------- TEE APM API-----------------------*/
 
+void esp_tee_apm_isr(void *arg) {
+    apm_ctrl_path_t *apm_excp_type = NULL;
+    apm_ctrl_exception_info_t excp_info;
+
+    apm_excp_type = (apm_ctrl_path_t *)arg;
+
+    excp_info.apm_path.apm_ctrl = apm_excp_type->apm_ctrl;
+    excp_info.apm_path.apm_m_path = apm_excp_type->apm_m_path;
+    apm_hal_apm_ctrl_get_exception_info(&excp_info);
+
+    /* Clear APM M path interrupt. */
+    apm_hal_apm_ctrl_exception_clear(apm_excp_type);
+
+    ESP_LOGI(TAG, "Secure APM interrupt.");
+    ESP_LOGD(TAG, "APM Ctrl : %d", excp_info.apm_path.apm_ctrl);
+    ESP_LOGD(TAG, "APM Path : %d", excp_info.apm_path.apm_m_path);
+    ESP_LOGD(TAG, "APM ID   : %d", excp_info.excp_id);
+    ESP_LOGD(TAG, "APM mode : %d", excp_info.excp_mode);
+    ESP_LOGD(TAG, "APM regne: %d", excp_info.excp_regn);
+    ESP_LOGD(TAG, "APM type : %d", excp_info.excp_type);
+    ESP_LOGD(TAG, "APM addre: 0x%x", excp_info.excp_addr);
+}
+
+void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data) {
+    struct vector_desc_t *apm_vd;
+    apm_ctrl_path_t *apm_excp_data;
+
+    for (int i = 0; i < sec_mode_data->apm_m_cnt; i++) {
+
+        apm_vd = calloc(1, sizeof(struct vector_desc_t *));
+        assert(apm_vd != NULL);
+        apm_excp_data = calloc(1, sizeof(apm_ctrl_path_t));
+        assert(apm_excp_data != NULL);
+
+        apm_excp_data->apm_ctrl = sec_mode_data->apm_ctrl;
+        apm_excp_data->apm_m_path = i;
+
+        apm_vd->source = apm_hal_apm_ctrl_get_int_src_num(apm_excp_data);
+        apm_vd->isr = esp_tee_apm_isr;
+        apm_vd->arg = (void *)apm_excp_data;
+        assert(apm_vd->source != -1);
+
+        /* Register interrupt handler with TEE. */
+        esp_tee_int_register((void *)&apm_vd);
+
+        /* Enable APM Ctrl intewrrupt for access path(M[0:n]) */
+        apm_hal_apm_ctrl_exception_clear(apm_excp_data);
+        apm_hal_apm_ctrl_interrupt_enable(apm_excp_data, true);
+    }
+
+}
+
 void esp_tee_apm_config() {
+
+    /* Disable all control filter first to have full access of address rage. */
+    apm_hal_apm_ctrl_filter_enable_all(false);
 
     /* LP APM0 configuration. */
     lp_apm0_sec_mode_data.regn_count = sizeof(lp_apm0_pms_data)/sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&lp_apm0_sec_mode_data);
+    /* LP APM0 interrupt configuration. */
+    esp_tee_apm_int_enable(&lp_apm0_sec_mode_data);
 
     /* HP APM configuration. */
     hp_apm_sec_mode_data.regn_count = sizeof(hp_apm_pms_data)/sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&hp_apm_sec_mode_data);
+    /* HP APM interrupt configuration. */
+    esp_tee_apm_int_enable(&hp_apm_sec_mode_data);
 
     /* LP APM configuration. */
     lp_apm_sec_mode_data.regn_count = sizeof(lp_apm_pms_data)/sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&lp_apm_sec_mode_data);
+    /* LP APM interrupt configuration. */
+    esp_tee_apm_int_enable(&lp_apm_sec_mode_data);
 }
