@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
+from enum import Enum
+
 import pytest
 from pytest_embedded_idf import IdfDut
 
@@ -19,9 +21,8 @@ SECURE_EXCEPTION_REASONS = [
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS, indirect=True)
 def test_esp_tee(dut: IdfDut) -> None:
-    dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[basic]')
-    dut.expect_unity_test_output(timeout=120)
+    # start test
+    dut.run_all_single_board_cases(group='[basic]', timeout=120)
 
 
 @pytest.mark.esp32s3
@@ -42,3 +43,139 @@ def test_esp_tee_secure_exceptions(dut: IdfDut) -> None:
         dut.write(f'"Test {rsn} from TEE"')
         dut.expect_exact('Secure exception occurred')
         dut.expect_exact(f"Guru Meditation Error: Core 0 panic'ed ({rsn})")
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_ota_negative(dut: IdfDut) -> None:
+    # start test
+    dut.run_all_single_board_cases(group='[negative_1]', timeout=120)
+    # erasing TEE otadata
+    dut.serial.erase_partition('tee_otadata')
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
+def test_esp_tee_ota_corrupted_img(dut: IdfDut) -> None:
+    # Flashing the TEE app to the non-secure app's passive partition
+    dut.serial.flash_with_test_tee_img()
+
+    # start test
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('"Test TEE OTA - Corrupted image"')
+    dut.expect_unity_test_output(timeout=120)
+
+    # erasing TEE otadata
+    dut.serial.erase_partition('tee_otadata')
+
+
+class TeeOtaStage(Enum):
+    PRE = 1
+    BEGIN = 2
+    REBOOT = 3
+
+
+def tee_ota_stage_checks(dut: IdfDut, stage: TeeOtaStage, offset: str) -> None:
+    if stage == TeeOtaStage.PRE:
+        dut.expect(f'Loaded TEE app from partition at offset {offset}', timeout=30)
+        dut.expect('Current image already has been marked VALID or its state is UNDEFINED!', timeout=30)
+    elif stage == TeeOtaStage.BEGIN:
+        dut.expect('Starting TEE OTA...', timeout=30)
+        dut.expect('Running partition - Subtype: 0x0', timeout=30)
+        dut.expect_exact(f'Next partition - Subtype: 0x1 (Offset: {offset})', timeout=30)
+    elif stage == TeeOtaStage.REBOOT:
+        dut.expect(f'Loaded TEE app from partition at offset {offset}', timeout=30)
+        dut.expect_exact('Press ENTER to see the list of tests')
+    else:
+        raise ValueError('Undefined stage!')
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
+def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
+    # Flashing the TEE app to the non-secure app's passive partition
+    dut.serial.flash_with_test_tee_img()
+
+    # pre-test checks
+    tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
+
+    # start test
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('"Test TEE OTA - Reboot without ending OTA"')
+
+    # OTA begin checks
+    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
+
+    # after reboot
+    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x10000')
+
+    # erasing TEE otadata
+    dut.serial.erase_partition('tee_otadata')
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
+def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
+    # Flashing the TEE app to the non-secure app's passive partition
+    dut.serial.flash_with_test_tee_img()
+
+    # pre-test checks
+    tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
+
+    # start test
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('[valid_img]')
+
+    # OTA begin checks
+    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
+    dut.expect('TEE OTA update successful!', timeout=30)
+
+    # after reboot 1
+    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x30000')
+
+    # resetting device to check for image validity
+    dut.serial.hard_reset()
+
+    # after reboot 2
+    dut.expect('TEE otadata - Current image state: VALID/UNDEFINED', timeout=30)
+    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x30000')
+
+    # erasing TEE otadata
+    dut.serial.erase_partition('tee_otadata')
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
+    # pre-test checks
+    tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
+
+    # start test
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('[rollback]')
+
+    # OTA begin checks
+    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
+    dut.expect('TEE OTA update successful!', timeout=30)
+
+    # after reboot 1
+    dut.expect('TEE otadata - Current image state: NEW', timeout=10)
+    dut.expect('Loaded TEE app from partition at offset 0x30000', timeout=10)
+    rst_rsn = dut.expect(r'rst:(0x[0-9A-Fa-f]+) \(([^)]+)\)', timeout=30).group(2).decode()
+    if rst_rsn != 'RTCWDT_RTC_RST':
+        raise RuntimeError('Incorrect reset reason observed after TEE image failure!')
+
+    # after rollback
+    dut.expect('TEE otadata - Current image state: PENDING_VERIFY', timeout=30)
+    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x10000')
+
+    # erasing TEE otadata
+    dut.serial.erase_partition('tee_otadata')
