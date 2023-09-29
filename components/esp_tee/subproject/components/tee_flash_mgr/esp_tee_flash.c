@@ -391,7 +391,9 @@ static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t siz
 {
     esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
+#if CONFIG_IDF_TARGET_ESP32S3
     rom_spiflash_read_workaround();
+#endif
     setup_flash_config_for_rom_api();
     UNLOCK_FLASH_REG_IF_ADDR_IN_PROT_RANGE(src_addr);
 

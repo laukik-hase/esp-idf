@@ -61,7 +61,8 @@ SECTIONS
    _tee_vec_end = ABSOLUTE(.);
 
    _tee_iram_start = ABSOLUTE(.);
-   *(.literal .text .literal.* .text.* .stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
+   *(.literal .text .iram1 .literal.* .text.* .iram1.*)
+   *(.stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
    _tee_iram_end = ABSOLUTE(.);
   } > iram_tee_seg
 
@@ -70,8 +71,8 @@ SECTIONS
     . = ALIGN (8);
     _tee_dram_start = ABSOLUTE(.);
     _tee_bss_start = ABSOLUTE(.);
-    *(.bss)
-    *(.bss.*)
+    *(.bss .bss.*)
+    *(.sbss .sbss.*)
     . = ALIGN (8);
     _tee_bss_end = ABSOLUTE(.);
   } > dram_tee_seg
@@ -79,16 +80,17 @@ SECTIONS
   .dram.tee.data :
   {
     _data_start = ABSOLUTE(.);
-    *(.data)
-    *(.data.*)
+    *(.data .data.*)
+    *(.sdata .sdata.*)
+    *(.dram1 .dram1.*)
     _data_end = ABSOLUTE(.);
    } > dram_tee_seg
 
   .dram.tee.rodata :
   {
     _rodata_start = ABSOLUTE(.);
-    *(.rodata)
-    *(.rodata.*)
+    *(.rodata .rodata.*)
+    *(.srodata .srodata.*)
     _rodata_end = ABSOLUTE(.);
     _tee_dram_end = ABSOLUTE(.);
   } > dram_tee_seg
