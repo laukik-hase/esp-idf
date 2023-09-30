@@ -27,3 +27,7 @@
 25          custom      esp_tee_ota_begin                          6
 26          custom      esp_tee_ota_write                          6
 27          custom      esp_tee_ota_end                            6
+28          custom      esp_secure_enclave_init                    0
+29          custom      esp_secure_enclave_gen_key                 0
+30          custom      esp_secure_enclave_get_signature           0
+31          custom      esp_secure_enclave_get_pubkey              0

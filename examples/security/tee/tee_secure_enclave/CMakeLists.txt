@@ -2,8 +2,8 @@
 # CMakeLists in this exact order for cmake to work correctly
 cmake_minimum_required(VERSION 3.16)
 
-include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+list(APPEND EXTRA_COMPONENT_DIRS $ENV{IDF_PATH}/components/esp_tee/subproject/components/secure_enclave)
 
-include(${CMAKE_CURRENT_LIST_DIR}/components/secure_enclave/tee_project.cmake)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 project(tee_secure_enclave)

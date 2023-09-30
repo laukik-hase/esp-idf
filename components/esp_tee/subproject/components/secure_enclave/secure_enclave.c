@@ -17,21 +17,20 @@
 #include <mbedtls/error.h>
 
 #include "esp_flash.h"
-#include "esp_rom_spiflash.h"
 #include "esp_efuse.h"
 #include "soc/efuse_reg.h"
 
 #include "esp_secure_enclave.h"
+#include "esp_tee_flash.h"
 #include "secure_service_num.h"
 #include "esp_rom_sys.h"
-#include "permc_ll.h"
+
+#define ALIGN_UP(num, align) (((num) + ((align) - 1)) & ~((align) - 1))
 
 #define _DEBUG                              0
-#define SECURE_ENCLAVE_OFFSET               0x30000             // Hardcoded. This should match with partition table entries
 #define SECURE_ENCLAVE_SIZE                 2048
+#define FLASH_SECTOR_SIZE                   4096
 #define GCM_KEY_SIZE_BITS                   256
-
-#define SCRATCH_OFFSET                      0x31000             // Hardcoded. This should match with partition table entries
 
 // Optimal IV length
 #define IV_LEN                              12
@@ -68,73 +67,11 @@ static uint8_t key[GCM_KEY_SIZE_BITS / 8];
 static uint8_t out_data[256];
 static uint8_t add_buf[16];
 static uint16_t add_buf_len = 16;
-
 static uint8_t flash_data[256];
 
+static esp_partition_pos_t part_pos;
+
 extern int esp_fill_random(void *buf, size_t len);
-extern void spi_common_set_dummy_output(esp_rom_spiflash_read_mode_t mode);
-extern void spi_dummy_len_fix(uint8_t spi, uint8_t freqdiv);
-
-/* This function should be called before calling esp_rom flash APIs.
- * It configures the flash parameters correctly as required by the ROM flash APIs
- */
-static void fix_rom_func(void)
-{
-    uint32_t freqdiv = 0;
-
-#if CONFIG_ESPTOOLPY_FLASHFREQ_80M && !CONFIG_ESPTOOLPY_OCT_FLASH
-    freqdiv = 1;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_80M && CONFIG_ESPTOOLPY_OCT_FLASH
-    freqdiv = 2;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_40M
-    freqdiv = 2;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_26M
-    freqdiv = 3;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_20M
-    freqdiv = 4;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_120M
-    freqdiv = 2;
-#endif
-
-#if CONFIG_IDF_TARGET_ESP32
-    uint32_t dummy_bit = 0;
-#if CONFIG_ESPTOOLPY_FLASHFREQ_80M
-    dummy_bit = ESP_ROM_SPIFLASH_DUMMY_LEN_PLUS_80M;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_40M
-    dummy_bit = ESP_ROM_SPIFLASH_DUMMY_LEN_PLUS_40M;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_26M
-    dummy_bit = ESP_ROM_SPIFLASH_DUMMY_LEN_PLUS_26M;
-#elif CONFIG_ESPTOOLPY_FLASHFREQ_20M
-    dummy_bit = ESP_ROM_SPIFLASH_DUMMY_LEN_PLUS_20M;
-#endif
-    g_rom_spiflash_dummy_len_plus[1] = dummy_bit;
-#else
-    spi_dummy_len_fix(1, freqdiv);
-#endif//CONFIG_IDF_TARGET_ESP32
-
-    esp_rom_spiflash_read_mode_t read_mode;
-#if CONFIG_ESPTOOLPY_FLASHMODE_QIO
-    read_mode = ESP_ROM_SPIFLASH_QIO_MODE;
-#elif CONFIG_ESPTOOLPY_FLASHMODE_QOUT
-    read_mode = ESP_ROM_SPIFLASH_QOUT_MODE;
-#elif CONFIG_ESPTOOLPY_FLASHMODE_DIO
-    read_mode = ESP_ROM_SPIFLASH_DIO_MODE;
-#elif CONFIG_ESPTOOLPY_FLASHMODE_DOUT
-    read_mode = ESP_ROM_SPIFLASH_DOUT_MODE;
-#elif CONFIG_ESPTOOLPY_FLASH_SAMPLE_MODE_STR
-    read_mode = ESP_ROM_SPIFLASH_OPI_STR_MODE;
-#elif CONFIG_ESPTOOLPY_FLASH_SAMPLE_MODE_DTR
-    read_mode = ESP_ROM_SPIFLASH_OPI_DTR_MODE;
-#endif
-
-#if !CONFIG_IDF_TARGET_ESP32S2 && !CONFIG_IDF_TARGET_ESP32
-    spi_common_set_dummy_output(read_mode);
-#endif //!CONFIG_IDF_TARGET_ESP32S2
-    esp_rom_spiflash_config_clk(freqdiv, 1);
-#if !CONFIG_ESPTOOLPY_OCT_FLASH
-    esp_rom_spiflash_config_readmode(read_mode);
-#endif
-}
 
 static void _get_aes_gcm_key(uint8_t *key_buf)
 {
@@ -195,8 +132,7 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
 
     uint32_t slot_offset = (sizeof(sec_enc_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
 
-    fix_rom_func();
-
+#if !CONFIG_FREERTOS_UNICORE
     uint32_t other_core = esp_cpu_get_core_id() ? 0 : 1;
 
     /* In dual core scenarios, the other core might be executing from flash through cache
@@ -210,18 +146,7 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
      * TODO: IDF-7587
      */
     esp_cpu_stall(other_core);
-
-    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
-
-    /* XXX: esp_rom_spiflash_read API reads all 0xFFs if esp_rom_spiflash_write is not called before.
-     *      So calling esp_rom_spiflash_write on a scratch partition to ensure that read API reads correct
-     *      data
-     */
-    ret = esp_rom_spiflash_write(SCRATCH_OFFSET, (uint32_t *)tmp_buf, 0x100);
-    if (ret != ESP_OK) {
-        esp_rom_printf("Error writing to scratch partition: %d\n", ret);
-        goto exit;
-    }
+#endif
 
     /* ROM flash APIs require the region to be erased before writing to it.
      * For that, we read the entire sector, make changes in read buffer, and then write
@@ -232,7 +157,7 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
      *
      * TODO: IDF-7586
      */
-    ret = esp_rom_spiflash_read(SECURE_ENCLAVE_OFFSET, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE);
+    ret = esp_tee_flash_read(part_pos.offset, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE, false);
     if (ret != ESP_OK) {
         esp_rom_printf("Error reading flash contents: %d\n", ret);
         goto exit;
@@ -241,18 +166,17 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
     memcpy(&tmp_buf[slot_offset], &metadata, sizeof(sec_enc_metadata_t));
     memcpy(&tmp_buf[slot_offset + sizeof(sec_enc_metadata_t)], out_data, len);
 
-    esp_rom_spiflash_erase_area(SECURE_ENCLAVE_OFFSET, SECURE_ENCLAVE_SIZE);
-
-    ret = esp_rom_spiflash_write(SECURE_ENCLAVE_OFFSET, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE);
+    ret = esp_tee_flash_erase_range(part_pos.offset, ALIGN_UP(SECURE_ENCLAVE_SIZE, FLASH_SECTOR_SIZE));
+    ret |= esp_tee_flash_write(part_pos.offset, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE, false);
     if (ret != ESP_OK) {
         esp_rom_printf("Error writing encrypted data: %d\n", ret);
         goto exit;
     }
 
-    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
-
 exit:
+#if !CONFIG_FREERTOS_UNICORE
     esp_cpu_unstall(other_core);
+#endif
     return ret;
 }
 
@@ -261,11 +185,10 @@ static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
     int ret;
     sec_enc_metadata_t metadata;
 
-    fix_rom_func();
-
-    uint32_t other_core = esp_cpu_get_core_id() ? 0 : 1;
-
     uint32_t slot_offset = (sizeof(sec_enc_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+
+#if !CONFIG_FREERTOS_UNICORE
+    uint32_t other_core = esp_cpu_get_core_id() ? 0 : 1;
 
     /* In dual core scenarios, the other core might be executing from flash through cache
      * while this core tries to write to flash, this can raise an exception.
@@ -278,20 +201,9 @@ static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
      * TODO: IDF-7587
      */
     esp_cpu_stall(other_core);
+#endif
 
-    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_ALL);
-
-    /* XXX: esp_rom_spiflash_read API reads all 0xFFs if esp_rom_spiflash_write is not called before.
-     *      So calling esp_rom_spiflash_write on a scratch partition to ensure that read API reads correct
-     *      data
-     */
-    ret = esp_rom_spiflash_write(SCRATCH_OFFSET, (uint32_t *)tmp_buf, 0x100);
-    if (ret != ESP_OK) {
-        esp_rom_printf("Error writing to scratch partition: %d\n", ret);
-        goto cleanup;
-    }
-
-    ret = esp_rom_spiflash_read(SECURE_ENCLAVE_OFFSET + slot_offset, (uint32_t *)&metadata, sizeof(sec_enc_metadata_t));
+    ret = esp_tee_flash_read(part_pos.offset + slot_offset, (uint32_t *)&metadata, sizeof(sec_enc_metadata_t), false);
     if (ret != ESP_OK) {
         esp_rom_printf("Error reading metadata: %d\n", ret);
         goto cleanup;
@@ -302,15 +214,15 @@ static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
         goto cleanup;
     }
 
-    ret = esp_rom_spiflash_read(SECURE_ENCLAVE_OFFSET + slot_offset + sizeof(sec_enc_metadata_t), (uint32_t *)flash_data, metadata.data_len);
+    ret = esp_tee_flash_read(part_pos.offset + slot_offset + sizeof(sec_enc_metadata_t), (uint32_t *)flash_data, metadata.data_len, false);
     if (ret != ESP_OK) {
         esp_rom_printf("Error reading data: %d\n", ret);
     }
 
-    permc_ll_flash_spi1_set_perm(PERMC_AREA_1, PERMC_ACCESS_NONE);
-
 cleanup:
+#if !CONFIG_FREERTOS_UNICORE
     esp_cpu_unstall(other_core);
+#endif
     if (ret != ESP_OK) {
         return -1;
     }
@@ -361,6 +273,14 @@ void _ss_esp_secure_enclave_init(void)
      * Ideally we should check for "secure_enclave" partition in partition table and do some integrity check
      */
    esp_rom_printf("[+] Initialize secure enclave\n");
+   esp_partition_info_t part_info = {};
+   int ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL, &part_info);
+   if (ret != 0) {
+       esp_rom_printf("Err: no secure enclave partition found %d\n", ret);
+   } else {
+       // Take backup of the partition for future usage
+       part_pos = part_info.pos;
+   }
 }
 
 static int rand_func(void *rng_state, unsigned char *output, size_t len)
