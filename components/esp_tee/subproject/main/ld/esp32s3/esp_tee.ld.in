@@ -191,6 +191,7 @@ SECTIONS
   .flash.rodata :
   {
     _tee_xip_data_start = ABSOLUTE(.);
+    *(.rodata_desc .rodata_desc.*)                /* Should be the first. TEE App version info. DO NOT PUT ANYTHING BEFORE IT! */
     *libmbedcrypto.a:*(.rodata .rodata.*)
     *(.rodata .rodata.*)
     _tee_xip_data_end = ABSOLUTE(.);

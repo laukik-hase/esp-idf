@@ -4,6 +4,11 @@ idf_build_get_property(arch IDF_TARGET_ARCH)
 set(srcs)
 set(include)
 
+# TODO: `esp_app_desc` containing the app info will be added for ESP32-C6 when OTA support is added
+if(CONFIG_IDF_TARGET_ESP32S3)
+    set(WITH_APP_IMAGE_INFO 1)
+endif()
+
 # Common core implementation for TEE
 set(srcs "core/esp_tee_init.c"
          "core/esp_tee_int.c"
@@ -77,6 +82,11 @@ if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
                      "test/esp_tee_test_panic.c")
 endif()
 
+# esp_app_desc_t configuration structure for TEE
+if(WITH_APP_IMAGE_INFO)
+    list(APPEND srcs "common/esp_app_desc_tee.c")
+endif()
+
 idf_component_register(SRCS "${srcs}"
                        INCLUDE_DIRS ${include})
 
@@ -87,3 +97,20 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "${EXTRA_LINK_FLAGS}")
 
 set_source_files_properties("core/esp_secure_services.c" PROPERTIES COMPILE_FLAGS -Wno-deprecated)
 include(${CMAKE_CURRENT_LIST_DIR}/ld/esp_tee_ld.cmake)
+
+# esp_app_desc_t configuration structure for TEE: Linking symbol and trimming project version and name
+if(WITH_APP_IMAGE_INFO)
+    target_link_libraries(${COMPONENT_LIB} PRIVATE "-u esp_app_desc_tee_include_impl")
+
+    # cut PROJECT_VER and PROJECT_NAME to required 32 characters.
+    idf_build_get_property(project_ver PROJECT_VER)
+    idf_build_get_property(project_name PROJECT_NAME)
+    string(SUBSTRING "${project_ver}" 0 31 PROJECT_VER_CUT)
+    string(SUBSTRING "${project_name}" 0 31 PROJECT_NAME_CUT)
+    message(STATUS "App \"${PROJECT_NAME_CUT}\" version: ${PROJECT_VER_CUT}")
+
+    set_source_files_properties(
+        SOURCE "common/esp_app_desc_tee.c"
+        PROPERTIES COMPILE_DEFINITIONS
+        "PROJECT_VER=\"${PROJECT_VER_CUT}\"; PROJECT_NAME=\"${PROJECT_NAME_CUT}\"")
+endif()

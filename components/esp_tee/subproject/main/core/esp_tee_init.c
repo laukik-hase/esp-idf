@@ -17,6 +17,11 @@
 #include "esp_tee_flash.h"
 #include "bootloader_utility_tee.h"
 
+#if __has_include("esp_app_desc.h")
+#define WITH_APP_IMAGE_INFO
+#include "esp_app_desc.h"
+#endif
+
 /* Secure world memory map symbols. */
 extern uint32_t _tee_stack;
 extern uint32_t _tee_intr_stack_bottom;
@@ -66,10 +71,36 @@ static void tee_init_app_config(void)
 }
 
 /**
+ * @brief Print the TEE application info
+ *
+ */
+static void tee_print_app_info(void)
+{
+#ifdef WITH_APP_IMAGE_INFO
+    const esp_app_desc_t *app_desc = esp_app_get_description();
+    ESP_LOGI(TAG, "TEE information:");
+    ESP_LOGI(TAG, "Project name:     %s", app_desc->project_name);
+    ESP_LOGI(TAG, "App version:      %s", app_desc->version);
+#ifdef CONFIG_BOOTLOADER_APP_SECURE_VERSION
+    ESP_LOGI(TAG, "Secure version:   %d", app_desc->secure_version);
+#endif
+    ESP_LOGI(TAG, "Compile time:     %s %s", app_desc->date, app_desc->time);
+
+    char buf[17];
+    /* NOTE: This below log produces a warning print from idf.py monitor
+     * as it tries to matches the SHA256 of the TEE binary with the non-secure's app
+     */
+    esp_app_get_elf_sha256(buf, sizeof(buf));
+    ESP_LOGI(TAG, "ELF file SHA256:  %s...", buf);
+    ESP_LOGI(TAG, "ESP-IDF:          %s", app_desc->idf_ver);
+#endif
+}
+
+/**
  * @brief  Mark the current TEE image as valid and cancelling rollback
  *
  */
-void tee_mark_app_and_valid_cancel_rollback(void)
+static void tee_mark_app_and_valid_cancel_rollback(void)
 {
     esp_partition_info_t tee_ota_info;
     int ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_OTA, NULL, &tee_ota_info);
@@ -183,6 +214,8 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint8_t tee
 
     /* NOTE: Setting up the permissible flash operation address range*/
     assert(esp_tee_flash_setup_prot_ctx(tee_boot_part) == ESP_OK);
+
+    tee_print_app_info();
 
     /* NOTE: As image rollback is mandatorily enabled for TEE OTA,
      * the most optimum checkpoint to mark the current app valid and
