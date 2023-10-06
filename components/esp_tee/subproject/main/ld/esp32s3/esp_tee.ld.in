@@ -50,7 +50,7 @@ ENTRY(esp_tee_init);
 MEMORY
 {
 /* IRAM Configuration */
-  iram_tee_seg (RWX) :                   org = SRAM_IRAM_TEE_ORG, len = CONFIG_SECURE_TEE_IRAM_SIZE
+  iram_tee_seg (RX) :                    org = SRAM_IRAM_TEE_ORG, len = CONFIG_SECURE_TEE_IRAM_SIZE
 
 /* DRAM Configuration */
   dram_tee_seg (RW)  :                   org = SRAM_DRAM_TEE_ORG, len = SRAM_DRAM_TEE_SIZE
@@ -89,7 +89,7 @@ SECTIONS
   } > flash_data_seg
 
   /* TEE segment */
-  .iram.tee :
+  .iram.tee.vectors :
   {
     . = ALIGN(4);
     _iram_tee_start = ABSOLUTE(.);
@@ -117,11 +117,15 @@ SECTIONS
     KEEP(*(.DoubleExceptionVector.text));
     . = 0x400;
     _invalid_pc_placeholder = ABSOLUTE(.);
-   *(.*Vector.literal)
+    *(.*Vector.literal)
 
     KEEP (*(.w0.entry))
     _tee_vec_end = .;
+  } > iram_tee_seg
 
+  .iram.tee.text :
+  {
+    /* Code marked as running out of IRAM */
     _tee_iram_start = .;
 
     *(.literal .text .iram1 .literal.* .text.* .iram1.*)

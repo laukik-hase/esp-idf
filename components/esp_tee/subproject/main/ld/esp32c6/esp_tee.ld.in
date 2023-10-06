@@ -8,11 +8,14 @@
 
 #define SRAM_IRAM_START            (0x40800000)
 #define SRAM_IRAM_TEE_ORG          (SRAM_IRAM_START)
-#define SRAM_DRAM_TEE_ORG          (SRAM_IRAM_START + CONFIG_SECURE_TEE_IRAM_SIZE)
+#define SRAM_DRAM_TEE_ORG          (SRAM_IRAM_START)
+
 #define SRAM_IRAM_ORG              (SRAM_IRAM_TEE_ORG + CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE)
 
 #define SRAM_DRAM_TEE_SIZE         (CONFIG_SECURE_TEE_DRAM_SIZE - CONFIG_SECURE_TEE_STACK_SIZE - CONFIG_SECURE_TEE_INTR_STACK_SIZE)
-#define SRAM_DRAM_TEE_END          (SRAM_DRAM_TEE_ORG + SRAM_DRAM_TEE_SIZE)
+#define SRAM_DRAM_TEE_END          (SRAM_DRAM_TEE_ORG + CONFIG_SECURE_TEE_IRAM_SIZE + SRAM_DRAM_TEE_SIZE)
+
+#define I_D_SRAM_TEE_SIZE          (CONFIG_SECURE_TEE_IRAM_SIZE + SRAM_DRAM_TEE_SIZE)
 
 /* TEE interrupt stack is placed at the end of the TEE DRAM segment.
  * The top of the TEE stack is before the end of interrupt stack
@@ -36,10 +39,10 @@ ENTRY(esp_tee_init);
 MEMORY
 {
 /* IRAM Configuration */
-  iram_tee_seg (RWX) :                   org = SRAM_IRAM_TEE_ORG, len = CONFIG_SECURE_TEE_IRAM_SIZE
+  iram_tee_seg (RX) :                    org = SRAM_IRAM_TEE_ORG, len = I_D_SRAM_TEE_SIZE
 
 /* DRAM Configuration */
-  dram_tee_seg (RW)  :                   org = SRAM_DRAM_TEE_ORG, len = SRAM_DRAM_TEE_SIZE
+  dram_tee_seg (RW)  :                   org = SRAM_DRAM_TEE_ORG, len = I_D_SRAM_TEE_SIZE
 
 /* TEE Stack Configuration */
   stack_tee_seg (RW)  :                  org = SRAM_STACK_TEE_ORG, len = CONFIG_SECURE_TEE_STACK_SIZE
@@ -50,21 +53,31 @@ MEMORY
 
 SECTIONS
 {
-  .iram.tee :
+  .iram.tee.text :
   {
-   . = ALIGN(4);
-   _tee_vec_start = ABSOLUTE(.);
-   ASSERT(ABSOLUTE(.) % 0x100 == 0, "vector address must be 256 byte aligned");
-   KEEP (*(.exception_vectors.text))
-   . = ALIGN(4);
-   _invalid_pc_placeholder = ABSOLUTE(.);
-   _tee_vec_end = ABSOLUTE(.);
+    . = ALIGN(4);
+    /* Vectors go to start of IRAM */
+    ASSERT(ABSOLUTE(.) % 0x100 == 0, "vector address must be 256 byte aligned");
+    _tee_vec_start = ABSOLUTE(.);
+    KEEP(*(.exception_vectors.text));
+    . = ALIGN(4);
+    _invalid_pc_placeholder = ABSOLUTE(.);
+    _tee_vec_end = ABSOLUTE(.);
 
-   _tee_iram_start = ABSOLUTE(.);
-   *(.literal .text .iram1 .literal.* .text.* .iram1.*)
-   *(.stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
-   _tee_iram_end = ABSOLUTE(.);
+    _tee_iram_start = ABSOLUTE(.);
+    *(.literal .text .iram1 .literal.* .text.* .iram1.*)
+    *(.stub .gnu.warning .gnu.linkonce.literal.* .gnu.linkonce.t.*.literal .gnu.linkonce.t.*)
+    _tee_iram_end = ABSOLUTE(.);
   } > iram_tee_seg
+
+  /**
+   * This section is required to skip .iram.tee_text area because iram_tee_seg and
+   * dram_tee_seg reflect the same address space on different buses.
+   */
+  .dram.tee_dummy (NOLOAD):
+  {
+    . = ORIGIN(dram_tee_seg) + CONFIG_SECURE_TEE_IRAM_SIZE;
+  } > dram_tee_seg
 
   .dram.tee.bss (NOLOAD) :
   {
@@ -83,6 +96,7 @@ SECTIONS
     *(.data .data.*)
     *(.sdata .sdata.*)
     *(.dram1 .dram1.*)
+    . = ALIGN(4);
     _data_end = ABSOLUTE(.);
    } > dram_tee_seg
 
