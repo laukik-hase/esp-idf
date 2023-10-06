@@ -111,12 +111,25 @@ static void tee_mark_app_and_valid_cancel_rollback(void)
 
     const esp_partition_pos_t tee_ota_pos = tee_ota_info.pos;
     esp_err_t err = bootloader_utility_tee_mark_app_valid_and_cancel_rollback(&tee_ota_pos);
-    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
+    if (err != ESP_OK) {
+        if (err == ESP_ERR_INVALID_STATE) {
+            /* NOTE: App already marked valid or is in undefined state */
+            return;
+        }
         ESP_LOGE(TAG, "Failed to cancel rollback (0x%08x)", err);
         esp_rom_software_reset_system();
     }
 
-    /* TODO: [IDF-8267] Wipe out the TEE passive partition once the TEE OTA rollback succeeds */
+    ESP_LOGW(TAG, "Rollback succeeded, erasing the passive TEE partition...");
+    uint8_t tee_next_part = bootloader_utility_tee_get_next_update_partition(&tee_ota_pos);
+    esp_partition_info_t tee_next_part_info;
+
+    ret = esp_tee_flash_find_partition(PART_TYPE_TEE, tee_next_part, NULL, &tee_next_part_info);
+    ret |= esp_tee_flash_erase_range(tee_next_part_info.pos.offset, tee_next_part_info.pos.size);
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to find/erase the passive TEE partition!");
+        return;
+    }
 }
 
 /**

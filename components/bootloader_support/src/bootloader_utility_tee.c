@@ -52,12 +52,8 @@ exit:
 
 esp_err_t esp_tee_ota_utils_read_tee_otadata(const esp_partition_pos_t *tee_ota_info, esp_tee_ota_select_entry_t *two_otadata)
 {
-    if (tee_ota_info == NULL || two_otadata == NULL) {
+    if (tee_ota_info == NULL || two_otadata == NULL || tee_ota_info->offset == 0) {
         return ESP_ERR_INVALID_ARG;
-    }
-
-    if (tee_ota_info->offset == 0) {
-        return ESP_ERR_NOT_FOUND;
     }
 
     if (tee_ota_info->size < 2 * FLASH_SECTOR_SIZE) {
@@ -261,17 +257,13 @@ esp_err_t bootloader_utility_tee_mark_app_valid_and_cancel_rollback(const esp_pa
 
     esp_err_t err = esp_tee_ota_utils_read_tee_otadata(tee_ota_info, two_otadata);
     if (err != ESP_OK) {
-        if (err == ESP_ERR_NOT_FOUND) {
-            ESP_LOGD(TAG, "No TEE otadata found!");
-        } else {
-            ESP_LOGE(TAG, "Failed to fetch TEE otadata!");
-        }
+        ESP_LOGE(TAG, "Failed to fetch TEE otadata!");
         return err;
     }
 
     if (two_otadata[0].ota_state == ESP_TEE_OTA_IMG_VALID || two_otadata[0].ota_state == ESP_TEE_OTA_IMG_UNDEFINED) {
         ESP_LOGD(TAG, "TEE otadata - Current image already has been marked VALID or its state is UNDEFINED!");
-        return ESP_OK;
+        return ESP_ERR_INVALID_STATE;
     }
 
     uint8_t tee_app_slot = bootloader_utility_tee_get_boot_partition(tee_ota_info);

@@ -43,6 +43,9 @@ class TEESerial(IdfSerial):
         self.app.flash_settings['encrypt'] = False
         self.flash()
 
+        # Erase the passive partition
+        self.erase_partition('ota_1')
+
         target = ParttoolTarget(self.esp_port)
         ota_1 = PartitionType('app', 'ota_1')
         ota_1_info = target.get_partition_info(ota_1)

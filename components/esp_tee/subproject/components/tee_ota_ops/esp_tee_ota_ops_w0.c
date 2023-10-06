@@ -112,6 +112,8 @@ esp_err_t esp_tee_ota_write(uint32_t rel_offset, const void *data, size_t size)
         return ESP_FAIL;
     }
 
+    ESP_LOGD(TAG, "Writing at offset: 0x%"PRIx32" | size: 0x%"PRIx32, rel_offset, size);
+
     bool write_encrypted = efuse_hal_flash_encryption_enabled();
     int ret = esp_tee_flash_write(ota_handle.tee_next.pos.offset + rel_offset, (void *)data, size, write_encrypted);
     if (ret != 0) {

@@ -22,7 +22,9 @@ SECURE_EXCEPTION_REASONS = [
 @pytest.mark.parametrize('config', CONFIGS, indirect=True)
 def test_esp_tee(dut: IdfDut) -> None:
     # start test
-    dut.run_all_single_board_cases(group='[basic]', timeout=120)
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('[basic]')
+    dut.expect_unity_test_output(timeout=120)
 
 
 @pytest.mark.esp32s3
@@ -50,7 +52,10 @@ def test_esp_tee_secure_exceptions(dut: IdfDut) -> None:
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 def test_esp_tee_ota_negative(dut: IdfDut) -> None:
     # start test
-    dut.run_all_single_board_cases(group='[negative_1]', timeout=120)
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('[negative_1]')
+    dut.expect_unity_test_output(timeout=120)
+
     # erasing TEE otadata
     dut.serial.erase_partition('tee_otadata')
 
@@ -154,7 +159,11 @@ def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
 @pytest.mark.esp32s3
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
+    # Flash image
+    dut.serial.flash()
+
     # pre-test checks
     tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
 

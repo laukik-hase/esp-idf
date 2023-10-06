@@ -114,8 +114,9 @@ TEST_CASE("Test TEE OTA - Corrupted image", "[esp_tee][ota][negative_2]")
     ESP_LOGI(TAG, "Total binary data written: %lu", curr_write_offset);
 
     /* Corrupting the image */
+    ESP_LOGI(TAG, "Corrupting the image at some offset...");
     uint32_t corrupt[8] = {[0 ... 7] = 0x0BADC0DE};
-    curr_write_offset -= (OTA_BUF_SIZE + sizeof(corrupt));
+    curr_write_offset -= (3 * OTA_BUF_SIZE + sizeof(corrupt));
     TEST_ESP_OK(esp_tee_ota_write(curr_write_offset, (const void *)corrupt, sizeof(corrupt)));
 
     TEST_ESP_ERR(ESP_ERR_IMAGE_INVALID, esp_tee_ota_end());
@@ -132,7 +133,6 @@ TEST_CASE("Test TEE OTA - Reboot without ending OTA", "[esp_tee][ota][negative_2
     esp_restart();
 }
 
-
 TEST_CASE("Test TEE OTA - Valid image", "[esp_tee][ota][valid_img]")
 {
     ESP_LOGI(TAG, "Starting TEE OTA...");
@@ -146,7 +146,6 @@ TEST_CASE("Test TEE OTA - Valid image", "[esp_tee][ota][valid_img]")
     ESP_LOGI(TAG, "Prepare to restart system!");
     esp_restart();
 }
-
 
 TEST_CASE("Test TEE OTA - Rollback", "[esp_tee][ota][rollback]")
 {
