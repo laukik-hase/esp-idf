@@ -43,7 +43,7 @@ static inline uint32_t esp_log_early_timestamp(void)
     return esp_cpu_get_cycle_count() / (esp_rom_get_cpu_ticks_per_us() * 1000);
 }
 
-void esp_log_buffer_hex_internal(const char *tag, const void *buffer, uint16_t buff_len);
+void esp_log_buffer_hex_internal(const char *tag, const void *buffer, uint16_t buff_len, uint16_t level);
 
 #if CONFIG_SECURE_TEE_DEBUG_MODE
 #define tee_printf esp_rom_printf
@@ -203,12 +203,13 @@ inline int tee_printf(const char *fmt, ...)
  * @param  tag      description tag
  * @param  buffer   Pointer to the buffer array
  * @param  buff_len length of buffer in bytes
+ * @param  level    logging level
  *
  */
-#define ESP_LOG_BUFFER_HEX( tag, buffer, buff_len ) \
+#define ESP_LOG_BUFFER_HEX_LEVEL( tag, buffer, buff_len, level ) \
     do { \
-        if ( ESP_LOG_LOCAL_LEVEL >= ESP_LOG_INFO ) { \
-            esp_log_buffer_hex_internal( tag, buffer, buff_len ); \
+        if ( ESP_LOG_LOCAL_LEVEL >= level ) { \
+            esp_log_buffer_hex_internal( tag, buffer, buff_len, level ); \
         } \
     } while(0)
 
