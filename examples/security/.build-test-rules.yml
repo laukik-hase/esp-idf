@@ -6,6 +6,11 @@ examples/security/flash_encryption:
       temporary: true
       reason: lack of runners
 
+examples/security/tee/tee_attestation:
+  enable:
+    - if: IDF_TARGET == "esp32s3"
+      reason: only supported with esp32s3 for now
+
 examples/security/tee/tee_basic:
   enable:
     - if: IDF_TARGET == "esp32s3"

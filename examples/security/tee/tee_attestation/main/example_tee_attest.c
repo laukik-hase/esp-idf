@@ -1,0 +1,44 @@
+/*
+ * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ *
+ * SPDX-License-Identifier: CC0-1.0
+ */
+#include <string.h>
+#include <inttypes.h>
+#include <errno.h>
+
+#include "esp_system.h"
+#include "esp_event.h"
+#include "esp_log.h"
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "esp_tee_attestation.h"
+
+static const char *TAG = "tee_attest";
+
+#define ESP_ATT_TK_MAX_SIZE      (1536)
+#define ESP_ATT_TK_PSA_CERT_REF  ("0716053550477-10100")
+
+static uint8_t token_buf[ESP_ATT_TK_MAX_SIZE] = {0};
+
+int example_tee_dump_attestation_info(int argc, char **argv)
+{
+    if (argc != 1) {
+        ESP_LOGE(TAG, "Incorrect number of arguments given!");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint32_t token_len = 0;
+    esp_err_t err = esp_tee_att_generate_token(0xA1B2C3D4, 0x0FACADE0, (const char *)ESP_ATT_TK_PSA_CERT_REF,
+                                               token_buf, sizeof(token_buf), &token_len);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    ESP_LOGI(TAG, "Attestation token - Length: %lu", token_len);
+    ESP_LOGI(TAG, "Attestation token - Data:\n'%.*s'", (int)token_len, token_buf);
+
+    return ESP_OK;
+}
