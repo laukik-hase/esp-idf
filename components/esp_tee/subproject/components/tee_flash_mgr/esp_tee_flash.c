@@ -84,6 +84,9 @@ static uint32_t current_mapped_size;
 // Current esp_tee mapping (ab)used for esp_tee_flash_read()
 static uint32_t current_read_mapping = UINT32_MAX;
 
+// Running non-secure app partition
+static esp_partition_info_t ns_running;
+
 // List storing all the partition table entries
 typedef struct _partition_list {
     SLIST_ENTRY(_partition_list) next;
@@ -187,7 +190,7 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
 
 uint32_t esp_tee_flash_mmap_get_free_pages(void)
 {
-    return MMAP_MMU_TEE_SIZE;
+    return (MMAP_MMU_TEE_SIZE / SPI_FLASH_MMU_PAGE_SIZE);
 }
 
 const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
@@ -307,6 +310,39 @@ int esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *labe
         }
     }
     return -1;
+}
+
+esp_err_t esp_tee_flash_get_part_info_for_addr(uint32_t paddr, esp_partition_info_t *part_info)
+{
+    if (part_info == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (get_partition_table() != 0) {
+        return ESP_FAIL;
+    }
+
+    partition_list_t *partition_entry;
+    SLIST_FOREACH(partition_entry, &partition_table_list, next) {
+        uint32_t start_addr = partition_entry->partition.pos.offset;
+        uint32_t end_addr = start_addr + partition_entry->partition.pos.size;
+        if (paddr >= start_addr && paddr < end_addr) {
+            memcpy(part_info, &partition_entry->partition, sizeof(esp_partition_info_t));
+            return ESP_OK;
+        }
+    }
+
+    return ESP_ERR_NOT_FOUND;
+}
+
+esp_err_t esp_tee_flash_set_running_ns_partition(uint32_t paddr)
+{
+    return esp_tee_flash_get_part_info_for_addr(paddr, &ns_running);
+}
+
+esp_partition_info_t *esp_tee_flash_get_running_ns_partition(void)
+{
+    return &ns_running;
 }
 
 static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t size)

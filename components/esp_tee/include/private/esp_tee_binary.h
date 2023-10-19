@@ -37,10 +37,11 @@ extern uint32_t _W0_NMIExceptionVector;
  * @brief TEE initialization function called by bootloader at boot time.
  *        Performs secure world initialization before switching to non-secure world.
  *
- * @param w1_entry_addr entry point to the App where TEE jump after completing secure initialization.
- * @param tee_boot_part partition subtype of the active TEE partition
+ * @param ns_entry_addr  entry point to the App where TEE jump after completing secure initialization
+ * @param ns_drom_addr   DROM address of the selected non-secure app for determining the running non-secure app partition
+ * @param tee_boot_part  partition subtype of the active TEE partition
  */
-void esp_tee_init(uint32_t w1_entry_addr, uint8_t tee_boot_part);
+void esp_tee_init(uint32_t ns_entry_addr, uint32_t ns_drom_addr, uint8_t tee_boot_part);
 
 /**
  * @brief Confgure World Controller to enable context switch between secure and non-secure world.

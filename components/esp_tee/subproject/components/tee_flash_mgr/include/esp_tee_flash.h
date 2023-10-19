@@ -67,6 +67,37 @@ void esp_tee_flash_munmap(const void *mapping);
 int esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label, esp_partition_info_t *dest_ptr);
 
 /**
+ * @brief Get the partition table entry of a partition to be found,
+ *        given an address present within its range
+ *
+ * @param paddr     Physical address
+ * @param part_info Pointer to where the the partition table entry of
+ *                  the found partition is to be copied
+ *
+ * @return esp_err_t ESP_OK: no error;
+ *                   ESP_ERR_NO_INVALID_ARG: part_info is NULL;
+ *                   ESP_ERR_NOT_FOUND: No partition found for the given paddr;
+ *                   ESP_FAIL otherwise.
+ */
+esp_err_t esp_tee_flash_get_part_info_for_addr(uint32_t paddr, esp_partition_info_t *part_info);
+
+/**
+ * @brief Set the running non-secure app partition as per the argument given by the bootloader
+ *
+ * @param paddr      Physical address within the running non-secure app partition's range
+ *
+ * @return esp_err_t ESP_OK: no error; otherwise refer esp_tee_flash_get_part_info_for_addr() error codes
+ */
+esp_err_t esp_tee_flash_set_running_ns_partition(uint32_t paddr);
+
+/**
+ * @brief Fetch the running non-secure app partition
+ *
+ * @return esp_partition_info_t*  Partition table entry for the running non-secure app partition
+ */
+esp_partition_info_t *esp_tee_flash_get_running_ns_partition(void);
+
+/**
  * @brief  Read data from Flash.
  *
  * @note If flash encryption is enabled, data on flash

@@ -1054,11 +1054,13 @@ static void set_cache_and_start_app(
      * This call will not return back. After TEE initialization,
      * it will switch to World1 and execute App image.
      */
-    typedef void (*esp_tee_init_t)(uint32_t, uint8_t) __attribute__((noreturn));
+    uint32_t ns_entry_addr = entry_addr;
+
+    typedef void (*esp_tee_init_t)(uint32_t, uint32_t, uint8_t) __attribute__((noreturn));
     esp_tee_init_t esp_tee_init = ((esp_tee_init_t) tee_data.image.entry_addr);
 
     ESP_LOGI(TAG, "Starting TEE, entry point is 0x%"PRIx32, (uint32_t)esp_tee_init);
-    (*esp_tee_init)(entry_addr, tee_boot_part);
+    (*esp_tee_init)(ns_entry_addr, drom_addr, tee_boot_part);
 #else
     typedef void (*entry_t)(void) __attribute__((noreturn));
     entry_t entry = ((entry_t) entry_addr);

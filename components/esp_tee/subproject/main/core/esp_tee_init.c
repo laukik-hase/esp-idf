@@ -46,6 +46,7 @@ static const char *TAG = "esp_tee_init";
 /**
  * @brief  Configure TEE binary addresses in interfcae object 'esp_tee_app_config',
  *         that the app will use to interface with TEE.
+ *
  */
 static void tee_init_app_config(void)
 {
@@ -132,13 +133,8 @@ static void tee_mark_app_and_valid_cancel_rollback(void)
     }
 }
 
-/**
- * @brief TEE initialization function called by bootloader at boot time.
- *        Performs secure world initialization before switching to non-secure world.
- */
-void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint8_t tee_boot_part)
+void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint32_t ns_drom_addr, uint8_t tee_boot_part)
 {
-
     /* Clear BSS */
     memset(&_tee_bss_start, 0, (&_tee_bss_end - &_tee_bss_start) * sizeof(_tee_bss_start));
 
@@ -196,7 +192,6 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint8_t tee
     /* SoC specific secure initialization. */
     esp_tee_chip_sec_init(ns_entry_addr);
 
-
     /* Switch back to bootloader stack. */
 #ifdef CONFIG_IDF_TARGET_ARCH_RISCV
     asm volatile("mv sp, %0" :: "r" (btld_sp));
@@ -226,8 +221,11 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint8_t tee
 
     ESP_LOGI(TAG, "New heap initialized - At %p | Size: %d B", ((void *)&_tee_heap_start), TEE_HEAP_SIZE);
 
-    /* NOTE: Setting up the permissible flash operation address range*/
+    /* Setting up the permissible flash operation address range */
     assert(esp_tee_flash_setup_prot_ctx(tee_boot_part) == ESP_OK);
+
+    /* Setting up the running non-secure app partition as per the address provided by the bootloader */
+    assert(esp_tee_flash_set_running_ns_partition(ns_drom_addr) == ESP_OK);
 
     tee_print_app_info();
 
