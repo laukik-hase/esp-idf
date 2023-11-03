@@ -10,10 +10,14 @@ CONFIGS = [
     'icache_32kb',
 ]
 
-SECURE_EXCEPTION_REASONS = [
-    'StoreProhibited',
-    'IllegalInstruction',
-    'InstrFetchProhibited',
+# NOTE: Tuple: (Case name, Type, Exception)
+EXC_GEN_CHECKS = [
+    # ('StoreProhibited', 'Reserved memory', 'StoreProhibited'), [NOTE: Test applicable only for ESP32-C6]
+    ('StoreProhibited', 'Text memory', 'Illegal IRAM access'),
+    ('StoreProhibited', 'Illegal memory', 'StoreProhibited'),
+    ('InstrFetchProhibited', 'Stack memory', 'InstructionFetchError'),
+    ('InstrFetchProhibited', 'Heap memory', 'InstructionFetchError'),
+    ('InstrFetchProhibited', 'Illegal memory', 'InstrFetchProhibited'),
 ]
 
 
@@ -33,18 +37,32 @@ def test_esp_tee(dut: IdfDut) -> None:
 def test_esp_tee_pms_violation(dut: IdfDut) -> None:
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[panic][pms_violation]')
-    dut.expect('Guru Meditation Error: Illegal IRAM access')
+    exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+    if exc != 'Illegal IRAM access':
+        raise RuntimeError('Incorrect exception received!')
 
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS, indirect=True)
-def test_esp_tee_secure_exceptions(dut: IdfDut) -> None:
-    for rsn in SECURE_EXCEPTION_REASONS:
+def test_esp_tee_exc_illegal_instruction(dut: IdfDut) -> None:
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write(f'"Test IllegalInstruction from TEE"')
+    exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+    if exc != 'IllegalInstruction':
+        raise RuntimeError('Incorrect exception received!')
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', CONFIGS, indirect=True)
+def test_esp_tee_exc_gen_check(dut: IdfDut) -> None:
+    for check in EXC_GEN_CHECKS:
         dut.expect_exact('Press ENTER to see the list of tests')
-        dut.write(f'"Test {rsn} from TEE"')
-        dut.expect_exact('Secure exception occurred')
-        dut.expect_exact(f"Guru Meditation Error: Core 0 panic'ed ({rsn})")
+        dut.write(f'"Test {check[0]} from TEE: {check[1]}"')
+        exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if exc != check[2]:
+            raise RuntimeError('Incorrect exception received!')
 
 
 @pytest.mark.esp32s3

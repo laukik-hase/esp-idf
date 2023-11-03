@@ -70,8 +70,10 @@ void esp_tee_isr(void *args)
 
     esp_tee_int_t intr = esp_tee_get_int_status(fault_core);
     tee_panic_print("\n=================================================\n");
-    tee_panic_print("Non-secure exception occurred on Core %d:\n", fault_core);
-    tee_panic_print("Guru Meditation Error: Illegal %s access: Fault addr: 0x%x\n", esp_tee_int_type_to_str(intr), esp_tee_get_fault_addr(fault_core, intr));
+    tee_panic_print("Non-secure exception occurred on Core %d\n", fault_core);
+    tee_panic_print("Guru Meditation Error: Core %d panic'ed (Illegal %s access). ", fault_core, esp_tee_int_type_to_str(intr));
+    tee_panic_print("Exception was unhandled.\n");
+    tee_panic_print("Fault addr: 0x%x\n", esp_tee_get_fault_addr(fault_core, intr));
     esp_tee_clear_and_reenable_int(fault_core, intr);
     tee_panic_print("=================================================\n");
     panic_print_registers((const void *)frame, fault_core);
