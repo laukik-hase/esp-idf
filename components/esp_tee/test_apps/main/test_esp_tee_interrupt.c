@@ -75,6 +75,7 @@ TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][basic]")
 
 }
 
+#if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)
 TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][basic]")
 {
     uint32_t val;
@@ -110,6 +111,7 @@ TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][basic]")
     /* CPU return from the secure world. Disabled the timer. */
     timer_test_deinit();
 }
+#endif
 
 TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[esp_tee][basic]")
 {

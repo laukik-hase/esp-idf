@@ -5,35 +5,49 @@ from enum import Enum
 import pytest
 from pytest_embedded_idf import IdfDut
 
-CONFIGS = [
-    'default',
-    'icache_32kb',
+CONFIGS_ESP32S3 = [
+    pytest.param('default_esp32s3', marks=[pytest.mark.esp32s3]),
+    pytest.param('icache_32kb_esp32s3', marks=[pytest.mark.esp32s3]),
 ]
 
-# NOTE: Tuple: (Case name, Type, Exception)
-EXC_GEN_CHECKS = [
-    # ('StoreProhibited', 'Reserved memory', 'StoreProhibited'), [NOTE: Test applicable only for ESP32-C6]
-    ('StoreProhibited', 'Text memory', 'Illegal IRAM access'),
-    ('StoreProhibited', 'Illegal memory', 'StoreProhibited'),
-    ('InstrFetchProhibited', 'Stack memory', 'InstructionFetchError'),
-    ('InstrFetchProhibited', 'Heap memory', 'InstructionFetchError'),
-    ('InstrFetchProhibited', 'Illegal memory', 'InstrFetchProhibited'),
+CONFIGS_ESP32C6 = [
+    pytest.param('default_esp32c6', marks=[pytest.mark.esp32c6]),
 ]
 
+EXC_GEN_CHECKS = {
+    'esp32s3': [
+        ('StoreProhibited', 'Text memory', 'Illegal IRAM access'),
+        ('StoreProhibited', 'Illegal memory', 'StoreProhibited'),
+        ('InstrFetchProhibited', 'Stack memory', 'InstructionFetchError'),
+        ('InstrFetchProhibited', 'Heap memory', 'InstructionFetchError'),
+        ('InstrFetchProhibited', 'Illegal memory', 'InstrFetchProhibited'),
+    ],
+    'esp32c6': [
+        ('StoreProhibited', 'Reserved memory', 'Store access fault'),
+        ('StoreProhibited', 'Text memory', 'Store access fault'),
+        ('StoreProhibited', 'Illegal memory', 'Store access fault'),
+        ('InstrFetchProhibited', 'Stack memory', 'Instruction access fault'),
+        ('InstrFetchProhibited', 'Heap memory', 'Instruction access fault'),
+        ('InstrFetchProhibited', 'Illegal memory', 'Instruction access fault'),
+    ],
+}
 
-@pytest.mark.esp32s3
+# ---------------- TEE default tests ----------------
+
+
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS, indirect=True)
+@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
 def test_esp_tee(dut: IdfDut) -> None:
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[basic]')
     dut.expect_unity_test_output(timeout=120)
 
+# ---------------- TEE Exceptions generation Tests ----------------
 
-@pytest.mark.esp32s3
+
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS, indirect=True)
+@pytest.mark.parametrize('config', CONFIGS_ESP32S3, indirect=True)
 def test_esp_tee_pms_violation(dut: IdfDut) -> None:
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[panic][pms_violation]')
@@ -42,32 +56,32 @@ def test_esp_tee_pms_violation(dut: IdfDut) -> None:
         raise RuntimeError('Incorrect exception received!')
 
 
-@pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS, indirect=True)
-def test_esp_tee_exc_illegal_instruction(dut: IdfDut) -> None:
+@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
+def test_esp_tee_exc_gen_check_1(dut: IdfDut) -> None:
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write(f'"Test IllegalInstruction from TEE"')
     exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
-    if exc != 'IllegalInstruction':
+    if exc not in ['IllegalInstruction', 'Illegal instruction']:
         raise RuntimeError('Incorrect exception received!')
 
 
-@pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS, indirect=True)
-def test_esp_tee_exc_gen_check(dut: IdfDut) -> None:
-    for check in EXC_GEN_CHECKS:
+@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
+def test_esp_tee_exc_gen_check_2(dut: IdfDut) -> None:
+    for check in EXC_GEN_CHECKS[dut.target]:
         dut.expect_exact('Press ENTER to see the list of tests')
         dut.write(f'"Test {check[0]} from TEE: {check[1]}"')
         exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
         if exc != check[2]:
             raise RuntimeError('Incorrect exception received!')
 
+# ---------------- TEE Local OTA tests ----------------
+
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
 def test_esp_tee_ota_negative(dut: IdfDut) -> None:
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
@@ -80,7 +94,7 @@ def test_esp_tee_ota_negative(dut: IdfDut) -> None:
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_corrupted_img(dut: IdfDut) -> None:
     # Flashing the TEE app to the non-secure app's passive partition
@@ -118,7 +132,7 @@ def tee_ota_stage_checks(dut: IdfDut, stage: TeeOtaStage, offset: str) -> None:
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
     # Flashing the TEE app to the non-secure app's passive partition
@@ -143,7 +157,7 @@ def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
     # Flashing the TEE app to the non-secure app's passive partition
@@ -176,7 +190,7 @@ def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
 
 @pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
     # Flash image
