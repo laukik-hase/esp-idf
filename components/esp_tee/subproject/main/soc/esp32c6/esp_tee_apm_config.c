@@ -177,7 +177,8 @@ apm_ctrl_secure_mode_config_t lp_apm_sec_mode_data = {
 
 /*---------------- TEE APM API-----------------------*/
 
-void esp_tee_apm_isr(void *arg) {
+void esp_tee_apm_isr(void *arg)
+{
     apm_ctrl_path_t *apm_excp_type = NULL;
     apm_ctrl_exception_info_t excp_info;
 
@@ -197,10 +198,11 @@ void esp_tee_apm_isr(void *arg) {
     ESP_LOGD(TAG, "APM mode : %d", excp_info.excp_mode);
     ESP_LOGD(TAG, "APM regne: %d", excp_info.excp_regn);
     ESP_LOGD(TAG, "APM type : %d", excp_info.excp_type);
-    ESP_LOGD(TAG, "APM addre: 0x%x", excp_info.excp_addr);
+    ESP_LOGD(TAG, "APM addr: 0x%x", excp_info.excp_addr);
 }
 
-void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data) {
+void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data)
+{
     struct vector_desc_t *apm_vd;
     apm_ctrl_path_t *apm_excp_data;
 
@@ -229,25 +231,26 @@ void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data) {
 
 }
 
-void esp_tee_apm_config() {
+void esp_tee_apm_config(void)
+{
 
     /* Disable all control filter first to have full access of address rage. */
     apm_hal_apm_ctrl_filter_enable_all(false);
 
     /* LP APM0 configuration. */
-    lp_apm0_sec_mode_data.regn_count = sizeof(lp_apm0_pms_data)/sizeof(apm_ctrl_region_config_data_t);
+    lp_apm0_sec_mode_data.regn_count = sizeof(lp_apm0_pms_data) / sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&lp_apm0_sec_mode_data);
     /* LP APM0 interrupt configuration. */
     esp_tee_apm_int_enable(&lp_apm0_sec_mode_data);
 
     /* HP APM configuration. */
-    hp_apm_sec_mode_data.regn_count = sizeof(hp_apm_pms_data)/sizeof(apm_ctrl_region_config_data_t);
+    hp_apm_sec_mode_data.regn_count = sizeof(hp_apm_pms_data) / sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&hp_apm_sec_mode_data);
     /* HP APM interrupt configuration. */
     esp_tee_apm_int_enable(&hp_apm_sec_mode_data);
 
     /* LP APM configuration. */
-    lp_apm_sec_mode_data.regn_count = sizeof(lp_apm_pms_data)/sizeof(apm_ctrl_region_config_data_t);
+    lp_apm_sec_mode_data.regn_count = sizeof(lp_apm_pms_data) / sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&lp_apm_sec_mode_data);
     /* LP APM interrupt configuration. */
     esp_tee_apm_int_enable(&lp_apm_sec_mode_data);
