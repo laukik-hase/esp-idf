@@ -69,8 +69,7 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     {
         .regn_num = 6,
         .regn_start_addr = SOC_PERIPHERAL_LOW,
-//#TODO: IDF-8501 Enabling Crypto peripheral acess to REE for now.
-        .regn_end_addr   = 0x600D0000, //(DR_REG_AES_BASE - 0x4),
+        .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
@@ -113,10 +112,33 @@ apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data = {
     .apm_ctrl   = HP_APM_CTRL,
     .apm_m_cnt  = HP_APM_MAX_ACCESS_PATH,
     .sec_mode   = APM_LL_SECURE_MODE_REE0,
-    .master_ids = 0xFFFFFFFE,
+    /* Except crypto DMA and HP CPU, all other masters will be switch to REE0 mode.*/
+    .master_ids = 0xFFBFFFFE,
     .pms_data   = hp_apm_pms_data,
 };
 
+/*----------------HP APM TEE Configuration-----------------------*/
+
+/* HP APM Range and Filter configuration. */
+apm_ctrl_region_config_data_t hp_apm_pms_data_tee[] = {
+    /* Region11: TEE All access enable. (RW)*/
+    {
+        .regn_num = 11,
+        .regn_start_addr = 0x0,
+        .regn_end_addr   = ~0x0,
+        .regn_pms        = 0x7,
+        .filter_enable   = 1,
+    },
+};
+
+apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data_tee = {
+    .apm_ctrl   = HP_APM_CTRL,
+    .apm_m_cnt  = HP_APM_MAX_ACCESS_PATH,
+    .sec_mode   = APM_LL_SECURE_MODE_TEE,
+    /* Crypto DMA will be switch to TEE mode. */
+    .master_ids = 0x400001,
+    .pms_data   = hp_apm_pms_data_tee,
+};
 
 /*----------------LP APM0 Configuration-----------------------*/
 
@@ -240,18 +262,31 @@ void esp_tee_apm_config(void)
     /* LP APM0 configuration. */
     lp_apm0_sec_mode_data.regn_count = sizeof(lp_apm0_pms_data) / sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&lp_apm0_sec_mode_data);
+
     /* LP APM0 interrupt configuration. */
     esp_tee_apm_int_enable(&lp_apm0_sec_mode_data);
 
-    /* HP APM configuration. */
-    hp_apm_sec_mode_data.regn_count = sizeof(hp_apm_pms_data) / sizeof(apm_ctrl_region_config_data_t);
-    apm_hal_apm_ctrl_master_sec_mode_config(&hp_apm_sec_mode_data);
-    /* HP APM interrupt configuration. */
-    esp_tee_apm_int_enable(&hp_apm_sec_mode_data);
+    ESP_LOGD(TAG, "LP APM0 configuration done!");
 
     /* LP APM configuration. */
     lp_apm_sec_mode_data.regn_count = sizeof(lp_apm_pms_data) / sizeof(apm_ctrl_region_config_data_t);
     apm_hal_apm_ctrl_master_sec_mode_config(&lp_apm_sec_mode_data);
     /* LP APM interrupt configuration. */
     esp_tee_apm_int_enable(&lp_apm_sec_mode_data);
+
+    ESP_LOGD(TAG, "LP APM configuration done!");
+
+    /* HP APM configuration. */
+    hp_apm_sec_mode_data_tee.regn_count = sizeof(hp_apm_pms_data_tee)/sizeof(apm_ctrl_region_config_data_t);
+    apm_hal_apm_ctrl_master_sec_mode_config(&hp_apm_sec_mode_data_tee);
+
+    ESP_LOGD(TAG, "HP APM TEE configuration done!");
+
+    /* HP APM TEE configuration. */
+    hp_apm_sec_mode_data.regn_count = sizeof(hp_apm_pms_data)/sizeof(apm_ctrl_region_config_data_t);
+    apm_hal_apm_ctrl_master_sec_mode_config(&hp_apm_sec_mode_data);
+    /* HP APM interrupt configuration. */
+    esp_tee_apm_int_enable(&hp_apm_sec_mode_data);
+
+    ESP_LOGD(TAG, "HP APM configuration done!");
 }

@@ -119,7 +119,7 @@ if(CONFIG_SECURE_ENABLE_TEE)
     # For TEE implementation, we don't wrap the APIs since the TEE would also internally use the same API and
     # it shouldn't route to secure service API.
     # Instead of wrapping, we append _ss_* to the API name and then it must be defined in esp_secure_services.c
-    if(NOT esp_tee_build AND NOT CONFIG_IDF_TARGET_ESP32C6)
+    if(NOT esp_tee_build)
         execute_process(COMMAND ${secure_service_wrap_sh}
             OUTPUT_VARIABLE wrap_list
             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
