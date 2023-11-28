@@ -5,7 +5,11 @@
  */
 #pragma once
 
+#ifdef CONFIG_IDF_TARGET_ESP32S3
 #define TEE_MAX_INTR_SOURCE 95
+#elif CONFIG_IDF_TARGET_ESP32C6
+#define TEE_MAX_INTR_SOURCE 77
+#endif
 
 #ifndef __ASSEMBLER__
 

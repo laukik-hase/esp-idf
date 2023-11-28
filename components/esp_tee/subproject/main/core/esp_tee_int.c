@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -134,20 +134,39 @@ int esp_tee_int_unregister(void *arg)
 }
 
 #ifdef CONFIG_IDF_TARGET_ESP32C6
+#define TEE_SECURE_INT_MASK_0  (0x304000)
+#define TEE_SECURE_INT_MASK_1  (0x800F8)
+#define TEE_SECURE_INT_MASK_2  (0x1E00)
+#define FIND_MSB_SET(n) (31 - __builtin_clz(n))
+
 /* called from vectors.S */
 void esp_tee_global_interrupt_handler(intptr_t sp, int mcause)
 {
-    uint32_t status, source = 0;
+    uint32_t status = 0, source = 0;
 
-    status = REG_READ(INTMTX_CORE0_INT_STATUS_REG_1_REG);
-    if (status) {
-        source = ETS_TG0_T0_LEVEL_INTR_SOURCE;
-    }
+    while(1) {
+        if ((status = TEE_SECURE_INT_MASK_0 &
+                      REG_READ(INTMTX_CORE0_INT_STATUS_REG_0_REG))) {
+            source = FIND_MSB_SET(status);
+        } else if ((status = TEE_SECURE_INT_MASK_1 &
+                             REG_READ(INTMTX_CORE0_INT_STATUS_REG_1_REG))) {
+            source = FIND_MSB_SET(status) + 32;
+        } else if ((status = TEE_SECURE_INT_MASK_2 &
+                         REG_READ(INTMTX_CORE0_INT_STATUS_REG_2_REG))) {
+            source = FIND_MSB_SET(status) + 64;
+        }
 
-    tee_handler_table_entry ih = tee_interrupt_table[source];
+        if (!status) {
+            break;
+        }
 
-    if (ih.handler) {
-        (*ih.handler)(ih.arg);
+        tee_handler_table_entry ih = tee_interrupt_table[source];
+
+        if (ih.handler) {
+            (*ih.handler)(ih.arg);
+        }
+
+        status = 0; source = 0;
     }
 }
 #endif
