@@ -20,7 +20,7 @@ list(APPEND EXTRA_COMPONENT_DIRS ${CUSTOM_SECURE_SERVICE_COMPONENT_DIR})
 set(ESP_TEE_BUILD 1)
 
 # TEE-specific components
-list(APPEND COMPONENTS tee_flash_mgr tee_hal tee_heap tee_ota_ops secure_enclave)
+list(APPEND COMPONENTS tee_flash_mgr tee_hal tee_heap tee_ota_ops secure_enclave attestation)
 
 # Include sdkconfig.h derived from the parent build.
 include_directories(${CONFIG_DIR})
@@ -41,14 +41,13 @@ endif()
 
 idf_build_set_property(__COMPONENT_REQUIRES_COMMON "${common_req}")
 idf_build_set_property(__OUTPUT_SDKCONFIG 0)
-
 # NOTE: Helps to analyse the components built for the TEE binary by CMake Graphviz
 idf_build_set_property(__BUILD_COMPONENT_DEPGRAPH_ENABLED 1)
-idf_build_set_property(COMPILE_DEFINITIONS "-DESP_TEE_BUILD=1" APPEND)
-idf_build_set_property(COMPILE_OPTIONS "-fno-stack-protector" APPEND)
-#idf_build_set_property(COMPILE_DEFINITIONS "-DMBEDTLS_CONFIG_FILE=\"mbedtls/esp_config.h\"" APPEND)
 
 project(esp_tee)
+
+idf_build_set_property(COMPILE_DEFINITIONS "-DESP_TEE_BUILD=1" APPEND)
+idf_build_set_property(COMPILE_OPTIONS "-fno-stack-protector" APPEND)
 
 if(CONFIG_SECURE_BOOT_V2_ENABLED)
     if(CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES)

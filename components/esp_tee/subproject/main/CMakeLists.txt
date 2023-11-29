@@ -40,6 +40,10 @@ endif()
 # Log module
 list(APPEND srcs "common/esp_log.c")
 
+# printf module
+list(APPEND srcs "common/printf/printf.c")
+list(APPEND include "common/printf")
+
 # Panic handler implementation for TEE
 list(APPEND srcs "common/panic/esp_tee_panic.c")
 
@@ -47,18 +51,6 @@ if(CONFIG_IDF_TARGET_ARCH_XTENSA)
     list(APPEND srcs "common/panic/panic_helper_xtensa.c")
 elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
     list(APPEND srcs "common/panic/panic_helper_riscv.c")
-endif()
-
-# Sources and headers shared with IDF
-list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"
-                 "$ENV{IDF_PATH}/components/hal/sha_hal.c"
-                 "$ENV{IDF_PATH}/components/soc/dport_access_common.c"
-                 "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c"
-                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_api.c"
-                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_utility.c")
-
-if(CONFIG_IDF_TARGET_ESP32C6)
-    list(APPEND srcs "$ENV{IDF_PATH}/components/hal/apm_hal.c")
 endif()
 
 # Supported crypto module
@@ -75,10 +67,23 @@ list(APPEND srcs "common/timer/esp_tee_secure_timer.c")
 # Helper source files for example and component tests
 list(APPEND srcs "example/esp_tee_example.c")
 
-set(include "include"
-            "common"
-            "$ENV{IDF_PATH}/components/efuse/private_include/."
-            "$ENV{IDF_PATH}/components/efuse/${target}/private_include/.")
+list(APPEND include "include"
+                    "common")
+
+# Sources and headers shared with IDF
+list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"
+                 "$ENV{IDF_PATH}/components/hal/sha_hal.c"
+                 "$ENV{IDF_PATH}/components/soc/dport_access_common.c"
+                 "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c"
+                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_api.c"
+                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_utility.c")
+
+list(APPEND include "$ENV{IDF_PATH}/components/efuse/private_include/."
+                    "$ENV{IDF_PATH}/components/efuse/${target}/private_include/.")
+
+if(CONFIG_IDF_TARGET_ESP32C6)
+    list(APPEND srcs "$ENV{IDF_PATH}/components/hal/apm_hal.c")
+endif()
 
 if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
     list(APPEND srcs "test/esp_tee_test_app.c"
@@ -92,12 +97,17 @@ if(WITH_APP_IMAGE_INFO)
     list(APPEND srcs "common/esp_app_desc_tee.c")
 endif()
 
-idf_component_register(SRCS "${srcs}"
+idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS ${include})
 
-set(EXTRA_LINK_FLAGS)
+target_compile_options(${COMPONENT_LIB} PRIVATE "-DPRINTF_DISABLE_SUPPORT_FLOAT=1"
+                                                "-DPRINTF_DISABLE_SUPPORT_EXPONENTIAL=1"
+                                                "-DPRINTF_DISABLE_SUPPORT_LONG_LONG=1"
+                                                "-DPRINTF_DISABLE_SUPPORT_PTRDIFF_T=1")
+set(EXTRA_LINK_FLAGS "-nostdlib")
+list(APPEND EXTRA_LINK_FLAGS "-u sprintf_ -u snprintf_")
+list(APPEND EXTRA_LINK_FLAGS "-Wl,--defsym=sprintf=sprintf_ -Wl,--defsym=snprintf=snprintf_")
 
-list(APPEND EXTRA_LINK_FLAGS "-nostdlib")
 target_link_libraries(${COMPONENT_LIB} INTERFACE "${EXTRA_LINK_FLAGS}")
 
 set_source_files_properties("core/esp_secure_services.c" PROPERTIES COMPILE_FLAGS -Wno-deprecated)

@@ -74,6 +74,9 @@ SECTIONS
   {
     _tee_xip_text_start = ABSOLUTE(.);
     *libmbedcrypto.a:*(.literal .text .literal.* .text.*)
+    *libattestation.a:*(.literal .text .literal.* .text.*)
+    *json_generator.a:*(.literal .text .literal.* .text.*)
+    *libmain.a:printf.*(.literal .text .literal.* .text.*)
     _tee_xip_text_end = ABSOLUTE(.);
     _tee_xip_end = ABSOLUTE(.);
    } > flash_text_seg
@@ -198,6 +201,9 @@ SECTIONS
     _tee_xip_data_start = ABSOLUTE(.);
     *(.rodata_desc .rodata_desc.*)                /* Should be the first. TEE App version info. DO NOT PUT ANYTHING BEFORE IT! */
     *libmbedcrypto.a:*(.rodata .rodata.*)
+    *libattestation.a:*(.rodata .rodata.*)
+    *json_generator.a:*(.rodata .rodata.*)
+    *libmain.a:printf.*(.rodata .rodata.*)
     *(.rodata .rodata.*)
     _tee_xip_data_end = ABSOLUTE(.);
    } > flash_data_seg

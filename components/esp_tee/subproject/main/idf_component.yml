@@ -1,0 +1,2 @@
+dependencies:
+  espressif/json_generator: "^1.1.1"

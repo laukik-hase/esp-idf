@@ -543,7 +543,8 @@ components/esp_system/ubsan.c
 components/esp_tee/subproject/components/tee_heap/tlsf/tlsf.c
 components/esp_tee/subproject/components/tee_heap/tlsf/tlsf.h
 components/esp_tee/subproject/components/tee_heap/tlsf/tlsf_block_functions.h
-components/esp_tee/subproject/components/tee_heap/tlsf/tlsf_common.h
+components/esp_tee/subproject/main/common/printf/printf.c
+components/esp_tee/subproject/main/common/printf/printf.h
 components/esp_wifi/include/esp_private/esp_wifi_types_private.h
 components/esp_wifi/include/esp_private/wifi_types.h
 components/esp_wifi/src/lib_printf.c
