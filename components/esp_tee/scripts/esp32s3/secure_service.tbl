@@ -32,3 +32,4 @@
 30          custom      esp_secure_enclave_get_signature           0
 31          custom      esp_secure_enclave_get_pubkey              0
 32          custom      esp_secure_enclave_is_slot_empty           6
+33          custom      esp_tee_att_generate_token                 6

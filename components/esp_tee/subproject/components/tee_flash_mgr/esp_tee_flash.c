@@ -266,13 +266,13 @@ static int get_partition_table(void)
     if (SLIST_EMPTY(&partition_table_list)) {
         const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
         if (partition_table == NULL) {
-            ESP_LOGE(TAG, "%s - esp_tee_flash_mmap failed!", __func__);
+            ESP_LOGE(TAG, "esp_tee_flash_mmap failed!");
             return -1;
         }
 
         int num_partitions = 0;
         if (esp_partition_table_verify(partition_table, false, &num_partitions) != 0) {
-            ESP_LOGE(TAG, "%s - partition table verification failed!", __func__);
+            ESP_LOGE(TAG, "Partition table verification failed!");
             return -1;
         }
 
@@ -449,10 +449,11 @@ int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decry
         return -1;
     }
 
-    if (!tee_addr_in_allowed_range(src_addr)) {
-        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
-        return -1;
-    }
+    /* TODO: For attestation, we will need to read a part of the active TEE partition (the image header) */
+    // if (!tee_addr_in_allowed_range(src_addr)) {
+    //     ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+    //     return -1;
+    // }
 
     if (read_decrypted) {
         return esp_tee_flash_read_allow_decrypt(src_addr, dest, size);

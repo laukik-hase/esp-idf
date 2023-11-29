@@ -20,7 +20,12 @@ list(APPEND EXTRA_COMPONENT_DIRS ${CUSTOM_SECURE_SERVICE_COMPONENT_DIR})
 set(ESP_TEE_BUILD 1)
 
 # TEE-specific components
-list(APPEND COMPONENTS tee_flash_mgr tee_hal tee_heap tee_ota_ops secure_enclave attestation)
+list(APPEND COMPONENTS tee_flash_mgr tee_hal tee_heap tee_ota_ops secure_enclave)
+
+# NOTE: Attestation supported only for ESP32-S3
+if(IDF_TARGET STREQUAL "esp32s3")
+    list(APPEND COMPONENTS attestation)
+endif()
 
 # Include sdkconfig.h derived from the parent build.
 include_directories(${CONFIG_DIR})
