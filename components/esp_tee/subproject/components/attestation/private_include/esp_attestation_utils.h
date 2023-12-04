@@ -26,6 +26,12 @@ extern "C" {
 #define MAX_ECDSA_KEY_LEN  (32)
 #define MAX_ECDSA_SIG_LEN  (64)
 
+#if ESP_TEE_BUILD
+#define ESP_ATT_TK_KEY_ID  (CONFIG_SECURE_TEE_ATT_KEY_SLOT_ID)
+#else
+#define ESP_ATT_TK_KEY_ID  (-1)
+#endif
+
 typedef struct {
     uint32_t curve;
     uint8_t pvt_key[MAX_ECDSA_KEY_LEN];
@@ -33,45 +39,18 @@ typedef struct {
     uint8_t pub_key_y[MAX_ECDSA_KEY_LEN];
 } __attribute__((aligned(4))) __attribute__((__packed__)) esp_att_ecdsa_keypair_t;
 
-/**
- * @brief
- *
- * @param fw_type
- * @param pos
- *
- * @return esp_err_t
- */
-esp_err_t esp_att_utils_get_active_part_pos(esp_att_part_type_t part_type, esp_partition_pos_t *active_pos);
 
 /**
  * @brief
  *
- * @param pos
- * @param chip_rev
+ * @param hexbuf
+ * @param hexbuf_sz
+ * @param hexstr
+ * @param hexstr_len
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_get_fw_chip_rev(const esp_partition_pos_t *pos, esp_att_part_chip_rev_t *chip_rev);
-
-/**
- * @brief
- *
- * @param pos
- * @param app_desc
- *
- * @return esp_err_t
- */
-esp_err_t esp_att_utils_get_part_app_desc(const esp_partition_pos_t *pos, esp_app_desc_t *app_desc);
-
-/**
- * @brief
- *
- * @param pos
- * @param fw_digest
- *
- * @return esp_err_t
- */
-esp_err_t esp_att_utils_get_part_digest(const esp_partition_pos_t *pos, esp_att_part_digest_info_t *part_digest);
+esp_err_t esp_att_utils_hexbuf_to_hexstr(const void *hexbuf, size_t hexbuf_sz, char *hexstr, size_t hexstr_len);
 
 /**
  * @brief
@@ -105,20 +84,52 @@ esp_err_t esp_att_utils_get_tee_claim_data(esp_att_part_metadata_t *tee_metadata
  *
  * @param tk_hdr
  * @param header_json
+ * @param len
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_header_to_json(const esp_att_token_hdr_t *tk_hdr, char **header_json);
+esp_err_t esp_att_utils_header_to_json(const esp_att_token_hdr_t *tk_hdr, char **header_json, int *len);
+
+struct esp_att_sw_claim_list {
+    struct _esp_att_sw_claim_list *slh_first;
+};
 
 /**
  * @brief
  *
- * @param metadata
- * @param claim_json
+ * @param head
+ * @param nonce
+ * @param client_id
+ * @param eat_json
+ * @param len
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_metadata_to_json(const esp_att_part_metadata_t *metadata, char **claim_json);
+esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, uint32_t nonce, uint32_t client_id, char **eat_json, int *len);
+
+/**
+ * @brief
+ *
+ * @param keypair
+ * @param pubkey_json
+ * @param len
+ *
+ * @return esp_err_t
+ */
+esp_err_t esp_att_utils_pubkey_to_json(const esp_att_ecdsa_keypair_t *keypair, char **pubkey_json, int *len);
+
+/**
+ * @brief
+ *
+ * @param keypair
+ * @param digest
+ * @param digest_len
+ * @param sign_json
+ * @param len
+ *
+ * @return esp_err_t
+ */
+esp_err_t esp_att_utils_sign_to_json(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t digest_len, char **sign_json, int *len);
 
 /**
  * @brief
@@ -141,7 +152,7 @@ esp_err_t esp_att_utils_ecdsa_gen_keypair_secp256r1(esp_att_ecdsa_keypair_t *key
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_ecdsa_get_sign(esp_att_ecdsa_keypair_t *keypair, uint8_t *data, size_t len, char **sign_r_hexstr, char **sign_s_hexstr);
+esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, uint8_t *data, size_t len, char **sign_r_hexstr, char **sign_s_hexstr);
 
 /**
  * @brief
@@ -152,7 +163,7 @@ esp_err_t esp_att_utils_ecdsa_get_sign(esp_att_ecdsa_keypair_t *keypair, uint8_t
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_ecdsa_get_pubkey(esp_att_ecdsa_keypair_t *keypair, char **pubkey_x_hexstr, char **pubkey_y_hexstr);
+esp_err_t esp_att_utils_ecdsa_get_pubkey(const esp_att_ecdsa_keypair_t *keypair, char **pubkey_x_hexstr, char **pubkey_y_hexstr);
 
 #ifdef __cplusplus
 }

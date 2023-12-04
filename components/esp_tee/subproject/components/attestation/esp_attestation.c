@@ -14,6 +14,7 @@
 #include "esp_attestation.h"
 #include "esp_attestation_utils.h"
 
+#include "mbedtls/sha256.h"
 #include "json_generator.h"
 
 #include "sdkconfig.h"
@@ -24,7 +25,7 @@ static const char *TAG = "esp_attestation";
 
 /* ---------------------------------------------- Interface APIs ------------------------------------------------- */
 
-SLIST_HEAD(esp_att_sw_claim_list, _esp_att_sw_claim_list) sw_claim_data = SLIST_HEAD_INITIALIZER(sw_claim_data);
+static struct esp_att_sw_claim_list sw_claim_data = SLIST_HEAD_INITIALIZER(sw_claim_data);
 
 static esp_att_sw_claim_list_t *create_sw_claim_entry(esp_att_part_metadata_t *metadata)
 {
@@ -35,21 +36,6 @@ static esp_att_sw_claim_list_t *create_sw_claim_entry(esp_att_part_metadata_t *m
     }
     memcpy(&sw_claim_entry->metadata, metadata, sizeof(esp_att_part_metadata_t));
     return sw_claim_entry;
-}
-
-static const char *str_from_fw_type(esp_att_part_type_t fw, size_t *length)
-{
-    if (fw >= ESP_ATT_PART_TYPE_MAX) {
-        if (length) {
-            *length = SIZE_MAX;
-        }
-        return NULL;
-    }
-    static const char *fw_type_str[] = {"bootloader", "tee", "app", "other"};
-    if (length) {
-        *length = strlen(fw_type_str[fw]);
-    }
-    return fw_type_str[fw];
 }
 
 static esp_err_t populate_sw_claim_data(void)
@@ -109,92 +95,97 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
 
     memset(token_buf, 0x00, token_buf_size);
 
+    mbedtls_sha256_context ctx;
+    mbedtls_sha256_init(&ctx);
+
+    int ret = mbedtls_sha256_starts(&ctx, false);
+    if (ret != 0) {
+        mbedtls_sha256_free(&ctx);
+        return ESP_FAIL;
+    }
+
     json_gen_str_t jstr;
     json_gen_str_start(&jstr, (char *)token_buf, token_buf_size, NULL, NULL);
     json_gen_start_object(&jstr);
 
     /* Pushing the Header object */
     char *hdr_json = NULL;
+    int hdr_len = -1;
     /* NOTE: Token header is not yet configurable */
-    err = esp_att_utils_header_to_json(NULL, &hdr_json);
-    if (err != ESP_OK || hdr_json == NULL) {
+    err = esp_att_utils_header_to_json(NULL, &hdr_json, &hdr_len);
+    if (err != ESP_OK || hdr_json == NULL || hdr_len <= 0) {
         ESP_LOGE(TAG, "Failed to format the token header as JSON!");
         return err;
     }
     json_gen_push_object_str(&jstr, "header", hdr_json);
 
-    esp_att_sw_claim_list_t *claim = NULL;
-    char *claim_json = NULL;
+    ret = mbedtls_sha256_update(&ctx, (const unsigned char *)hdr_json, hdr_len - 1);
+    if (ret != 0) {
+        mbedtls_sha256_free(&ctx);
+        return ESP_FAIL;
+    }
+    free(hdr_json);
 
     /* Pushing the EAT object */
-    json_gen_push_object(&jstr, "eat");
-
-    json_gen_obj_set_int(&jstr, "nonce", nonce);
-    json_gen_obj_set_int(&jstr, "client_id", client_id);
-
-    json_gen_push_object(&jstr, "sw_claims");
-    SLIST_FOREACH(claim, &sw_claim_data, next) {
-        err = esp_att_utils_metadata_to_json(&claim->metadata, &claim_json);
-        if (err != ESP_OK || claim_json == NULL) {
-            ESP_LOGE(TAG, "Failed to format the FW metadata to JSON!");
-            return err;
-        }
-
-        json_gen_push_object_str(&jstr, (char *)str_from_fw_type(claim->metadata.type, NULL), claim_json);
-        free(claim_json);
-    }
-    json_gen_pop_object(&jstr);
-
-    char *pubkey_x_hexstr = NULL, *pubkey_y_hexstr = NULL;
-    err = esp_att_utils_ecdsa_get_pubkey(&keypair, &pubkey_x_hexstr, &pubkey_y_hexstr);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to get public key!");
+    char *eat_json = NULL;
+    int eat_len = -1;
+    err = esp_att_utils_eat_data_to_json(&sw_claim_data, nonce, client_id, &eat_json, &eat_len);
+    if (err != ESP_OK || eat_json == NULL || eat_len <= 0) {
+        ESP_LOGE(TAG, "Failed to format the EAT data to JSON!");
         return err;
     }
+    json_gen_push_object_str(&jstr, "eat", eat_json);
 
-    json_gen_push_object(&jstr, "public_key");
-    json_gen_obj_set_string(&jstr, "x", pubkey_x_hexstr);
-    json_gen_obj_set_string(&jstr, "y", pubkey_y_hexstr);
-    json_gen_pop_object(&jstr);
+    ret = mbedtls_sha256_update(&ctx, (const unsigned char *)eat_json, eat_len - 1);
+    if (ret != 0) {
+        mbedtls_sha256_free(&ctx);
+        return ESP_FAIL;
+    }
+    free(eat_json);
 
-    /* Popping the EAT object */
-    json_gen_pop_object(&jstr);
-
-    json_gen_end_object(&jstr);
-    int tk_json_len = json_gen_str_end(&jstr);
-
-    char *sign_r_hexstr = NULL, *sign_s_hexstr = NULL;
-
-    err = esp_att_utils_ecdsa_get_sign(&keypair, (uint8_t *)token_buf, tk_json_len - 1, &sign_r_hexstr, &sign_s_hexstr);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to sign token!");
+    char *pubkey_json = NULL;
+    int pubkey_len = -1;
+    err = esp_att_utils_pubkey_to_json(&keypair, &pubkey_json, &pubkey_len);
+    if (err != ESP_OK || pubkey_json == NULL || pubkey_len <= 0) {
+        ESP_LOGE(TAG, "Failed to format the public key data to JSON!");
         return err;
     }
+    json_gen_push_object_str(&jstr, "public_key", pubkey_json);
 
-    token_buf[tk_json_len - 1] = '.';
+    ret = mbedtls_sha256_update(&ctx, (const unsigned char *)pubkey_json, pubkey_len - 1);
+    if (ret != 0) {
+        mbedtls_sha256_free(&ctx);
+        return ESP_FAIL;
+    }
+    free(pubkey_json);
 
-    json_gen_str_start(&jstr, (char *)(token_buf + tk_json_len), ESP_ATT_TK_SIGN_MAX_SIZE, NULL, NULL);
-    json_gen_start_object(&jstr);
+    uint8_t digest[SHA256_DIGEST_SZ] = {0};
+    ret = mbedtls_sha256_finish(&ctx, digest);
+    if (ret != 0) {
+        mbedtls_sha256_free(&ctx);
+        return ESP_FAIL;
+    }
+    mbedtls_sha256_free(&ctx);
 
-    json_gen_push_object(&jstr, "sign");
-    json_gen_obj_set_string(&jstr, "r", sign_r_hexstr);
-    json_gen_obj_set_string(&jstr, "s", sign_s_hexstr);
-    json_gen_pop_object(&jstr);
+    char *sign_json = NULL;
+    int sign_len = -1;
+    err = esp_att_utils_sign_to_json(&keypair, digest, sizeof(digest), &sign_json, &sign_len);
+    if (err != ESP_OK || sign_json == NULL || sign_len <= 0) {
+        ESP_LOGE(TAG, "Failed to format the token signature to JSON!");
+        return err;
+    }
+    json_gen_push_object_str(&jstr, "sign", sign_json);
+    free(sign_json);
 
     json_gen_end_object(&jstr);
-    int tk_sign_len = json_gen_str_end(&jstr);
+    *token_len = json_gen_str_end(&jstr);
 
-    *token_len = tk_json_len + tk_sign_len;
-
-    free(pubkey_x_hexstr);
-    free(pubkey_y_hexstr);
-    free(sign_r_hexstr);
-    free(sign_s_hexstr);
-
+    esp_att_sw_claim_list_t *claim = NULL;
     while (!SLIST_EMPTY(&sw_claim_data)) {
         claim = SLIST_FIRST(&sw_claim_data);
         SLIST_REMOVE_HEAD(&sw_claim_data, next);
         free(claim);
     }
+
     return ESP_OK;
 }
