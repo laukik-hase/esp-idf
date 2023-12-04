@@ -117,3 +117,30 @@ void free(void *ptr)
 {
     tee_heap_free(ptr);
 }
+
+void tee_heap_dump_free_size(void)
+{
+    if (tee_heap == NULL) {
+        return;
+    }
+    printf("Free: %uB | Minimum free: %uB\n", tee_heap->free_bytes, tee_heap->minimum_free_bytes);
+}
+
+static void tee_heap_dump_tlsf(void* ptr, size_t size, int used, void* user)
+{
+    (void)user;
+    printf("Block %p data, size: %d bytes, Free: %s\n",
+            (void *)ptr,
+            size,
+            used ? "No" : "Yes");
+}
+
+void tee_heap_dump_info(void)
+{
+    if (tee_heap == NULL) {
+        return;
+    }
+    printf("Showing data for TEE heap: %p\n", (void *)tee_heap);
+    tee_heap_dump_free_size();
+    tlsf_walk_pool(tlsf_get_pool(tee_heap->heap_data), tee_heap_dump_tlsf, NULL);
+}

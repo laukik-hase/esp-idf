@@ -74,6 +74,19 @@ void tee_heap_free(void *p);
  */
 int tee_heap_register(void *start, size_t size);
 
+/**
+ * @brief Dump free and minimum free TEE heap information to stdout
+ *
+ */
+void tee_heap_dump_free_size(void);
+
+/** @brief Dump TEE heap information to stdout
+ *
+ * For debugging purposes, this function dumps information about every block in the heap to stdout.
+ *
+ */
+void tee_heap_dump_info(void);
+
 #ifdef __cplusplus
 }
 #endif
