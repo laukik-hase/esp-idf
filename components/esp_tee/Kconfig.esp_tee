@@ -3,22 +3,29 @@ config SECURE_ENABLE_TEE
     depends on IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C6
     select ESP_SYSTEM_MEMPROT_FEATURE_VIA_TEE
     help
-            This configuration enables the Trusted Execution Environment (TEE) feature for the ESP32-S3 SoC,
-            based on the World Controller and Permission Controller peripherals.
+        This configuration enables the Trusted Execution Environment (TEE) feature for the ESP32-S3 SoC,
+        based on the World Controller and Permission Controller peripherals.
+
+config SECURE_TEE_TEST_MODE_ENABLE
+    bool "TEE: Enable Test Mode"
+    depends on SECURE_ENABLE_TEE
+    help
+        This configuration enables the unit tests for the TEE module.
 
 config SECURE_TEE_DEBUG_MODE
-    bool "ESP-TEE: Enable Debug Mode"
+    bool "TEE: Enable Debug Mode"
     default y
     depends on SECURE_ENABLE_TEE
     help
-            This configuration enables the logging from the TEE module.
+        This configuration enables the logging from the TEE module.
+
 
 choice SECURE_TEE_LOG_LEVEL
-    bool "ESP-TEE log verbosity"
+    bool "Log verbosity"
     default SECURE_TEE_LOG_LEVEL_WARN
     depends on SECURE_TEE_DEBUG_MODE
     help
-        Specify how much output to see in ESP-TEE logs.
+        Specify how much output to see in TEE logs.
 
     config SECURE_TEE_LOG_LEVEL_NONE
         bool "No output"
@@ -43,43 +50,47 @@ config SECURE_TEE_LOG_LEVEL
     default 4 if SECURE_TEE_LOG_LEVEL_DEBUG
     default 5 if SECURE_TEE_LOG_LEVEL_VERBOSE
 
-config SECURE_TEE_TEST_MODE_ENABLE
-    bool "ESP-TEE: Enable Test Mode"
+menu "TEE: Memory Configuration"
     depends on SECURE_ENABLE_TEE
-    help
-            This configuration enables the unit tests for the TEE module.
 
-config SECURE_TEE_IRAM_SIZE
-    int "ESP-TEE: IRAM region size"
-    depends on SECURE_ENABLE_TEE
-    default 44032 if IDF_TARGET_ESP32S3
-    default 32768
-    range 32768 65536
-    help
+    config SECURE_TEE_IRAM_SIZE
+        int "IRAM region size"
+        default 44032 if IDF_TARGET_ESP32S3
+        default 32768
+        range 32768 65536
+        help
             This configuration sets the IRAM size for the TEE module.
 
-config SECURE_TEE_DRAM_SIZE
-    int "ESP-TEE: DRAM region size"
-    depends on SECURE_ENABLE_TEE
-    default 32768
-    range 16384 32768
-    help
+    config SECURE_TEE_DRAM_SIZE
+        int "DRAM region size"
+        default 32768
+        range 16384 32768
+        help
             This configuration sets the DRAM size for the TEE module.
 
-config SECURE_TEE_STACK_SIZE
-    int "ESP-TEE: Stack size"
-    depends on SECURE_ENABLE_TEE
-    default 4096
-    range 2048 8192
-    help
+    config SECURE_TEE_STACK_SIZE
+        int "Stack size"
+        default 4096
+        range 2048 6144
+        help
             This configuration sets the stack size for the TEE module.
             The TEE stack will be allocated from the TEE DRAM region.
 
-config SECURE_TEE_INTR_STACK_SIZE
-    int "ESP-TEE: Interrupt Stack size"
-    depends on SECURE_ENABLE_TEE
-    default 2048
-    range 1024 3072
-    help
+    config SECURE_TEE_INTR_STACK_SIZE
+        int "Interrupt Stack size"
+        default 2048
+        range 1024 3072
+        help
             This configuration sets the interrupt stack size for the TEE module.
             The TEE stack interrupt will be allocated from the TEE DRAM region.
+
+endmenu
+
+config SECURE_TEE_ATT_KEY_SLOT_ID
+    int "TEE: Secure Enclave slot ID for EAT signing"
+    default 0
+    range 0 15
+    help
+        This configuration sets the slot ID from the TEE secure enclave
+        storing the ECDSA keypair for executing sign/verify operations
+        from the TEE side (E.g. Attestation)

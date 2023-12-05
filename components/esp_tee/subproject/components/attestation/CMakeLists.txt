@@ -7,7 +7,7 @@ set(priv_include_dirs "private_include")
 set(priv_requires bootloader_support esp_app_format json_generator mbedtls)
 
 if(esp_tee_build)
-    list(APPEND priv_requires esp_tee spi_flash tee_flash_mgr)
+    list(APPEND priv_requires esp_tee spi_flash secure_enclave tee_flash_mgr)
 else()
     list(APPEND priv_requires app_update esp_partition spi_flash)
 endif()

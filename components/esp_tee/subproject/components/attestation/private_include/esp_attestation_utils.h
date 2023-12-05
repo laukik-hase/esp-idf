@@ -20,8 +20,11 @@ extern "C" {
 #define ESP_ATT_TK_MAGIC_STR  "44fef7cc"
 #define ESP_ATT_TK_SIGN_ALG   "ecdsa_secp256r1_sha256"
 
+#define SECP256R1_ECDSA_KEY_LEN  (32)
+#define SECP256R1_ECDSA_SIG_LEN  (64)
+
 #define MAX_ECDSA_KEY_LEN  (32)
-#define MAX_ECDSA_SIG_LEN  (72)
+#define MAX_ECDSA_SIG_LEN  (64)
 
 typedef struct {
     uint32_t curve;
