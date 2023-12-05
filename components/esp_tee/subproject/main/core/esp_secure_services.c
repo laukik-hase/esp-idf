@@ -23,6 +23,7 @@
 #include "esp_tee_hmac.h"
 #include "esp_tee_random.h"
 #include "esp_tee_flash.h"
+#include "esp_secure_enclave.h"
 #include "esp_tee_ota_ops.h"
 
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
@@ -236,6 +237,31 @@ bool _ss_esp_flash_encryption_enabled(void)
         flash_crypt_cnt >>= 1;
     }
     return enabled;
+}
+
+void _ss_esp_secure_enclave_init(void)
+{
+    return esp_secure_enclave_init();
+}
+
+int _ss_esp_secure_enclave_gen_key(uint16_t slot_id)
+{
+    return esp_secure_enclave_gen_key(slot_id);
+}
+
+int _ss_esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, uint8_t *out_sign, size_t buf_len)
+{
+    return esp_secure_enclave_get_signature(slot_id, hash, hlen, out_sign, buf_len);
+}
+
+int _ss_esp_secure_enclave_get_pubkey(uint16_t slot_id, sec_enc_pubkey_t *pubkey)
+{
+    return esp_secure_enclave_get_pubkey(slot_id, pubkey);
+}
+
+int _ss_esp_secure_enclave_is_slot_empty(uint16_t slot_id)
+{
+    return esp_secure_enclave_is_slot_empty(slot_id);
 }
 
 int _ss_esp_tee_ota_begin(void)

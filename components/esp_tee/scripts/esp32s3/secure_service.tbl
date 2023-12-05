@@ -31,3 +31,4 @@
 29          custom      esp_secure_enclave_gen_key                 0
 30          custom      esp_secure_enclave_get_signature           0
 31          custom      esp_secure_enclave_get_pubkey              0
+32          custom      esp_secure_enclave_is_slot_empty           6
