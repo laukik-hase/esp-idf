@@ -22,9 +22,11 @@
 
 #include "esp_attestation_utils.h"
 
+#define ECDSA_PUBKEY_PREFIX_SZ  (0x02)
+
 /* Forward declaration */
 static esp_err_t gen_ecdsa_keypair_secp256r1(esp_att_ecdsa_keypair_t *keypair);
-static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t len,
+static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t len,
         uint8_t *sign_r, size_t sign_r_len, uint8_t *sign_s, size_t sign_s_len);
 
 #if ESP_TEE_BUILD
@@ -65,7 +67,7 @@ exit:
     return err;
 }
 
-static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t len,
+static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t len,
         uint8_t *sign_r, size_t sign_r_len, uint8_t *sign_s, size_t sign_s_len)
 {
     if (sign_r == NULL || sign_s == NULL) {
@@ -77,7 +79,7 @@ static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair
     }
 
     uint8_t sign[SECP256R1_ECDSA_SIG_LEN + 1] = {0};
-    int ret = esp_secure_enclave_get_signature(ESP_ATT_TK_KEY_ID, digest, len, sign, sizeof(sign));
+    int ret = esp_secure_enclave_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, sign, sizeof(sign));
     if (ret != 0) {
         return ESP_FAIL;
     }
@@ -141,7 +143,7 @@ exit:
     return err;
 }
 
-static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t len,
+static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t len,
         uint8_t *sign_r, size_t sign_r_len, uint8_t *sign_s, size_t sign_s_len)
 {
     if (sign_r == NULL || sign_s == NULL) {
@@ -219,31 +221,50 @@ esp_err_t esp_att_utils_ecdsa_gen_keypair_secp256r1(esp_att_ecdsa_keypair_t *key
     return gen_ecdsa_keypair_secp256r1(keypair);
 }
 
-esp_err_t esp_att_utils_ecdsa_get_pubkey(const esp_att_ecdsa_keypair_t *keypair, char **pubkey_x_hexstr, char **pubkey_y_hexstr)
+esp_err_t esp_att_utils_ecdsa_get_pubkey(const esp_att_ecdsa_keypair_t *keypair, char **pubkey_hexstr)
 {
-    if (keypair == NULL || pubkey_x_hexstr == NULL || pubkey_y_hexstr == NULL) {
+    if (keypair == NULL || pubkey_hexstr == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    size_t pubkey_hexstr_len = sizeof(keypair->pub_key_x) * 2 + 1;
-    *pubkey_x_hexstr = calloc(pubkey_hexstr_len, sizeof(uint8_t));
-    if (*pubkey_x_hexstr == NULL) {
+    size_t hexstr_len = sizeof(keypair->pub_key_x) * 2 + ECDSA_PUBKEY_PREFIX_SZ + 1;
+    char *hexstr = calloc(hexstr_len, sizeof(uint8_t));
+    if (hexstr == NULL) {
         return ESP_ERR_NO_MEM;
     }
-    esp_att_utils_hexbuf_to_hexstr(keypair->pub_key_x, sizeof(keypair->pub_key_x), *pubkey_x_hexstr, pubkey_hexstr_len);
 
-    pubkey_hexstr_len = sizeof(keypair->pub_key_y) * 2 + 1;
-    *pubkey_y_hexstr = calloc(pubkey_hexstr_len, sizeof(uint8_t));
-    if (*pubkey_y_hexstr == NULL) {
-        free(*pubkey_x_hexstr);
-        return ESP_ERR_NO_MEM;
-    }
-    esp_att_utils_hexbuf_to_hexstr(keypair->pub_key_y, sizeof(keypair->pub_key_y), *pubkey_y_hexstr, pubkey_hexstr_len);
+    /* Checking the parity of the y-component of the public key */
+    char *pubkey_prefix = (keypair->pub_key_y[SECP256R1_ECDSA_KEY_LEN - 1] & 1) ? "03" : "02";
+    memcpy(hexstr, pubkey_prefix, ECDSA_PUBKEY_PREFIX_SZ);
 
+    esp_att_utils_hexbuf_to_hexstr(keypair->pub_key_x, sizeof(keypair->pub_key_x),
+                                   &hexstr[ECDSA_PUBKEY_PREFIX_SZ], hexstr_len - ECDSA_PUBKEY_PREFIX_SZ);
+    *pubkey_hexstr = hexstr;
     return ESP_OK;
 }
 
-esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t len, char **sign_r_hexstr, char **sign_s_hexstr)
+esp_err_t esp_att_utils_ecdsa_get_pubkey_digest(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, const size_t len)
+{
+    if (keypair == NULL || digest == NULL || len == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint8_t pubkey_c[SECP256R1_ECDSA_KEY_LEN * 2] = {0};
+    memcpy(pubkey_c, keypair->pub_key_x, SECP256R1_ECDSA_KEY_LEN);
+    memcpy(pubkey_c + SECP256R1_ECDSA_KEY_LEN, keypair->pub_key_y, SECP256R1_ECDSA_KEY_LEN);
+
+    uint8_t pubkey_digest[SHA256_DIGEST_SZ];
+    int ret = mbedtls_sha256((const unsigned char *)pubkey_c, sizeof(pubkey_c), pubkey_digest, false);
+    if (ret != 0) {
+        return ESP_FAIL;
+    }
+
+    memcpy(digest, pubkey_digest, len);
+    return ESP_OK;
+}
+
+esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t len,
+                                       char **sign_r_hexstr, char **sign_s_hexstr)
 {
     if (keypair == NULL || digest == NULL || sign_r_hexstr == NULL || sign_s_hexstr == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -254,13 +275,6 @@ esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, u
     }
 
     esp_err_t err = ESP_FAIL;
-
-    /* TODO: Use the bootloader SHA APIs here for using the SHA accelerator */
-    // unsigned char digest[SHA256_DIGEST_SZ] = {0};
-    // int ret = mbedtls_sha256((const unsigned char *)data, len, digest, 0);
-    // if (ret != 0) {
-    //     goto exit;
-    // }
 
     unsigned char sign_r[SECP256R1_ECDSA_KEY_LEN] = {0}, sign_s[SECP256R1_ECDSA_KEY_LEN] = {0};
     err = get_ecdsa_sign_secp256r1(keypair, digest, len, sign_r, sizeof(sign_r), sign_s, sizeof(sign_s));

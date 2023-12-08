@@ -26,20 +26,33 @@
 #include "bootloader_utility_tee.h"
 #include "esp_tee_flash.h"
 #else
-#include "bootloader_flash_priv.h"
 #include "esp_partition.h"
 #include "esp_ota_ops.h"
 #endif
 
+#if CONFIG_SECURE_BOOT_V2_ENABLED
+#include "esp_secure_boot.h"
+#include "bootloader_utility.h"
+#if CONFIG_IDF_TARGET_ESP32S3
+#include "esp32s3/rom/secure_boot.h"
+#elif CONFIG_IDF_TARGET_ESP32C6
+#include "esp32c6/rom/secure_boot.h"
+#endif
+#endif
+
+#include "bootloader_flash_priv.h"
 #include "mbedtls/sha256.h"
 
 #include "esp_attestation_utils.h"
+
+#define SECURE_BOOT_V2       (0x02)
+#define ALIGN_UP(num, align) (((num) + ((align)-1)) & ~((align)-1))
 
 static const char *TAG = "esp_att_utils";
 
 /* Forward declaration */
 static esp_err_t read_partition(uint32_t offset, void *buf, size_t size);
-static esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t *digest);
+esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t *digest);
 static esp_err_t get_active_app_part_pos(esp_partition_pos_t *pos);
 static esp_err_t get_active_tee_part_pos(esp_partition_pos_t *pos);
 
@@ -62,12 +75,17 @@ static size_t digest_type_to_len(esp_att_part_digest_type_t digest)
 
 #if ESP_TEE_BUILD
 
+inline esp_err_t bootloader_sha256_flash_contents(uint32_t flash_offset, uint32_t len, uint8_t *digest)
+{
+    return get_flash_contents_sha256(flash_offset, len, digest);
+}
+
 static esp_err_t read_partition(uint32_t offset, void *buf, size_t size)
 {
     return (esp_err_t)esp_tee_flash_read(offset, buf, size, true);
 }
 
-static esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t *digest)
+esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t *digest)
 {
     if (digest == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -140,7 +158,7 @@ static esp_err_t read_partition(uint32_t offset, void *buf, size_t size)
     return esp_flash_read(NULL, buf, offset, size);
 }
 
-static esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t *digest)
+esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t *digest)
 {
     if (digest == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -267,21 +285,36 @@ static esp_err_t get_part_digest(const esp_partition_pos_t *pos, esp_att_part_di
 
     err = get_flash_contents_sha256(pos->offset, image_len, digest);
     if (err != ESP_OK) {
-        return err;
+        goto exit;
     }
 
-    if (memcmp(digest, &metadata.image_digest, digest_len)) {
-        part_digest->digest_validated = false;
-    } else {
+    if (!memcmp(digest, &metadata.image_digest, digest_len)) {
         part_digest->digest_validated = true;
     }
-    part_digest->sign_verified = false;
 
     memset(part_digest->calc_digest, 0x00, sizeof(part_digest->calc_digest));
     memcpy(part_digest->calc_digest, digest, digest_len);
-    free(digest);
 
-    return ESP_OK;
+#if CONFIG_SECURE_BOOT_V2_ENABLED
+    uint32_t signed_image_len = ALIGN_UP(metadata.image_len, FLASH_SECTOR_SIZE);
+
+    if (signed_image_len % CONFIG_MMU_PAGE_SIZE == 0) {
+        part_digest->secure_padding = true;
+    } else {
+        part_digest->secure_padding = false;
+    }
+
+    err = esp_secure_boot_verify_signature(metadata.start_addr, signed_image_len);
+    if (err == ESP_OK) {
+        part_digest->sign_verified = true;
+    }
+#endif
+
+    err = ESP_OK;
+
+exit:
+    free(digest);
+    return err;
 }
 
 static esp_err_t get_part_app_desc(const esp_partition_pos_t *pos, esp_app_desc_t *app_desc)
@@ -335,8 +368,6 @@ esp_err_t esp_att_utils_hexbuf_to_hexstr(const void *hexbuf, size_t hexbuf_sz, c
         return ESP_ERR_INVALID_SIZE;
     }
 
-    memset(hexstr, 0x00, hexstr_len);
-
     const uint8_t *bytes = (const uint8_t *)hexbuf;
 
     for (size_t i = 0; i < hexbuf_sz; i++) {
@@ -349,6 +380,8 @@ esp_err_t esp_att_utils_hexbuf_to_hexstr(const void *hexbuf, size_t hexbuf_sz, c
             }
         }
     }
+    hexstr[hexbuf_sz * 2] = '\0';
+
     return ESP_OK;
 }
 

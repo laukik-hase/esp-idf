@@ -284,10 +284,10 @@ int _ss_esp_tee_ota_end(void)
 }
 
 #if CONFIG_IDF_TARGET_ESP32S3
-esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, uint8_t *token_buf,
-                                         const size_t token_buf_size, uint32_t *token_len)
+esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
+                                         uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
 {
-    return esp_att_generate_token(nonce, client_id, token_buf, token_buf_size, token_len);
+    return esp_att_generate_token(nonce, client_id, psa_cert_ref, token_buf, token_buf_size, token_len);
 }
 #endif
 

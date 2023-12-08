@@ -23,12 +23,16 @@
 #include "json_generator.h"
 #include "esp_attestation_utils.h"
 
-#define DIGEST_HEXSTR_LEN             (MAX_DIGEST_SZ * 2 + 1)
-#define ESP_ATT_CLAIM_JSON_MAX_SIZE   (384)
-#define ESP_ATT_HDR_JSON_MAX_SIZE     (128)
-#define ESP_ATT_EAT_JSON_MAX_SIZE     (1024)
-#define ESP_ATT_PUBKEY_JSON_MAX_SIZE  (192)
-#define ESP_ATT_SIGN_JSON_MAX_SIZE    (192)
+#define DIGEST_HEXSTR_LEN           (MAX_DIGEST_SZ * 2 + 1)
+
+#define ESP_ATT_HDR_JSON_MAX_SZ     (128)
+
+#define ESP_ATT_EAT_DEV_ID_SZ       (16)
+#define ESP_ATT_CLAIM_JSON_MAX_SZ   (384)
+#define ESP_ATT_EAT_JSON_MAX_SZ     (1152)
+
+#define ESP_ATT_PUBKEY_JSON_MAX_SZ  (192)
+#define ESP_ATT_SIGN_JSON_MAX_SZ    (192)
 
 static const char *TAG = "esp_att_utils_json";
 
@@ -53,7 +57,7 @@ static esp_err_t part_metadata_to_json(const esp_att_part_metadata_t *metadata, 
         return ESP_ERR_INVALID_ARG;
     }
 
-    char *json_buf = calloc(ESP_ATT_CLAIM_JSON_MAX_SIZE, sizeof(char));
+    char *json_buf = calloc(ESP_ATT_CLAIM_JSON_MAX_SZ, sizeof(char));
     if (json_buf == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -61,7 +65,7 @@ static esp_err_t part_metadata_to_json(const esp_att_part_metadata_t *metadata, 
     json_gen_str_t json_gen;
 
     // Initialize the JSON string generator
-    json_gen_str_start(&json_gen, json_buf, ESP_ATT_CLAIM_JSON_MAX_SIZE, NULL, NULL);
+    json_gen_str_start(&json_gen, json_buf, ESP_ATT_CLAIM_JSON_MAX_SZ, NULL, NULL);
 
     // Start the top-level JSON object
     json_gen_start_object(&json_gen);
@@ -89,6 +93,9 @@ static esp_err_t part_metadata_to_json(const esp_att_part_metadata_t *metadata, 
 
     json_gen_obj_set_bool(&json_gen, "digest_validated", metadata->part_digest.digest_validated);
     json_gen_obj_set_bool(&json_gen, "sign_verified", metadata->part_digest.sign_verified);
+    if (metadata->type == ESP_ATT_PART_TYPE_APP) {
+        json_gen_obj_set_bool(&json_gen, "secure_padding", metadata->part_digest.secure_padding);
+    }
     json_gen_pop_object(&json_gen);
 
     // End the top-level JSON object
@@ -108,7 +115,7 @@ esp_err_t esp_att_utils_header_to_json(const esp_att_token_hdr_t *tk_hdr, char *
         return ESP_ERR_INVALID_ARG;
     }
 
-    char *json_buf = calloc(ESP_ATT_HDR_JSON_MAX_SIZE, sizeof(char));
+    char *json_buf = calloc(ESP_ATT_HDR_JSON_MAX_SZ, sizeof(char));
     if (json_buf == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -116,7 +123,7 @@ esp_err_t esp_att_utils_header_to_json(const esp_att_token_hdr_t *tk_hdr, char *
     json_gen_str_t json_gen;
 
     // Initialize the JSON string generator
-    json_gen_str_start(&json_gen, json_buf, ESP_ATT_HDR_JSON_MAX_SIZE, NULL, NULL);
+    json_gen_str_start(&json_gen, json_buf, ESP_ATT_HDR_JSON_MAX_SZ, NULL, NULL);
 
     // Start the top-level JSON object
     json_gen_start_object(&json_gen);
@@ -137,13 +144,13 @@ esp_err_t esp_att_utils_header_to_json(const esp_att_token_hdr_t *tk_hdr, char *
     return ESP_OK;
 }
 
-esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, uint32_t nonce, uint32_t client_id, char **eat_json, int *len)
+esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, const esp_att_token_cfg_t *cfg, char **eat_json, int *len)
 {
-    if (head == NULL || eat_json == NULL || len == NULL) {
+    if (head == NULL || eat_json == NULL || len == NULL || cfg == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    char *json_buf = calloc(ESP_ATT_EAT_JSON_MAX_SIZE, sizeof(char));
+    char *json_buf = calloc(ESP_ATT_EAT_JSON_MAX_SZ, sizeof(char));
     if (json_buf == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -151,15 +158,28 @@ esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, uin
     json_gen_str_t json_gen;
 
     // Initialize the JSON string generator
-    json_gen_str_start(&json_gen, json_buf, ESP_ATT_EAT_JSON_MAX_SIZE, NULL, NULL);
+    json_gen_str_start(&json_gen, json_buf, ESP_ATT_EAT_JSON_MAX_SZ, NULL, NULL);
 
     // Start the top-level JSON object
     json_gen_start_object(&json_gen);
     esp_att_sw_claim_list_t *claim = NULL;
     char *claim_json = NULL;
 
-    json_gen_obj_set_int(&json_gen, "nonce", nonce);
-    json_gen_obj_set_int(&json_gen, "client_id", client_id);
+    json_gen_obj_set_int(&json_gen, "nonce", cfg->nonce);
+    json_gen_obj_set_int(&json_gen, "client_id", cfg->client_id);
+    json_gen_obj_set_int(&json_gen, "device_ver", cfg->device_ver);
+
+    char dev_id_hexstr[ESP_ATT_EAT_DEV_ID_SZ * 2 + 1] = {0};
+    esp_att_utils_hexbuf_to_hexstr(cfg->device_id, sizeof(cfg->device_id), dev_id_hexstr, sizeof(dev_id_hexstr));
+    json_gen_obj_set_string(&json_gen, "device_id", dev_id_hexstr);
+
+    /* NOTE: Instance ID is the SHA256 of the ECDSA public key in usage */
+    char inst_id_hexstr[DIGEST_HEXSTR_LEN] = {0};
+    esp_att_utils_hexbuf_to_hexstr(cfg->instance_id, sizeof(cfg->instance_id), inst_id_hexstr, sizeof(inst_id_hexstr));
+    json_gen_obj_set_string(&json_gen, "instance_id", inst_id_hexstr);
+
+    json_gen_obj_set_string(&json_gen, "psa_cert_ref", cfg->psa_cert_ref);
+    json_gen_obj_set_int(&json_gen, "device_status", cfg->device_stat);
 
     json_gen_push_object(&json_gen, "sw_claims");
     SLIST_FOREACH(claim, head, next) {
@@ -190,7 +210,7 @@ esp_err_t esp_att_utils_pubkey_to_json(const esp_att_ecdsa_keypair_t *keypair, c
         return ESP_ERR_INVALID_ARG;
     }
 
-    char *json_buf = calloc(ESP_ATT_PUBKEY_JSON_MAX_SIZE, sizeof(char));
+    char *json_buf = calloc(ESP_ATT_PUBKEY_JSON_MAX_SZ, sizeof(char));
     if (json_buf == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -198,20 +218,19 @@ esp_err_t esp_att_utils_pubkey_to_json(const esp_att_ecdsa_keypair_t *keypair, c
     json_gen_str_t json_gen;
 
     // Initialize the JSON string generator
-    json_gen_str_start(&json_gen, json_buf, ESP_ATT_PUBKEY_JSON_MAX_SIZE, NULL, NULL);
+    json_gen_str_start(&json_gen, json_buf, ESP_ATT_PUBKEY_JSON_MAX_SZ, NULL, NULL);
 
     // Start the top-level JSON object
     json_gen_start_object(&json_gen);
 
-    char *pubkey_x_hexstr = NULL, *pubkey_y_hexstr = NULL;
-    esp_err_t err = esp_att_utils_ecdsa_get_pubkey(keypair, &pubkey_x_hexstr, &pubkey_y_hexstr);
+    char *pubkey_hexstr = NULL;
+    esp_err_t err = esp_att_utils_ecdsa_get_pubkey(keypair, &pubkey_hexstr);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get public key!");
         return err;
     }
 
-    json_gen_obj_set_string(&json_gen, "x", pubkey_x_hexstr);
-    json_gen_obj_set_string(&json_gen, "y", pubkey_y_hexstr);
+    json_gen_obj_set_string(&json_gen, "compressed", pubkey_hexstr);
 
     // End the top-level JSON object
     json_gen_end_object(&json_gen);
@@ -220,19 +239,19 @@ esp_err_t esp_att_utils_pubkey_to_json(const esp_att_ecdsa_keypair_t *keypair, c
     *len = json_gen_str_end(&json_gen);
     *pubkey_json = json_buf;
 
-    free(pubkey_x_hexstr);
-    free(pubkey_y_hexstr);
+    free(pubkey_hexstr);
 
     return ESP_OK;
 }
 
-esp_err_t esp_att_utils_sign_to_json(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t digest_len, char **sign_json, int *len)
+esp_err_t esp_att_utils_sign_to_json(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t digest_len,
+                                     char **sign_json, int *len)
 {
     if (keypair == NULL || digest == NULL || sign_json == NULL || len == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    char *json_buf = calloc(ESP_ATT_SIGN_JSON_MAX_SIZE, sizeof(char));
+    char *json_buf = calloc(ESP_ATT_SIGN_JSON_MAX_SZ, sizeof(char));
     if (json_buf == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -240,7 +259,7 @@ esp_err_t esp_att_utils_sign_to_json(const esp_att_ecdsa_keypair_t *keypair, uin
     json_gen_str_t json_gen;
 
     // Initialize the JSON string generator
-    json_gen_str_start(&json_gen, json_buf, ESP_ATT_SIGN_JSON_MAX_SIZE, NULL, NULL);
+    json_gen_str_start(&json_gen, json_buf, ESP_ATT_SIGN_JSON_MAX_SZ, NULL, NULL);
 
     // Start the top-level JSON object
     json_gen_start_object(&json_gen);

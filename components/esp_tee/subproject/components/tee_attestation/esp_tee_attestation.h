@@ -16,8 +16,8 @@ extern "C" {
  *
  * @return esp_err_t
  */
-esp_err_t esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, uint8_t *token_buf,
-                                     const size_t token_buf_size, uint32_t *token_len);
+esp_err_t esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
+                                     uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len);
 
 #ifdef __cplusplus
 }

@@ -98,14 +98,13 @@ struct esp_att_sw_claim_list {
  * @brief
  *
  * @param head
- * @param nonce
- * @param client_id
+ * @param cfg
  * @param eat_json
  * @param len
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, uint32_t nonce, uint32_t client_id, char **eat_json, int *len);
+esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, const esp_att_token_cfg_t *cfg, char **eat_json, int *len);
 
 /**
  * @brief
@@ -129,7 +128,7 @@ esp_err_t esp_att_utils_pubkey_to_json(const esp_att_ecdsa_keypair_t *keypair, c
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_sign_to_json(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, size_t digest_len, char **sign_json, int *len);
+esp_err_t esp_att_utils_sign_to_json(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t digest_len, char **sign_json, int *len);
 
 /**
  * @brief
@@ -145,25 +144,36 @@ esp_err_t esp_att_utils_ecdsa_gen_keypair_secp256r1(esp_att_ecdsa_keypair_t *key
  * @brief
  *
  * @param keypair
- * @param data
+ * @param digest
  * @param len
  * @param sign_r_hexstr
  * @param sign_s_hexstr
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, uint8_t *data, size_t len, char **sign_r_hexstr, char **sign_s_hexstr);
+esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, const uint8_t *digest, const size_t len,
+                                       char **sign_r_hexstr, char **sign_s_hexstr);
 
 /**
  * @brief
  *
  * @param keypair
- * @param pubkey_x_hexstr
- * @param pubkey_y_hexstr
+ * @param pubkey_hexstr
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_utils_ecdsa_get_pubkey(const esp_att_ecdsa_keypair_t *keypair, char **pubkey_x_hexstr, char **pubkey_y_hexstr);
+esp_err_t esp_att_utils_ecdsa_get_pubkey(const esp_att_ecdsa_keypair_t *keypair, char **pubkey_hexstr);
+
+/**
+ * @brief
+ *
+ * @param keypair
+ * @param digest
+ * @param len
+ *
+ * @return esp_err_t
+ */
+esp_err_t esp_att_utils_ecdsa_get_pubkey_digest(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, const size_t len);
 
 #ifdef __cplusplus
 }

@@ -32,6 +32,7 @@ typedef struct {
     uint8_t calc_digest[MAX_DIGEST_SZ];
     bool digest_validated;
     bool sign_verified;
+    bool secure_padding;
 } esp_att_part_digest_info_t;
 
 typedef struct {
@@ -60,19 +61,31 @@ typedef struct {
     uint16_t key_id;
 } esp_att_token_hdr_t;
 
+
+typedef struct {
+    uint32_t nonce;
+    uint32_t client_id;
+    uint32_t device_ver;
+    uint8_t device_id[16];
+    uint8_t instance_id[SHA256_DIGEST_SZ];
+    char psa_cert_ref[32];
+    uint8_t device_stat;
+} esp_att_token_cfg_t;
+
 /**
  * @brief
  *
  * @param nonce
  * @param client_id
+ * @param psa_cert_ref
  * @param token_buf
  * @param token_buf_size
  * @param token_len
  *
  * @return esp_err_t
  */
-esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id, uint8_t *token_buf,
-                                 const size_t token_buf_size, uint32_t *token_len);
+esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
+                                 uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len);
 
 #ifdef __cplusplus
 }

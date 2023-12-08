@@ -6,7 +6,7 @@ set(srcs "esp_attestation.c"
          "esp_att_utils_json.c")
 set(include_dirs "include")
 set(priv_include_dirs "private_include")
-set(priv_requires bootloader_support esp_app_format json_generator mbedtls spi_flash)
+set(priv_requires bootloader_support efuse esp_app_format json_generator mbedtls spi_flash)
 
 if(esp_tee_build)
     list(APPEND priv_requires esp_tee secure_enclave tee_flash_mgr)

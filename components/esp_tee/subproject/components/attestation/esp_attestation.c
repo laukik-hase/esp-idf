@@ -11,6 +11,10 @@
 #include "esp_log.h"
 #include "esp_err.h"
 
+#include "esp_efuse.h"
+#include "esp_efuse_table.h"
+#include "hal/efuse_hal.h"
+
 #include "esp_attestation.h"
 #include "esp_attestation_utils.h"
 
@@ -18,8 +22,6 @@
 #include "json_generator.h"
 
 #include "sdkconfig.h"
-
-#define ESP_ATT_TK_SIGN_MAX_SIZE  (192)
 
 static const char *TAG = "esp_attestation";
 
@@ -38,6 +40,42 @@ static esp_att_sw_claim_list_t *create_sw_claim_entry(esp_att_part_metadata_t *m
     return sw_claim_entry;
 }
 
+static void free_sw_claim_list(void)
+{
+    while (!SLIST_EMPTY(&sw_claim_data)) {
+        esp_att_sw_claim_list_t *claim = SLIST_FIRST(&sw_claim_data);
+        SLIST_REMOVE_HEAD(&sw_claim_data, next);
+        free(claim);
+    }
+}
+
+static esp_err_t populate_att_token_cfg(esp_att_token_cfg_t *cfg, const esp_att_ecdsa_keypair_t *keypair)
+{
+    if (cfg == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    esp_err_t err = esp_efuse_read_field_blob(ESP_EFUSE_OPTIONAL_UNIQUE_ID, cfg->device_id, sizeof(cfg->device_id) * 8);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to read device ID from eFuse!");
+        err = ESP_FAIL;
+        goto exit;
+    }
+
+    err = esp_att_utils_ecdsa_get_pubkey_digest(keypair, cfg->instance_id, sizeof(cfg->instance_id));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to get ECDSA public key hash!");
+        return err;
+    }
+
+    cfg->device_ver = efuse_hal_chip_revision();
+    /* TODO: Decide what all fields we need here */
+    cfg->device_stat = 0xFF;
+
+exit:
+    return err;
+}
+
 static esp_err_t populate_sw_claim_data(void)
 {
     esp_att_part_metadata_t metadata = {};
@@ -51,30 +89,47 @@ static esp_err_t populate_sw_claim_data(void)
     SLIST_INIT(&sw_claim_data);
 
     claim = create_sw_claim_entry(&metadata);
+    if (claim == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
     SLIST_INSERT_HEAD(&sw_claim_data, claim, next);
 
     err = esp_att_utils_get_app_claim_data(&metadata);
     if (err != ESP_OK) {
-        return err;
+        goto exit;
     }
 
     claim = create_sw_claim_entry(&metadata);
+    if (claim == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
     SLIST_INSERT_HEAD(&sw_claim_data, claim, next);
 
-    /* TODO: Decide the error handling strategy when building with No TEE */
     err = esp_att_utils_get_tee_claim_data(&metadata);
     if (err != ESP_OK) {
+        if (err == ESP_ERR_NOT_SUPPORTED) {
+            return ESP_OK;
+        }
         return err;
     }
 
     claim = create_sw_claim_entry(&metadata);
+    if (claim == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
     SLIST_INSERT_HEAD(&sw_claim_data, claim, next);
 
+    return ESP_OK;
+
+exit:
+    free_sw_claim_list();
     return err;
 }
 
-esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id, uint8_t *token_buf,
-                                 const size_t token_buf_size, uint32_t *token_len)
+esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
+                                 uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
 {
     if (token_buf == NULL || token_buf_size == 0 || token_len == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -90,7 +145,19 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     err = esp_att_utils_ecdsa_gen_keypair_secp256r1(&keypair);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to generate ECDSA key-pair!");
-        return err;
+        goto exit;
+    }
+
+    esp_att_token_cfg_t cfg = {
+        .nonce = nonce,
+        .client_id = client_id,
+    };
+    memcpy(cfg.psa_cert_ref, psa_cert_ref, sizeof(cfg.psa_cert_ref));
+
+    err = populate_att_token_cfg(&cfg, &keypair);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to populate token config data!");
+        goto exit;
     }
 
     memset(token_buf, 0x00, token_buf_size);
@@ -129,7 +196,7 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     /* Pushing the EAT object */
     char *eat_json = NULL;
     int eat_len = -1;
-    err = esp_att_utils_eat_data_to_json(&sw_claim_data, nonce, client_id, &eat_json, &eat_len);
+    err = esp_att_utils_eat_data_to_json(&sw_claim_data, &cfg, &eat_json, &eat_len);
     if (err != ESP_OK || eat_json == NULL || eat_len <= 0) {
         ESP_LOGE(TAG, "Failed to format the EAT data to JSON!");
         return err;
@@ -180,12 +247,7 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     json_gen_end_object(&jstr);
     *token_len = json_gen_str_end(&jstr);
 
-    esp_att_sw_claim_list_t *claim = NULL;
-    while (!SLIST_EMPTY(&sw_claim_data)) {
-        claim = SLIST_FIRST(&sw_claim_data);
-        SLIST_REMOVE_HEAD(&sw_claim_data, next);
-        free(claim);
-    }
-
+exit:
+    free_sw_claim_list();
     return ESP_OK;
 }
