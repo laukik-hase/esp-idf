@@ -99,6 +99,12 @@ endif()
 
 idf_build_get_property(time_t_size TIME_T_SIZE)
 
+if(ESP_TEE_BUILD)
+    if(target STREQUAL "esp32c6")
+        rom_linker_script("spiflash")
+    endif()
+endif()
+
 if(BOOTLOADER_BUILD)
     if(target STREQUAL "esp32")
         rom_linker_script("newlib-funcs")
