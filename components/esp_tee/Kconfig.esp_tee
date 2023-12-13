@@ -52,6 +52,7 @@ config SECURE_TEE_TEST_MODE_ENABLE
 config SECURE_TEE_IRAM_SIZE
     int "ESP-TEE: IRAM region size"
     depends on SECURE_ENABLE_TEE
+    default 44032 if IDF_TARGET_ESP32S3
     default 32768
     range 32768 65536
     help
