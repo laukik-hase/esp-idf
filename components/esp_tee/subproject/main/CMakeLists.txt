@@ -54,12 +54,12 @@ elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
 endif()
 
 # Supported crypto module
-list(APPEND srcs "common/crypto/esp_tee_aes.c"
-                 "common/crypto/esp_tee_aes_gdma_impl.c"
-                 "common/crypto/esp_tee_hmac.c"
-                 "common/crypto/esp_tee_sha.c"
-                 "common/crypto/esp_tee_sha_dma.c"
-                 "common/crypto/esp_tee_random.c")
+list(APPEND srcs "common/crypto/esp_tee_crypto_aes.c"
+                 "common/crypto/esp_tee_crypto_aes_gdma_impl.c"
+                 "common/crypto/esp_tee_crypto_hmac.c"
+                 "common/crypto/esp_tee_crypto_sha.c"
+                 "common/crypto/esp_tee_crypto_sha_dma.c"
+                 "common/crypto/esp_tee_crypto_random.c")
 
 # Secure timer module
 list(APPEND srcs "common/timer/esp_tee_secure_timer.c")
