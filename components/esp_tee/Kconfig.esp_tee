@@ -55,7 +55,6 @@ menu "TEE: Memory Configuration"
 
     config SECURE_TEE_IRAM_SIZE
         int "IRAM region size"
-        default 44032 if IDF_TARGET_ESP32S3
         default 32768
         range 32768 65536
         help

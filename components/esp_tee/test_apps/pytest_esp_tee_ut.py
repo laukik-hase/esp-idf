@@ -43,6 +43,7 @@ def test_esp_tee(dut: IdfDut) -> None:
     dut.write('[basic]')
     dut.expect_unity_test_output(timeout=120)
 
+
 # ---------------- TEE Exceptions generation Tests ----------------
 
 

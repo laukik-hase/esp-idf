@@ -21,8 +21,6 @@ except ImportError:
     sys.path.append(PARTTOOL_DIR)
     from parttool import PartitionType, ParttoolTarget
 
-esp_port = os.getenv('ESPPORT')
-
 
 # This is a custom IdfSerial class to support custom functionality
 # which is required only for this test
@@ -30,12 +28,13 @@ class TEESerial(IdfSerial):
     def __init__(self, *args, **kwargs) -> None:  # type: ignore
         super().__init__(*args, **kwargs)
 
-        self.esp_port = esp_port
+    @EspSerial.use_esptool(hard_reset_after=False)
+    def flash_with_test_tee_img(self) -> None:
+        # Setting up the serial port
+        self.esp_port = os.getenv('ESPPORT')
         if self.esp_port is None:
             raise RuntimeError('ESPPORT not specified')
 
-    @EspSerial.use_esptool(hard_reset_after=False)
-    def flash_with_test_tee_img(self) -> None:
         # Backing up self.app.flash files original value
         prev_flash_files = self.app.flash_files
 
