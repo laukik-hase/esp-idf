@@ -10,20 +10,25 @@
 
 void esp_secure_enclave_init(void)
 {
-    esp_tee_service_call(1, SS_ESP_SECURE_ENCLAVE_INIT);
+    esp_tee_service_call_with_noniram_intr_disabled(1, SS_ESP_SECURE_ENCLAVE_INIT);
 }
 
 int esp_secure_enclave_gen_key(uint16_t slot_id)
 {
-    return esp_tee_service_call(2, SS_ESP_SECURE_ENCLAVE_GEN_KEY, slot_id);
+    return esp_tee_service_call_with_noniram_intr_disabled(2, SS_ESP_SECURE_ENCLAVE_GEN_KEY, slot_id);
 }
 
-int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, uint8_t *out_sign, size_t buf_len)
+int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *sign)
 {
-    return esp_tee_service_call(6, SS_ESP_SECURE_ENCLAVE_GET_SIGNATURE, slot_id, hash, hlen, out_sign, buf_len);
+    return esp_tee_service_call_with_noniram_intr_disabled(5, SS_ESP_SECURE_ENCLAVE_GET_SIGNATURE, slot_id, hash, hlen, sign);
 }
 
-int esp_secure_enclave_get_pubkey(uint16_t slot_id, sec_enc_pubkey_t *pubkey)
+int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pubkey)
 {
-    return esp_tee_service_call(3, SS_ESP_SECURE_ENCLAVE_GET_PUBKEY, slot_id, pubkey);
+    return esp_tee_service_call_with_noniram_intr_disabled(3, SS_ESP_SECURE_ENCLAVE_GET_PUBKEY, slot_id, pubkey);
+}
+
+int esp_secure_enclave_is_slot_empty(uint16_t slot_id)
+{
+    return esp_tee_service_call_with_noniram_intr_disabled(2, SS_ESP_SECURE_ENCLAVE_IS_SLOT_EMPTY, slot_id);
 }

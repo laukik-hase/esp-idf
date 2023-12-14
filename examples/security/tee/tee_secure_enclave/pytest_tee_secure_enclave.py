@@ -14,5 +14,5 @@ def test_example_tee_secure_enclave(dut: Dut) -> None:
     bin_size = os.path.getsize(binary_file)
     logging.info('tee_secure_enclave_bin_size : {}KB'.format(bin_size // 1024))
     # start test
-    dut.expect('Example to perform secure enclave operations', timeout=30)
-    dut.expect('Verification passed', timeout=30)
+    dut.expect('TEE Secure Enclave', timeout=30)
+    dut.expect('Signature verified successfully', timeout=30)

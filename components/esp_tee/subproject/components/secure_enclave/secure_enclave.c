@@ -315,15 +315,14 @@ exit:
     return ret;
 }
 
-int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, uint8_t *out_sign, size_t buf_len)
+int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *out_sign)
 {
     if (slot_id > MAX_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
 
-    if (buf_len <  2 * MAX_ECDSA_SUPPORTED_KEY_LEN) {
-        ESP_LOGE(TAG, "Insufficient data buffer length");
+    if (out_sign == NULL) {
         return -1;
     }
 
@@ -362,12 +361,12 @@ int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hle
         goto exit;
     }
 
-    ret = mbedtls_mpi_write_binary(&r, &out_sign[0], MAX_ECDSA_SUPPORTED_KEY_LEN);
+    ret = mbedtls_mpi_write_binary(&r, out_sign->sign_r, MAX_ECDSA_SUPPORTED_KEY_LEN);
     if (ret != 0) {
         goto exit;
     }
 
-    ret = mbedtls_mpi_write_binary(&s, &out_sign[MAX_ECDSA_SUPPORTED_KEY_LEN], MAX_ECDSA_SUPPORTED_KEY_LEN);
+    ret = mbedtls_mpi_write_binary(&s, out_sign->sign_s, MAX_ECDSA_SUPPORTED_KEY_LEN);
     if (ret != 0) {
         goto exit;
     }
@@ -381,7 +380,7 @@ exit:
     return ret;
 }
 
-int esp_secure_enclave_get_pubkey(uint16_t slot_id, sec_enc_pubkey_t *pubkey)
+int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pubkey)
 {
     int ret = -1;
     sec_enc_key_t keyctx;

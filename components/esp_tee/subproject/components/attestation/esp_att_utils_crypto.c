@@ -43,7 +43,7 @@ static esp_err_t gen_ecdsa_keypair_secp256r1(esp_att_ecdsa_keypair_t *keypair)
     memset(keypair, 0x00, sizeof(esp_att_ecdsa_keypair_t));
 
     uint16_t slot_id = ESP_ATT_TK_KEY_ID;
-    sec_enc_pubkey_t pubkey = {0};
+    esp_tee_sec_enc_pubkey_t pubkey = {0};
 
     esp_secure_enclave_init();
 
@@ -78,14 +78,14 @@ static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair
         return ESP_ERR_INVALID_SIZE;
     }
 
-    uint8_t sign[SECP256R1_ECDSA_SIG_LEN + 1] = {0};
-    int ret = esp_secure_enclave_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, sign, sizeof(sign));
+    esp_tee_sec_enc_sign_t sign = {};
+    int ret = esp_secure_enclave_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, &sign);
     if (ret != 0) {
         return ESP_FAIL;
     }
 
-    memcpy(sign_r, &sign[0], sign_r_len);
-    memcpy(sign_s, &sign[0] + sign_r_len, sign_s_len);
+    memcpy(sign_r, sign.sign_r, sign_r_len);
+    memcpy(sign_s, sign.sign_s, sign_s_len);
 
     return ESP_OK;
 }

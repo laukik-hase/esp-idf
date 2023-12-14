@@ -248,12 +248,12 @@ int _ss_esp_secure_enclave_gen_key(uint16_t slot_id)
     return esp_secure_enclave_gen_key(slot_id);
 }
 
-int _ss_esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, uint8_t *out_sign, size_t buf_len)
+int _ss_esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *out_sign)
 {
-    return esp_secure_enclave_get_signature(slot_id, hash, hlen, out_sign, buf_len);
+    return esp_secure_enclave_get_signature(slot_id, hash, hlen, out_sign);
 }
 
-int _ss_esp_secure_enclave_get_pubkey(uint16_t slot_id, sec_enc_pubkey_t *pubkey)
+int _ss_esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pubkey)
 {
     return esp_secure_enclave_get_pubkey(slot_id, pubkey);
 }
