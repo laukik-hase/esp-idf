@@ -64,9 +64,6 @@ list(APPEND srcs "common/crypto/esp_tee_crypto_aes.c"
 # Secure timer module
 list(APPEND srcs "common/timer/esp_tee_secure_timer.c")
 
-# Helper source files for example and component tests
-list(APPEND srcs "example/esp_tee_example.c")
-
 list(APPEND include "include"
                     "common")
 

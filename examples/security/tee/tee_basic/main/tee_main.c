@@ -4,77 +4,57 @@
  *
  * SPDX-License-Identifier: Unlicense OR CC0-1.0
  */
-
 #include <stdio.h>
 #include <string.h>
 #include <inttypes.h>
 
 #include "esp_log.h"
-#include "esp_tee.h"
-#include "esp_tee_test.h"
+#include "esp_err.h"
 #include "aes/esp_aes.h"
+
+#include "esp_tee.h"
 #include "secure_service_num.h"
 
+#define BUF_SZ  (16)
+
+static const char *TAG = "tee_basic";
+
+static const uint8_t expected_cipher[] = {
+    0xee, 0x04, 0x9b, 0xee, 0x95, 0x6f, 0x25, 0x04,
+    0x1e, 0x8c, 0xe4, 0x4e, 0x8e, 0x4e, 0x7a, 0xd3
+};
+
+static const uint8_t nonce[IV_BYTES] =  {[0 ... IV_BYTES - 1] = 0xFF};
+
 /*
- * Example to show the TEE Secure Service call form non-secure world.
- * This example performs the AES encryption/description by calling
- * secure service in TEE. TEE in turn perform AES operation in ECB mode
- * using the key protected by TEE. Result of the AES operation return in
- * the provided buffer residing in non-secure world.
- *
- * This example is derived from AES MCT described here:
- * https://csrc.nist.gov/CSRC/media/Projects/
- * Cryptographic-Algorithm-Validation-Program/documents/aes/AESAVS.pdf
+ * Example workflow: The non-secure world raises a request for AES operation
+ * in TEE through the secure service call interface. The TEE performs
+ * encrypts/decrypts the given buffer with the AES-256-CBC mode using the key
+ * protected by TEE. The result of the AES operation is returned in the output
+ * buffer provided in the secure service call by the non-secure world.
  */
-
-static const char *TAG = "tee_example";
-
-static unsigned char enc_output[16] = {
-    0xC3, 0x4C, 0x05, 0x2C, 0xC0, 0xDA, 0x8D, 0x73,
-    0x45, 0x1A, 0xFE, 0x5F, 0x03, 0xBE, 0x29, 0x7F
-};
-
-static unsigned char dec_output[16] = {
-    0x44, 0x41, 0x6A, 0xC2, 0xD1, 0xF5, 0x3C, 0x58,
-    0x33, 0x03, 0x91, 0x7E, 0x6B, 0xE9, 0xEB, 0xE0
-};
-
-void esp_aes_operation(void)
-{
-    uint32_t ret = 0x00;
-    unsigned char input[AES_BLOCK_BYTES] = {0};
-
-    /* Call TEE Secure Service for encryption. */
-    for (int i = 0; i < 10000; i++) {
-        ret = esp_tee_service_call(4, SS_ESP_AES_BLOCK_OPERATION, ESP_AES_ENCRYPT,
-                                   (uint32_t)input, (uint32_t)input);
-    }
-
-    /* Compare the ciphertext with the expected ciphertext. */
-    if ((ret) || (memcmp(input, enc_output, AES_BLOCK_BYTES) != 0)) {
-        ESP_LOGE(TAG, "AES encryption operation failed - return status: %" PRIu32, ret);
-    } else {
-        ESP_LOGI(TAG, "AES encryption operation passed!");
-    }
-
-    /* Call TEE Secure Service for decryption. */
-    memset(input, 0, AES_BLOCK_BYTES);
-
-    for (int i = 0; i < 10000; i++) {
-        ret = esp_tee_service_call(4, SS_ESP_AES_BLOCK_OPERATION, ESP_AES_DECRYPT,
-                                   (uint32_t)input, (uint32_t)input);
-    }
-
-    /* Compare the plaintext with the expected plaintext. */
-    if ((ret) || (memcmp( input, dec_output, 16 ) != 0)) {
-        ESP_LOGE(TAG, "AES decryption operation failed - return status: %" PRIu32, ret);
-    } else {
-        ESP_LOGI(TAG, "AES decryption operation passed!");
-    }
-}
-
 void app_main(void)
 {
-    ESP_LOGI(TAG, "Example to perform AES operation on TEE side...");
-    esp_aes_operation();
+    ESP_LOGI(TAG, "AES-256-CBC operations in TEE");
+
+    uint8_t plain_text[BUF_SZ] =  {[0 ... BUF_SZ - 1] = 0x3A};
+    uint8_t cipher_text[BUF_SZ] = {0};
+    uint8_t decrypted_text[BUF_SZ] = {0};
+    uint8_t iv[IV_BYTES] = {0};
+
+    memcpy(iv, nonce, sizeof(iv));
+    uint32_t ret = esp_tee_service_call(6, SS_EXAMPLE_SEC_SERV_AES_OP, ESP_AES_ENCRYPT, sizeof(plain_text), iv, plain_text, cipher_text);
+    if (ret != ESP_OK || memcmp(cipher_text, expected_cipher, sizeof(expected_cipher))) {
+        ESP_LOGE(TAG, "Failed to encrypt data!");
+    } else {
+        ESP_LOGI(TAG, "AES encryption successful!");
+    }
+
+    memcpy(iv, nonce, sizeof(iv));
+    ret = esp_tee_service_call(6, SS_EXAMPLE_SEC_SERV_AES_OP, ESP_AES_DECRYPT, sizeof(cipher_text), iv, cipher_text, decrypted_text);
+    if (ret != ESP_OK || memcmp(decrypted_text, plain_text, sizeof(plain_text))) {
+        ESP_LOGE(TAG, "Failed to decrypt data!");
+    } else {
+        ESP_LOGI(TAG, "AES decryption successful!");
+    }
 }

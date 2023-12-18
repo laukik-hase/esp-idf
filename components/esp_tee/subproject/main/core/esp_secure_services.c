@@ -135,11 +135,6 @@ void _ss_esp_rom_route_intr_matrix(int cpu_no, uint32_t model_num, uint32_t intr
     return tee_intr_matrix_set(cpu_no, model_num, intr_num);
 }
 
-int _ss_esp_aes_block_operation(int mode, const unsigned char *input, unsigned char *output)
-{
-    return esp_aes_block_operation(mode, input, output);
-}
-
 void _ss_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
 {
     sha_hal_write_digest(sha_type, digest_state);

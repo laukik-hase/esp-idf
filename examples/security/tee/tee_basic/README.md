@@ -1,5 +1,4 @@
 | Supported Targets | ESP32-S3 |
 | ----------------- | -------- |
 
-# TEE Basic
-
+# Basic TEE example

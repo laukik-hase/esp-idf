@@ -14,6 +14,7 @@ def test_example_tee_basic(dut: Dut) -> None:
     bin_size = os.path.getsize(binary_file)
     logging.info('tee_basic_bin_size : {}KB'.format(bin_size // 1024))
     # start test
-    dut.expect('Example to perform AES operation on TEE side...', timeout=30)
-    dut.expect('AES encryption operation passed!', timeout=30)
-    dut.expect('AES decryption operation passed!', timeout=30)
+    dut.expect('AES-256-CBC operations in TEE', timeout=30)
+    dut.expect('AES encryption successful!', timeout=30)
+    dut.expect('TEE: Secure service call for AES-256-CBC operation from World 0', timeout=30)
+    dut.expect('AES decryption successful!', timeout=30)

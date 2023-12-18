@@ -142,12 +142,6 @@ void __wrap_esp_rom_route_intr_matrix(int cpu_no, uint32_t model_num, uint32_t i
     esp_tee_service_call(4, SS_ESP_ROM_ROUTE_INTR_MATRIX, cpu_no, model_num, intr_num);
 }
 
-int __wrap_esp_aes_block_operation(int mode, const unsigned char *input, unsigned char *output)
-{
-    return esp_tee_service_call(4, SS_ESP_AES_BLOCK_OPERATION, mode,
-                                (uint32_t)input, (uint32_t)output);
-}
-
 void __wrap_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
 {
     esp_tee_service_call(3, SS_ESP_SHA_WRITE_DIGEST_STATE, sha_type, digest_state);
