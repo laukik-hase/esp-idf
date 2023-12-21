@@ -13,8 +13,8 @@ examples/security/tee/tee_attestation:
 
 examples/security/tee/tee_basic:
   enable:
-    - if: IDF_TARGET == "esp32s3"
-      reason: only supported with esp32s3 for now
+    - if: IDF_TARGET in ["esp32s3", "esp32c6"]
+      reason: only supported with esp32s3 and esp32c6 for now
 
 examples/security/tee/tee_secure_enclave:
   enable:

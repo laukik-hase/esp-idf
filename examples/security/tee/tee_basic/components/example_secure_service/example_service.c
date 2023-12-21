@@ -26,7 +26,8 @@ esp_err_t _ss_example_sec_serv_aes_op(int mode, size_t length, unsigned char iv[
         return ESP_ERR_INVALID_STATE;
     }
 
-    esp_rom_printf("TEE: Secure service call for AES-256-CBC operation from World 0\n");
+    esp_rom_printf("TEE: Secure service call for AES-256-CBC operation\n");
+    esp_rom_printf("TEE: In PROTECTED world\n");
 
     esp_aes_context ctx = {};
     ctx.key_bytes = AES_256_KEY_BYTES;

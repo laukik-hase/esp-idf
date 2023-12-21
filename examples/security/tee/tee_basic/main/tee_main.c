@@ -50,6 +50,9 @@ void app_main(void)
         ESP_LOGI(TAG, "AES encryption successful!");
     }
 
+    ESP_LOGI(TAG, "Cipher text -");
+    ESP_LOG_BUFFER_HEX_LEVEL(TAG, cipher_text, sizeof(cipher_text), ESP_LOG_INFO);
+
     memcpy(iv, nonce, sizeof(iv));
     ret = esp_tee_service_call(6, SS_EXAMPLE_SEC_SERV_AES_OP, ESP_AES_DECRYPT, sizeof(cipher_text), iv, cipher_text, decrypted_text);
     if (ret != ESP_OK || memcmp(decrypted_text, plain_text, sizeof(plain_text))) {
