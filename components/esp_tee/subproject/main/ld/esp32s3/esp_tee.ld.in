@@ -92,7 +92,7 @@ SECTIONS
     . = . + SIZEOF(.flash.text);
     /* Prepare the alignment of the section above. Few bytes (0x20) must be
      * added for the mapping header. */
-    . = ALIGN(0x10000) + 0x20;
+    . = ALIGN(CONFIG_MMU_PAGE_SIZE) + 0x20;
   } > flash_data_seg
 
   /* TEE segment */
@@ -204,14 +204,6 @@ SECTIONS
   {
     _tee_xip_data_start = ABSOLUTE(.);
     *(.rodata_desc .rodata_desc.*)                /* Should be the first. TEE App version info. DO NOT PUT ANYTHING BEFORE IT! */
-    /* TEE crypto layer and printf module */
-    *libmain.a:esp_tee_crypto_*(.rodata .rodata.*)
-    *libmain.a:printf.*(.rodata .rodata.*)
-    /* Mbedtls for TEE */
-    *libmbedcrypto.a:*(.rodata .rodata.*)
-    /* TEE attestation module */
-    *libattestation.a:*(.rodata .rodata.*)
-    *json_generator.a:*(.rodata .rodata.*)
     *(.rodata .rodata.*)
     _tee_xip_data_end = ABSOLUTE(.);
    } > flash_data_seg

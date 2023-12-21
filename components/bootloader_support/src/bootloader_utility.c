@@ -108,6 +108,20 @@ static void set_cache_and_start_app(uint32_t drom_addr,
                                     uint32_t irom_size,
                                     uint32_t entry_addr);
 
+#if CONFIG_SECURE_ENABLE_TEE
+/* NOTE: Required by other sources for secure boot routine */
+esp_image_metadata_t tee_data;
+static uint8_t tee_boot_part = UINT8_MAX;
+
+static void unpack_load_tee_app(const esp_image_metadata_t *data);
+static void set_cache_and_start_tee_app(uint32_t drom_addr,
+                                        uint32_t drom_load_addr,
+                                        uint32_t drom_size,
+                                        uint32_t irom_addr,
+                                        uint32_t irom_load_addr,
+                                        uint32_t irom_size);
+#endif
+
 // Read ota_info partition and fill array from two otadata structures.
 static esp_err_t read_otadata(const esp_partition_pos_t *ota_info, esp_ota_select_entry_t *two_otadata)
 {
@@ -541,11 +555,7 @@ void bootloader_utility_load_boot_image_from_deep_sleep(void)
 }
 #endif
 
-#ifdef CONFIG_SECURE_ENABLE_TEE
-/* NOTE: Required by other sources for secure boot routine */
-esp_image_metadata_t tee_data;
-static uint8_t tee_boot_part = UINT8_MAX;
-
+#if CONFIG_SECURE_ENABLE_TEE
 void bootloader_utility_load_tee_image(const bootloader_state_t *bs)
 {
     esp_err_t err = ESP_FAIL;
@@ -881,6 +891,149 @@ static void unpack_load_app(const esp_image_metadata_t *data)
 }
 #endif  //#if SOC_MMU_DI_VADDR_SHARED
 
+
+#if CONFIG_SECURE_ENABLE_TEE
+static void set_cache_and_start_tee_app(
+    uint32_t drom_addr,
+    uint32_t drom_load_addr,
+    uint32_t drom_size,
+    uint32_t irom_addr,
+    uint32_t irom_load_addr,
+    uint32_t irom_size)
+{
+    uint32_t drom_load_addr_aligned = 0, drom_addr_aligned = 0;
+    uint32_t irom_load_addr_aligned = 0, irom_addr_aligned = 0;
+    uint32_t actual_mapped_len = 0;
+
+    if (drom_addr != 0) {
+        drom_load_addr_aligned = drom_load_addr & MMU_FLASH_MASK;
+        drom_addr_aligned = drom_addr & MMU_FLASH_MASK;
+        ESP_EARLY_LOGV(TAG, "rodata starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", drom_addr, drom_load_addr, drom_size);
+        //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
+        drom_size = (drom_load_addr - drom_load_addr_aligned) + drom_size;
+        mmu_hal_map_region(0, MMU_TARGET_FLASH0, drom_load_addr_aligned, drom_addr_aligned, drom_size, &actual_mapped_len);
+        ESP_EARLY_LOGV(TAG, "after mapping rodata, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", drom_addr_aligned, drom_load_addr_aligned, actual_mapped_len);
+    }
+
+    if (irom_addr != 0) {
+        irom_load_addr_aligned = irom_load_addr & MMU_FLASH_MASK;
+        irom_addr_aligned = irom_addr & MMU_FLASH_MASK;
+        ESP_EARLY_LOGV(TAG, "text starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", irom_addr, irom_load_addr, irom_size);
+        //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
+        irom_size = (irom_load_addr - irom_load_addr_aligned) + irom_size;
+
+        mmu_hal_map_region(0, MMU_TARGET_FLASH0, irom_load_addr_aligned, irom_addr_aligned, irom_size, &actual_mapped_len);
+        ESP_EARLY_LOGV(TAG, "after mapping text, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", irom_addr_aligned, irom_load_addr_aligned, actual_mapped_len);
+    }
+
+    if (drom_load_addr_aligned != 0) {
+        cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(0, drom_load_addr_aligned, drom_size);
+        cache_ll_l1_enable_bus(0, bus_mask);
+    }
+
+    if (irom_load_addr_aligned != 0) {
+        cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(0, irom_load_addr_aligned, irom_size);
+        cache_ll_l1_enable_bus(0, bus_mask);
+    }
+
+#if !CONFIG_FREERTOS_UNICORE
+    if (drom_load_addr_aligned != 0) {
+        cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(1, drom_load_addr_aligned, drom_size);
+        cache_ll_l1_enable_bus(1, bus_mask);
+    }
+
+    if (irom_load_addr_aligned != 0) {
+        cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(1, irom_load_addr_aligned, irom_size);
+        cache_ll_l1_enable_bus(1, bus_mask);
+    }
+#endif
+}
+
+#if SOC_MMU_DI_VADDR_SHARED
+static void unpack_load_tee_app(const esp_image_metadata_t *data)
+{
+    /**
+     * note:
+     * On chips with shared D/I external vaddr, we don't divide them into either D or I,
+     * as essentially they are the same.
+     * We integrate all the hardware difference into this `unpack_load_app` function.
+     */
+    uint32_t rom_addr[2] = {};
+    uint32_t rom_load_addr[2] = {};
+    uint32_t rom_size[2] = {};
+    int rom_index = 0;  //shall not exceed 2
+
+    // Find DROM & IROM addresses, to configure MMU mappings
+    for (int i = 0; i < data->image.segment_count; i++) {
+        const esp_image_segment_header_t *header = &data->segments[i];
+        //`SOC_DROM_LOW` and `SOC_DROM_HIGH` are the same as `SOC_IROM_LOW` and `SOC_IROM_HIGH`, reasons are in above `note`
+        if (header->load_addr >= SOC_DROM_LOW && header->load_addr < SOC_DROM_HIGH) {
+            /**
+             * D/I are shared, but there should not be a third segment on flash
+             */
+            assert(rom_index < 2);
+            rom_addr[rom_index] = data->segment_data[i];
+            rom_load_addr[rom_index] = header->load_addr;
+            rom_size[rom_index] = header->data_len;
+            rom_index++;
+        }
+    }
+    assert(rom_index == 2);
+
+    ESP_EARLY_LOGD(TAG, "calling set_cache_and_start_tee_app");
+    set_cache_and_start_tee_app(rom_addr[0],
+                                rom_load_addr[0],
+                                rom_size[0],
+                                rom_addr[1],
+                                rom_load_addr[1],
+                                rom_size[1]);
+}
+#else
+static void unpack_load_tee_app(const esp_image_metadata_t *data)
+{
+    uint32_t drom_addr = 0;
+    uint32_t drom_load_addr = 0;
+    uint32_t drom_size = 0;
+    uint32_t irom_addr = 0;
+    uint32_t irom_load_addr = 0;
+    uint32_t irom_size = 0;
+
+    // Find DROM & IROM addresses, to configure cache mappings
+    for (int i = 0; i < data->image.segment_count; i++) {
+        const esp_image_segment_header_t *header = &data->segments[i];
+        if (header->load_addr >= SOC_DROM_LOW && header->load_addr < SOC_DROM_HIGH) {
+            if (drom_addr != 0) {
+                ESP_LOGE(TAG, MAP_ERR_MSG, "TEE DROM");
+            } else {
+                ESP_LOGD(TAG, "Mapping segment %d as %s", i, "TEE DROM");
+            }
+            drom_addr = data->segment_data[i];
+            drom_load_addr = header->load_addr;
+            drom_size = header->data_len;
+        }
+        if (header->load_addr >= SOC_IROM_LOW && header->load_addr < SOC_IROM_HIGH) {
+            if (irom_addr != 0) {
+                ESP_LOGE(TAG, MAP_ERR_MSG, "TEE IROM");
+            } else {
+                ESP_LOGD(TAG, "Mapping segment %d as %s", i, "TEE IROM");
+            }
+            irom_addr = data->segment_data[i];
+            irom_load_addr = header->load_addr;
+            irom_size = header->data_len;
+        }
+    }
+
+    ESP_EARLY_LOGD(TAG, "calling set_cache_and_start_tee_app");
+    set_cache_and_start_tee_app(drom_addr,
+                                drom_load_addr,
+                                drom_size,
+                                irom_addr,
+                                irom_load_addr,
+                                irom_size);
+}
+#endif
+#endif
+
 static void set_cache_and_start_app(
     uint32_t drom_addr,
     uint32_t drom_load_addr,
@@ -954,83 +1107,8 @@ static void set_cache_and_start_app(
 #endif
 
 #if CONFIG_SECURE_ENABLE_TEE
-    {
-        uint32_t drom_addr = 0;
-        uint32_t drom_load_addr = 0;
-        uint32_t drom_size = 0;
-        uint32_t irom_addr = 0;
-        uint32_t irom_load_addr = 0;
-        uint32_t irom_size = 0;
-
-        // Find DROM & IROM addresses, to configure cache mappings
-        for (int i = 0; i < tee_data.image.segment_count; i++) {
-            const esp_image_segment_header_t *header = &tee_data.segments[i];
-            if (header->load_addr >= SOC_DROM_LOW && header->load_addr < SOC_DROM_HIGH) {
-                if (drom_addr != 0) {
-                    ESP_LOGE(TAG, MAP_ERR_MSG, "TEE DROM");
-                } else {
-                    ESP_LOGD(TAG, "Mapping segment %d as %s", i, "TEE DROM");
-                }
-                drom_addr = tee_data.segment_data[i];
-                drom_load_addr = header->load_addr;
-                drom_size = header->data_len;
-            }
-            if (header->load_addr >= SOC_IROM_LOW && header->load_addr < SOC_IROM_HIGH) {
-                if (irom_addr != 0) {
-                    ESP_LOGE(TAG, MAP_ERR_MSG, "TEE IROM");
-                } else {
-                    ESP_LOGD(TAG, "Mapping segment %d as %s", i, "TEE IROM");
-                }
-                irom_addr = tee_data.segment_data[i];
-                irom_load_addr = header->load_addr;
-                irom_size = header->data_len;
-            }
-        }
-
-        uint32_t actual_mapped_len = 0;
-        if (drom_addr != 0) {
-            uint32_t drom_load_addr_aligned = drom_load_addr & MMU_FLASH_MASK;
-            uint32_t drom_addr_aligned = drom_addr & MMU_FLASH_MASK;
-            ESP_EARLY_LOGV(TAG, "rodata starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", drom_addr, drom_load_addr, drom_size);
-            //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
-            drom_size = (drom_load_addr - drom_load_addr_aligned) + drom_size;
-            mmu_hal_map_region(0, MMU_TARGET_FLASH0, drom_load_addr_aligned, drom_addr_aligned, drom_size, &actual_mapped_len);
-            ESP_EARLY_LOGV(TAG, "after mapping rodata, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", drom_addr_aligned, drom_load_addr_aligned, actual_mapped_len);
-        }
-
-        if (irom_addr != 0) {
-            uint32_t irom_load_addr_aligned = irom_load_addr & MMU_FLASH_MASK;
-            uint32_t irom_addr_aligned = irom_addr & MMU_FLASH_MASK;
-            ESP_EARLY_LOGV(TAG, "text starts from paddr=0x%08x, vaddr=0x%08x, size=0x%x", irom_addr, irom_load_addr, irom_size);
-            //The addr is aligned, so we add the mask off length to the size, to make sure the corresponding buses are enabled.
-            irom_size = (irom_load_addr - irom_load_addr_aligned) + irom_size;
-
-            mmu_hal_map_region(0, MMU_TARGET_FLASH0, irom_load_addr_aligned, irom_addr_aligned, irom_size, &actual_mapped_len);
-            ESP_EARLY_LOGV(TAG, "after mapping text, starting from paddr=0x%08x and vaddr=0x%08x, 0x%x bytes are mapped", irom_addr_aligned, irom_load_addr_aligned, actual_mapped_len);
-        }
-
-        if (drom_load_addr_aligned != 0) {
-            cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(0, drom_load_addr_aligned, drom_size);
-            cache_ll_l1_enable_bus(0, bus_mask);
-        }
-
-        if (irom_load_addr_aligned != 0) {
-            bus_mask = cache_ll_l1_get_bus(0, irom_load_addr_aligned, irom_size);
-            cache_ll_l1_enable_bus(0, bus_mask);
-        }
-
-#if !CONFIG_FREERTOS_UNICORE
-        if (drom_load_addr_aligned != 0) {
-            bus_mask = cache_ll_l1_get_bus(1, drom_load_addr_aligned, drom_size);
-            cache_ll_l1_enable_bus(1, bus_mask);
-        }
-
-        if (irom_load_addr_aligned != 0) {
-            bus_mask = cache_ll_l1_get_bus(1, irom_load_addr_aligned, irom_size);
-            cache_ll_l1_enable_bus(1, bus_mask);
-        }
-#endif
-    }
+    //----------------------Unpacking and loading the TEE app----------------
+    unpack_load_tee_app(&tee_data);
 #endif
 
     //----------------------Enable Cache----------------
