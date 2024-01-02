@@ -21,21 +21,23 @@ Architecture
 
 .. only:: esp32s3 
 
-    .. image:: ../../_static/esp_tee_arch.PNG
+    .. figure:: ../../_static/esp_tee_arch.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE Architecture for {IDF_TARGET_NAME}
+        :figclass: align-center
 
-    ESP TEE Architecture for {IDF_TARGET_NAME}
+        ESP TEE Architecture for {IDF_TARGET_NAME}
 
 After reset, chip will boot into {IDF_TARGET_SECURE_MODE}. As part of the regular boot sequence, second stage bootloader will fetch and load the TEE image from boot device and handover control to it. TEE image will perform all the secure configuration and perform the first switch to REE as part of the fetch and loading of the Application image. Application image will boot into REE.
 
-    .. image:: ../../_static/esp_tee_boot_seq.PNG
+    .. figure:: ../../_static/esp_tee_boot_seq.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE Boot sequence for {IDF_TARGET_NAME}
+        :figclass: align-center
 
-    ESP TEE Boot sequence for {IDF_TARGET_NAME}
+        ESP TEE Boot sequence for {IDF_TARGET_NAME}
 
 TEE Components
 ==============
@@ -69,22 +71,29 @@ Secure Memory
 
     - **SRAM**
 
-      Secure SRAM is primarily utilized for the execution of TEE code and for runtime data. Permission Controller is configured to further partition secure SRAM into Read/Execute only memory region for the TEE code sections and Read/Write only memory region for TEE data sections. Total size of secure SRAM is defined by a configuration macro, denoted as <config macro> which is further divided into code section and data section. The code section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_IRAM_SIZE`` in bytes. Similiarly the data section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_DRAM_SIZE`` in bytes. Data section includes secure service task stack, secure interrupt stack and secure heap.
+      Secure SRAM is primarily utilized for the execution of TEE code and for runtime data. Permission Controller is configured to further partition secure SRAM into Read/Execute only memory region for the TEE code sections and Read/Write only memory region for TEE data sections. Total size of secure SRAM is divided into code section and data section. The code section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_IRAM_SIZE`` in bytes. Similiarly the data section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_DRAM_SIZE`` in bytes. Data section includes secure service task stack, secure interrupt stack and secure heap.
 
 .. only:: esp32s3
 
-    .. image:: ../../_static/esp_tee_memory_map.PNG
+    .. figure:: ../../_static/esp_tee_memory_map.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE Memory Map for {IDF_TARGET_NAME}
+        :figclass: align-center
 
-    ESP TEE Memory Map for {IDF_TARGET_NAME}
+        ESP TEE Memory Map for {IDF_TARGET_NAME}
 
     - **Flash**
 
-      Aspecific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code xip execution, secure enclave, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
+      A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code xip execution, secure enclave, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
 
-			<Flash split scheme here.>
+    .. figure:: ../../_static/esp_tee_flash.PNG
+        :align: center
+        :scale: 70%
+        :alt: ESP TEE Flash Memory Map for {IDF_TARGET_NAME}
+        :figclass: align-center
+
+        ESP TEE Flash Memory Map for {IDF_TARGET_NAME}
 
 ------------------
 Secure Peripherals
@@ -159,12 +168,13 @@ There are two interface TEE provides to REE world:
 
 1. **Secure Service call interface**: At the interface sits Dispatcher function which receive the request for Trusted Application (TA) execution from REE world. On receiving the request, it parse the input paramters and identify the TA to be called and dispatch the request to it. On completing the TA execution, returns the execution back to the REE world. Following is the TA call trace:
 
-    .. image:: ../../_static/esp_tee_ss_call_trace.PNG
+    .. figure:: ../../_static/esp_tee_ss_call_trace.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE SS Call for {IDF_TARGET_NAME}
+        :figclass: align-center
 
-    ESP TEE SS Call for {IDF_TARGET_NAME}
+        ESP TEE SS Call for {IDF_TARGET_NAME}
 
 API to call TA from REE application is defined as follows:
 
@@ -220,12 +230,13 @@ There is no separate provision to enable the Secure Boot for TEE image. If Secur
 singed TEE image also will be generated durng the build process.
 Signing scheme and signing key will be same as for the Application image. For details on Secure Boot please refer <IDF Secure Boot>.
 
-    .. image:: ../../_static/esp_tee_secure_boot.PNG
+    .. figure:: ../../_static/esp_tee_secure_boot.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE Secure Boot for {IDF_TARGET_NAME}
+        :figclass: align-center
 
-    ESP TEE Secure Boot for {IDF_TARGET_NAME}
+        ESP TEE Secure Boot for {IDF_TARGET_NAME}
 
 Adding Custome Secure Service to TEE
 ====================================
@@ -289,7 +300,7 @@ These secure services internally will call TEE Flash Manager APIs to access the 
 Secure Encalve Storage Object
 -----------------------------
 
-Secure Enclave store data which could be a cryptographic key or general purpose data. Data will be encapulated in a structured format object. Each data object will hold two type of information, actual data and metadata. Metadata will represent the information about data ownership and it location in the Secure Enclave.
+Secure Enclave store data which could be a cryptographic key or general purpose data. Data will be encapsulated in a structured format object. Each data object will hold two types of information, actual data and metadata. Metadata will represent the information about data ownership and its location in the Secure Enclave.
 Actual data will be raw data of maximum size of ``MAX_SLOT_SIZE``.
 Metadata is described by :cpp:type:`sec_enc_metadata_t` structure which packed following details related to data stored in specific slot of the Secure Enclave.
 
@@ -312,12 +323,13 @@ Attestation service is used by the device to report evidence about its credentia
 Attestation Flow
 ----------------
 
-    .. image:: ../../_static/tee_attestation_flow.PNG
+    .. figure:: ../../_static/tee_attestation_flow.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE Attestation Flow
+        :figclass: align-center
 
-    ESP TEE Attestation Flow
+        ESP TEE Attestation Flow
 
 #. Relying Party sends Attestation Request (AR) to device REE Attestation service with some Challenge/Nonce (Usually random number).
 #. REE Attestation Service forwards the request to TEE Attestation Service by invoking secure service call.
@@ -335,12 +347,13 @@ Claim Evidence
 
 In response to the Attestation request, device collect various claim information and package them together in JASON format. It is referred as Claim Evidence.
 
-    .. image:: ../../_static/tee_attestation_evidence.PNG
+    .. figure:: ../../_static/tee_attestation_evidence.PNG
         :align: center
         :scale: 90%
         :alt: ESP TEE Attestation Evidence
+        :figclass: align-center
 
-    ESP TEE Attestation Evidence
+        ESP TEE Attestation Evidence
 
 
 ------------------------------
@@ -389,11 +402,67 @@ This section describes the claim to be used in EAT.
       - Firmware details,e.g., Firmware type, version and digest. For each firmware in the system, there would be one entry of this type in EAT.
 
 
-.. _TEE OTA update:
+.. _TEE OTA Service:
 
-* TEE OTA update
+TEE Over The Air (OTA) Update Service
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-		
+Over The Air update is the mechanism to remotely deliver and update the firmware for a device. :doc:`ESP-IDF OTA update </api-reference/system/ota>` already well documented. This section explains how ESP-IDF OTA update handle securely for TEE when TEE is enabled.
+
+
+--------------------
+TEE OTA Flash Layout
+--------------------
+
+    .. figure:: ../../_static/esp_tee_ota_flash_partitions.PNG
+        :align: center
+        :scale: 90%
+        :alt: ESP TEE OTA Flash Partition
+        :figclass: align-center
+
+        ESP TEE OTA Flash Partition
+
+-------------------
+The TEE OTA Process
+-------------------
+
+#. Retrieve the current running TEE partition from tee_otadata.
+#. Download and write the new firmware to the alternate slot.
+
+   - The non-secure app will download the TEE OTA update. It does not have permission to write to the TEE flash region and thus, will issue service calls to first erase and then write the new TEE firmware to the flash.
+
+#. Updating the TEE OTA data partition
+
+   - Erase the first tee_otadata sector in flash and update the first tee_otadata flash sector with the new data with boot partition set to the new partition and state NEW.
+   - Erase the second tee_otadata flash sector and update its contents.
+
+#. Reboot
+
+~~~~~~~~~~~~~~
+Bootup Process
+~~~~~~~~~~~~~~
+
+#. The new TEE application is successfully downloaded, and the corresponding partition is set as the new bootable partition with the state NEW. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
+#. The bootloader will verify the magic and the CRC of the first sector in the tee_otadata partition. If invalid, the second sector will be used.
+#. If the application state is PENDING_VERIFY, it will be overwritten to INVALID. The bootloader will not select any image marked as INVALID for booting.
+#. If the application state is NEW, it will be overwritten to PENDING_VERIFY. This means that the application requires a confirmation to be considered as operable. If this does not happen and a reboot occurs, the state will be overwritten to INVALID and this application will no longer be able to boot, i.e., there will be a rollback to the previous working application.
+#. The new TEE application starts executing, but it needs a self-test to confirm its operability. As we reach the point of entry of the non-secure app, we consider the rollback self-test to be successful. The application is then marked as valid (state VALID) and selected across further reboots if there are no updates to the device.
+#. If the self-test fails - the device did not reach the non-secure app entry point as there was some issue with the TEE image. This is considered as a critical exception and the device will reboot.
+#. Notes
+
+   - Any partition flashed serially will be automatically as valid during its first boot.
+   - If the first tee_otadata sector is valid but does not match with a valid second tee_otadata sector (or vice versa), it is the responsibility of the bootloader to make the tee_otadata sectors the same before handing control to TEE.
+   - If Secure Boot is enabled, the bootloader will verify the TEE and the non-secure app.
+
+
+    .. figure:: ../../_static/esp_tee_ota_flow.PNG
+        :align: center
+        :scale: 90%
+        :alt: ESP TEE OTA Flow
+        :figclass: align-center
+
+        ESP TEE OTA Flow
+
 TEE Examples
 ============
 
@@ -420,7 +489,7 @@ For more details please refer `TEE Secure Enclave`_.
 * During the next reboot, the integrity and authenticity of the TEE image in spare partition is verified.
 * If the image passes the verification, it is marked as the default TEE boot image for subsequent boots. If not subsequent boots switch back to previous TEE boot image.
 
-For more details please refer `TEE OTA update`_.
+For more details please refer `TEE OTA Service`_.
 
 
 TEE Unit Test
@@ -428,3 +497,12 @@ TEE Unit Test
 
 ESP TEE leverage the `pytest framework for ESP IDF <https://docs.espressif.com/projects/esp-idf/en/latest/{IDF_TARGET_PATH_NAME}/contribute/esp-idf-tests-with-pytest.html>`_ to run the unit test on the target.
 Test app for ESP-TEE located at ``/components/esp_tee/test_apps/``.
+
+
+Limitations
+===========
+
+#. TEE framework does not support on SMP mode. Even if SoC support multiple cores, TEE affinity assigns to one specific core.
+#. Currently TEE does not support multitasking. Secure Service call to TEE is serialised. If a Secure Service call is already invoked, another Secure Service call to TEE will be in pending state till previous Secure Service call does not return from TEE.
+#. When performing flash access operation from TEE, it is required to suspend the scheduler and disable all non-IRAM resident interrupts. This is to prevent concurrent access to flash from multiple cores in the system.
+
