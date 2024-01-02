@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -26,12 +26,6 @@ typedef struct {
     uint8_t key[32];
 } esp_aes_context;
 
-void esp_aes_init( esp_aes_context *ctx );
-
-void esp_aes_gdma_init(void);
-
-void esp_aes_gdma_free(void);
-
 /**
  * @brief          AES-CBC buffer encryption/decryption
  *                 Length should be a multiple of the block
@@ -44,7 +38,7 @@ void esp_aes_gdma_free(void);
  * @param input    buffer holding the input data
  * @param output   buffer holding the output data
  *
- * @return         0 if successful, or -1
+ * @return         0 on success, a negative error code on failure.
  */
 int esp_aes_crypt_cbc(esp_aes_context *ctx,
                       int mode,
@@ -67,7 +61,7 @@ int esp_aes_crypt_cbc(esp_aes_context *ctx,
  * @param input         The input data stream
  * @param output        The output data stream
  *
- * @return              0 if successful, or -1
+ * @return              0 on success, a negative error code on failure.
  */
 int esp_aes_crypt_ctr(esp_aes_context *ctx,
                       size_t length,
@@ -87,7 +81,7 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
  * @param input    buffer holding the input data
  * @param output   buffer holding the output data
  *
- * @return         0 if successful, or -1
+ * @return         0 on success, a negative error code on failure.
  */
 int esp_aes_crypt_cfb8(esp_aes_context *ctx,
                        int mode,
@@ -107,7 +101,7 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
  * @param input    buffer holding the input data
  * @param output   buffer holding the output data
  *
- * @return         0 if successful, or -1
+ * @return         0 on success, a negative error code on failure.
  */
 int esp_aes_crypt_cfb128(esp_aes_context *ctx,
                          int mode,
@@ -133,7 +127,7 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
  * @param output   The buffer holding the output data.
  *                 It must be writeable and of size \p length Bytes.
  *
- * @return         0 on successful, or -1.
+ * @return         0 on success, a negative error code on failure.
  */
 int esp_aes_crypt_ofb(esp_aes_context *ctx,
                       size_t length,
@@ -150,7 +144,7 @@ int esp_aes_crypt_ofb(esp_aes_context *ctx,
  * @param input    16-byte input block
  * @param output   16-byte output block
  *
- * @return         0 if successful, or -1
+ * @return         0 on success, a negative error code on failure.
  */
 int esp_aes_crypt_ecb(esp_aes_context *ctx,
                       int mode,

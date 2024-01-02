@@ -32,6 +32,7 @@
  */
 
 PROVIDE ( esp_tee_app_config        = SRAM_IRAM_ORG + 0x300 );
+PROVIDE ( GDMA                      = 0x60080000 );
 
 /* Default entry point: */
 ENTRY(esp_tee_init);

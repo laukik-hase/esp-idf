@@ -1,90 +1,30 @@
 /*
- * SPDX-FileCopyrightText: 2022-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
 #include <sys/param.h>
-#include "esp_tee.h"
-#include "soc/lldesc.h"
-#include "hal/gdma_ll.h"
-#include "soc/periph_defs.h"
-#include "soc/gdma_channel.h"
-#include "soc/gdma_struct.h"
-#include "soc/soc_caps.h"
-#include "hal/clk_gate_ll.h"
 
 #include "esp_attr.h"
 #include "esp_memory_utils.h"
-#include "esp_private/panic_reason.h"
 
+#include "soc/lldesc.h"
 #include "hal/clk_gate_ll.h"
-#include "hal/gdma_ll.h"
 #include "hal/sha_hal.h"
 
 #include "esp_tee.h"
-#include "multi_heap.h"
+#include "esp_tee_sha.h"
+#include "esp_tee_crypto_shared_gdma.h"
 
 static const char *TAG = "esp_tee_sha_dma";
 
-/* ---------------------------------------------- GDMA-LL Implementations ------------------------------------------------- */
-
-static int gdma_start(intptr_t input, intptr_t output)
-{
-    gdma_ll_rx_set_desc_addr(&GDMA, 0, output);
-    gdma_ll_rx_start(&GDMA, 0);
-
-    gdma_ll_tx_set_desc_addr(&GDMA, 0, input);
-    gdma_ll_tx_start(&GDMA, 0);
-
-    return 0;
-}
-
-/* Pair 0 should be reserved for secure world. */
-void esp_sha_gdma_init(void)
-{
-    // enable APB to access GDMA registers
-    periph_ll_enable_clk_clear_rst(PERIPH_GDMA_MODULE);
-
-    // enable gdma clock
-    gdma_ll_enable_clock(&GDMA, true);
-
-    // reset channel
-    gdma_ll_tx_reset_channel(&GDMA, 0);
-    gdma_ll_rx_reset_channel(&GDMA, 0);
-
-    gdma_ll_tx_enable_data_burst(&GDMA, 0, true);
-    gdma_ll_tx_enable_descriptor_burst(&GDMA, 0, true);
-
-    gdma_ll_rx_enable_data_burst(&GDMA, 0, false);
-    gdma_ll_rx_enable_descriptor_burst(&GDMA, 0, false);
-
-    gdma_ll_tx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_SHA, SOC_GDMA_TRIG_PERIPH_SHA0);
-    gdma_ll_rx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_SHA, SOC_GDMA_TRIG_PERIPH_SHA0);
-}
-
-//TBD: argument no should be 1(input)
-int esp_sha_dma_start(const lldesc_t *input, const lldesc_t *output)
-{
-    esp_sha_gdma_init();
-
-    gdma_ll_tx_disconnect_from_periph(&GDMA, 0);
-    gdma_ll_tx_connect_to_periph(&GDMA, 0, GDMA_TRIG_PERIPH_SHA, SOC_GDMA_TRIG_PERIPH_SHA0);
-
-    /* Reset RX channel to ensure a known state */
-    gdma_ll_rx_reset_channel(&GDMA, 0);
-
-#if SOC_GDMA_SUPPORT_PSRAM
-    gdma_ll_tx_set_block_size_psram(&GDMA, 0, GDMA_LL_EXT_MEM_BK_SIZE_16B);
-    gdma_ll_rx_set_block_size_psram(&GDMA, 0, GDMA_LL_EXT_MEM_BK_SIZE_16B);
-#endif //SOC_GDMA_SUPPORT_PSRAM
-
-    gdma_start((intptr_t)input, (intptr_t)output);
-
-    return 0;
-}
-
 /* ---------------------------------------------- DMA Implementations ------------------------------------------------- */
+
+void esp_sha_dma_start(const lldesc_t *input)
+{
+    esp_tee_crypto_shared_gdma_start(input, NULL, GDMA_TRIG_PERIPH_SHA);
+}
 
 /* These are static due to:
  *  * Must be in DMA capable memory, so stack is not a safe place to put them
@@ -95,15 +35,7 @@ static DRAM_ATTR lldesc_t s_dma_descr_buf;
 
 static bool s_check_dma_capable(const void *p)
 {
-    bool is_capable = false;
-    /* TODO: Enable SPIRAM support with TEE
-    #if CONFIG_SPIRAM
-        is_capable |= esp_ptr_dma_ext_capable(p);
-    #endif
-    */
-    is_capable |= esp_ptr_dma_capable(p);
-
-    return is_capable;
+    return esp_ptr_dma_capable(p);
 }
 
 /* Return block size (in bytes) for a given SHA type */
@@ -157,7 +89,6 @@ static void esp_sha_block_mode(esp_sha_type sha_type, const uint8_t *input, uint
 static int esp_sha_dma_process(esp_sha_type sha_type, const void *input, uint32_t ilen,
                                const void *buf, uint32_t buf_len, bool is_first_block)
 {
-    int ret = 0;
     lldesc_t *dma_descr_head;
     size_t num_blks = (ilen + buf_len) / block_length(sha_type);
 
@@ -189,16 +120,12 @@ static int esp_sha_dma_process(esp_sha_type sha_type, const void *input, uint32_
         s_dma_descr_buf.empty = (uint32_t)(&s_dma_descr_input);
     }
 
-    if (esp_sha_dma_start(dma_descr_head, NULL) != 0) { //TBD: ESP_OK) {
-        ESP_LOGE(TAG, "esp_sha_dma_start() failed - no DMA channel available");
-        return -1;
-    }
+    esp_sha_dma_start(dma_descr_head);
 
     sha_hal_hash_dma(sha_type, num_blks, is_first_block);
-
     sha_hal_wait_idle();
 
-    return ret;
+    return ESP_OK;
 }
 
 
@@ -208,19 +135,18 @@ static int esp_sha_dma_process(esp_sha_type sha_type, const void *input, uint32_
 int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
                 const void *buf, uint32_t buf_len, bool is_first_block)
 {
-    int ret = 0;
+    int ret = ESP_FAIL;
     unsigned char *dma_cap_buf = NULL;
-    int dma_op_num = ( ilen / (SOC_SHA_DMA_MAX_BUFFER_SIZE + 1) ) + 1;
 
     if (buf_len > block_length(sha_type)) {
         ESP_LOGE(TAG, "SHA DMA buf_len cannot exceed max size for a single block");
-        return -1;
+        return ESP_FAIL;
     }
 
     /* DMA cannot access memory in flash, hash block by block instead of using DMA */
     if (!esp_ptr_dma_ext_capable(input) && !esp_ptr_dma_capable(input) && (ilen != 0)) {
         esp_sha_block_mode(sha_type, input, ilen, buf, buf_len, is_first_block);
-        return 0;
+        return ESP_OK;
     }
 
     /* TODO: Enable SPIRAM support with TEE
@@ -233,17 +159,26 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         }
     #endif
     */
+
     /* Copy to internal buf if buf is in non DMA capable memory */
     if (!s_check_dma_capable(buf)  && (buf_len != 0)) {
-        dma_cap_buf = tee_heap_malloc(sizeof(unsigned char) * buf_len);
+        dma_cap_buf = malloc(sizeof(unsigned char) * buf_len);
         if (dma_cap_buf == NULL) {
-            ESP_LOGE(TAG, "Failed to allocate memory");
-            ret = -1;
-            goto cleanup;
+            return ESP_FAIL;
         }
         memset(dma_cap_buf, 0x00, buf_len);
         memcpy(dma_cap_buf, buf, buf_len);
         buf = dma_cap_buf;
+    }
+
+    uint32_t dma_op_num;
+    if (ilen > 0) {
+        /* Number of DMA operations based on maximum chunk size in single operation */
+        dma_op_num = (ilen + SOC_SHA_DMA_MAX_BUFFER_SIZE - 1) / SOC_SHA_DMA_MAX_BUFFER_SIZE;
+    } else {
+        /* For zero input length, we must allow at-least 1 DMA operation to see
+         * if there is any pending data that is yet to be copied out */
+        dma_op_num = 1;
     }
 
     /* The max amount of blocks in a single hardware operation is 2^6 - 1 = 63
@@ -254,8 +189,7 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         int dma_chunk_len = MIN(ilen, SOC_SHA_DMA_MAX_BUFFER_SIZE);
 
         ret = esp_sha_dma_process(sha_type, input, dma_chunk_len, buf, buf_len, is_first_block);
-
-        if (ret != 0) {
+        if (ret != ESP_OK) {
             goto cleanup;
         }
 
@@ -267,6 +201,9 @@ int esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
         is_first_block = false;
     }
 
+    ret = ESP_OK;
+
 cleanup:
+    free(dma_cap_buf);
     return ret;
 }

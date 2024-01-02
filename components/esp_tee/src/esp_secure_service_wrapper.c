@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -61,16 +61,6 @@ typedef struct {
     uint32_t t_val;             /*!< t_val for 512/t mode */
     esp_sha512_state sha_state;
 } esp_sha512_context;
-
-void __wrap_esp_aes_gdma_init(void)
-{
-    esp_tee_service_call(1, SS_ESP_AES_GDMA_INIT);
-}
-
-void __wrap_esp_aes_gdma_free(void)
-{
-    esp_tee_service_call(1, SS_ESP_AES_GDMA_FREE);
-}
 
 int __wrap_esp_aes_crypt_cbc(esp_aes_context *ctx,
                              int mode,

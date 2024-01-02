@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -58,16 +58,6 @@ extern const secure_service_t tee_secure_service_table[];
 void _ss_invalid_secure_service(void)
 {
     assert(0);
-}
-
-void _ss_esp_aes_gdma_init(void)
-{
-    esp_aes_gdma_init();
-}
-
-void _ss_esp_aes_gdma_free(void)
-{
-    esp_aes_gdma_free();
 }
 
 int _ss_esp_aes_crypt_cbc(esp_aes_context *ctx,

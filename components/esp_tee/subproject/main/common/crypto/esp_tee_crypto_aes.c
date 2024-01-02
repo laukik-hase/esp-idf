@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -13,39 +13,34 @@
 /*
  * This file is derived from components/mbedtls/port/aes/dma/esp_aes.c
  */
-
-#include <stdio.h>
-#include <ctype.h>
 #include <string.h>
 #include <sys/param.h>
 
 #include "esp_attr.h"
 #include "esp_memory_utils.h"
-#include "hal/aes_hal.h"
-#include "hal/clk_gate_ll.h"
-#include "soc/periph_defs.h"
-#include "soc/lldesc.h"
-#include "soc/reg_base.h"
-#include "soc/soc_caps.h"
 
-#include "multi_heap.h"
+#include "soc/lldesc.h"
+#include "hal/clk_gate_ll.h"
+#include "hal/aes_hal.h"
+
 #include "esp_tee.h"
-#include "esp_tee_aes.h"
 #include "esp_tee_int.h"
 
-#include "sdkconfig.h"
+#include "mbedtls/aes.h"
+
+#include "esp_tee_aes.h"
+#include "esp_tee_crypto_shared_gdma.h"
+
 
 /* Max size of each chunk to process when output buffer is in unaligned external ram
-   must be a multiple of block size
-*/
+ * must be a multiple of block size
+ */
 #define AES_MAX_CHUNK_WRITE_SIZE 1600
 
 /* Input over this length will yield and wait for interrupt instead of
-   busy-waiting, 30000 bytes is approx 0.5 ms */
+ * busy-waiting, 30000 bytes is approx 0.5 ms
+ */
 #define AES_DMA_INTR_TRIG_LEN 2000
-
-#define MBEDTLS_AES_ENCRYPT     1 /**< AES encryption. */
-#define MBEDTLS_AES_DECRYPT     0 /**< AES decryption. */
 
 static const char *TAG = "esp_tee_aes";
 
@@ -59,20 +54,57 @@ static DRAM_ATTR uint8_t s_stream_in[AES_BLOCK_BYTES];
 static DRAM_ATTR uint8_t s_stream_out[AES_BLOCK_BYTES];
 
 /* Declarations of some required functions */
-extern int esp_aes_dma_start(const lldesc_t *input, const lldesc_t *output);
+static esp_err_t esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out);
 
-extern bool esp_aes_dma_done(const lldesc_t *output);
-
-static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out);
+void esp_aes_dma_start(const lldesc_t *input, const lldesc_t *output)
+{
+    esp_tee_crypto_shared_gdma_start(input, output, GDMA_TRIG_PERIPH_AES);
+}
 
 static inline void esp_aes_wait_dma_done(lldesc_t *output)
 {
     /* Wait for DMA write operation to complete */
     while (1) {
-        if (esp_aes_dma_done(output)) {
+        if (output->owner == 0) {
             break;
         }
     }
+}
+
+#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+volatile uint32_t intr_flag = 0;
+static void esp_aes_complete_tee_isr(void *arg)
+{
+    aes_hal_interrupt_clear();
+    intr_flag = 0;
+}
+
+static void esp_aes_isr_initialise(void)
+{
+    struct vector_desc_t aes_vd = { 0, NULL, NULL, NULL};
+
+    aes_vd.source = ETS_AES_INTR_SOURCE;
+    aes_vd.isr = esp_aes_complete_tee_isr;
+
+    esp_tee_int_register((void *)&aes_vd);
+
+    aes_hal_interrupt_clear();
+    aes_hal_interrupt_enable(true);
+    intr_flag = 1;
+}
+#endif
+
+/* Wait for AES hardware block operation to complete */
+static void esp_aes_dma_wait_complete(bool use_intr, lldesc_t *output_desc)
+{
+    if (use_intr) {
+#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+        while (intr_flag);
+#endif
+    }
+
+    aes_hal_wait_done();
+    esp_aes_wait_dma_done(output_desc);
 }
 
 void esp_aes_acquire_hardware( void )
@@ -88,45 +120,7 @@ void esp_aes_release_hardware( void )
     periph_ll_disable_clk_set_rst(PERIPH_AES_MODULE);
 }
 
-#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
-volatile uint32_t intr_flag = 0;
-static void esp_aes_complete_tee_isr(void *arg)
-{
-    aes_hal_interrupt_clear();
-    intr_flag = 0;
-}
-
-static int esp_aes_isr_initialise( void )
-{
-    struct vector_desc_t aes_vd = { 0, NULL, NULL, NULL};
-
-    aes_vd.source = ETS_AES_INTR_SOURCE;
-    aes_vd.isr = esp_aes_complete_tee_isr;
-
-    esp_tee_int_register((void *)&aes_vd);
-
-    aes_hal_interrupt_clear();
-    aes_hal_interrupt_enable(true);
-    intr_flag = 1;
-
-    return 0;
-}
-#endif
-
-/* Wait for AES hardware block operation to complete */
-static void esp_aes_dma_wait_complete(bool use_intr, lldesc_t *output_desc)
-{
-    if (use_intr) {
-#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
-        while (intr_flag);
-#endif
-    }
-    aes_hal_wait_done();
-
-    esp_aes_wait_dma_done(output_desc);
-}
-
-bool valid_key_length(const esp_aes_context *ctx)
+static bool valid_key_length(const esp_aes_context *ctx)
 {
     bool valid_len = (ctx->key_bytes == AES_128_KEY_BYTES) || (ctx->key_bytes == AES_256_KEY_BYTES);
 
@@ -137,10 +131,11 @@ bool valid_key_length(const esp_aes_context *ctx)
     return valid_len;
 }
 
-static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out, bool realloc_input, bool realloc_output)
+static esp_err_t esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out, bool realloc_input, bool realloc_output)
 {
+    esp_err_t err = ESP_OK;
+
     size_t chunk_len;
-    int ret = 0;
     int offset = 0;
     unsigned char *input_buf = NULL;
     unsigned char *output_buf = NULL;
@@ -148,21 +143,17 @@ static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char
     chunk_len = MIN(AES_MAX_CHUNK_WRITE_SIZE, len);
 
     if (realloc_input) {
-        input_buf = tee_heap_malloc(chunk_len);
-
+        input_buf = malloc(chunk_len);
         if (input_buf == NULL) {
-            ESP_LOGE(TAG, "Failed to allocate memory!");
-            ret = -1;
+            err = ESP_ERR_NO_MEM;
             goto cleanup;
         }
     }
 
     if (realloc_output) {
-        output_buf = tee_heap_malloc(chunk_len);
-
+        output_buf = malloc(chunk_len);
         if (output_buf == NULL) {
-            ESP_LOGE(TAG, "Failed to allocate memory!");
-            ret = -1;
+            err = ESP_ERR_NO_MEM;
             goto cleanup;
         }
     } else {
@@ -180,8 +171,8 @@ static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char
             dma_input = input + offset;
         }
 
-        if (esp_aes_process_dma(ctx, dma_input, output_buf, chunk_len, stream_out) != 0) {
-            ret = -1;
+        err = esp_aes_process_dma(ctx, dma_input, output_buf, chunk_len, stream_out);
+        if (err != ESP_OK) {
             goto cleanup;
         }
 
@@ -198,18 +189,20 @@ static int esp_aes_process_dma_ext_ram(esp_aes_context *ctx, const unsigned char
 cleanup:
 
     if (realloc_input) {
-        tee_heap_free(input_buf);
+        free(input_buf);
     }
     if (realloc_output) {
-        tee_heap_free(output_buf);
+        free(output_buf);
     }
 
-    return ret;
+    return err;
 }
 
 /* Encrypt/decrypt the input using DMA */
-static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out)
+static esp_err_t esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input, unsigned char *output, size_t len, uint8_t *stream_out)
 {
+    esp_err_t err = ESP_OK;
+
     lldesc_t *in_desc_head = NULL, *out_desc_head = NULL;
     lldesc_t *out_desc_tail = NULL; /* pointer to the final output descriptor */
     lldesc_t *block_desc = NULL, *block_in_desc = NULL, *block_out_desc = NULL;
@@ -220,11 +213,9 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     bool use_intr = false;
     bool input_needs_realloc = false;
     bool output_needs_realloc = false;
-    int ret = 0;
 
     if ((len == 0) || (stream_bytes != 0 && stream_out == NULL)) {
-        ESP_LOGE(TAG, "Invalid input parameters!");
-        return -1;
+        return ESP_ERR_INVALID_ARG;
     }
 
     /* If no key is written to hardware yet, either the user hasn't called
@@ -234,8 +225,9 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     */
     if (ctx->key_in_hardware != ctx->key_bytes) {
         bzero(output, len);
-        return -1;
+        return ESP_ERR_INVALID_STATE;
     }
+
     if (block_bytes > 0) {
         /* DMA cannot access memory in the iCache range, copy input to internal ram */
         if (!esp_ptr_dma_ext_capable(input) && !esp_ptr_dma_capable(input)) {
@@ -257,10 +249,9 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
         /* Allocate both in and out descriptors to save a malloc/free per function call */
         size_t size_bytes = 2 * lldesc_num * sizeof(lldesc_t);
 
-        block_desc = tee_heap_malloc(size_bytes);
+        block_desc = malloc(size_bytes);
         if (block_desc == NULL) {
-            ESP_LOGE(TAG, "Failed to allocate memory!");
-            ret = -1;
+            err = ESP_ERR_NO_MEM;
             goto cleanup;
         }
         memset(block_desc, 0x00, size_bytes);
@@ -306,21 +297,14 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     if (len > AES_DMA_INTR_TRIG_LEN) {
         use_intr = true;
         intr_flag = 1;
-        if (esp_aes_isr_initialise() != 0) {
-            ret = -1;
-            goto cleanup;
-        }
+        esp_aes_isr_initialise();
     } else
 #endif
     {
         aes_hal_interrupt_enable(false);
     }
 
-    if (esp_aes_dma_start(in_desc_head, out_desc_head) != 0) {
-        ESP_LOGE(TAG, "esp_aes_dma_start() failed - no DMA channel available!");
-        ret = -1;
-        goto cleanup;
-    }
+    esp_aes_dma_start(in_desc_head, out_desc_head);
 
     aes_hal_transform_dma_start(blocks);
     esp_aes_dma_wait_complete(use_intr, out_desc_tail);
@@ -333,12 +317,12 @@ static int esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *input,
     }
 
 cleanup:
-    tee_heap_free(block_desc);
-    return ret;
+    free(block_desc);
+    return err;
 }
 
 static int esp_aes_validate_input(esp_aes_context *ctx, const unsigned char *input,
-                                  unsigned char *output )
+                                  unsigned char *output)
 {
     if (!ctx) {
         ESP_LOGE(TAG, "No AES context supplied");
@@ -364,28 +348,19 @@ int esp_aes_crypt_cbc(esp_aes_context *ctx,
                       size_t length,
                       unsigned char iv[16],
                       const unsigned char *input,
-                      unsigned char *output )
+                      unsigned char *output)
 {
-    int r = 0;
-
     if (esp_aes_validate_input(ctx, input, output)) {
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
-    if (!iv) {
-        ESP_LOGE(TAG, "No IV supplied");
-        return -1;
-    }
-
-    /* For CBC input length should be multiple of
-     * AES BLOCK BYTES
-     * */
-    if ( (length % AES_BLOCK_BYTES) || (length == 0) ) {
-        return -1;
+    /* For CBC input length should be multiple of AES BLOCK BYTES */
+    if ((length % AES_BLOCK_BYTES) || (length == 0) || !iv) {
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
     if (!valid_key_length(ctx)) {
-        return -1;
+        return MBEDTLS_ERR_AES_INVALID_KEY_LENGTH;
     }
 
     esp_aes_acquire_hardware();
@@ -394,16 +369,16 @@ int esp_aes_crypt_cbc(esp_aes_context *ctx,
     aes_hal_mode_init(ESP_AES_BLOCK_MODE_CBC);
     aes_hal_set_iv(iv);
 
-    r = esp_aes_process_dma(ctx, input, output, length, NULL);
-    if (r != 0) {
+    esp_err_t err = esp_aes_process_dma(ctx, input, output, length, NULL);
+    if (err != ESP_OK) {
         esp_aes_release_hardware();
-        return r;
+        return ESP_FAIL;
     }
 
     aes_hal_read_iv(iv);
     esp_aes_release_hardware();
 
-    return r;
+    return ESP_OK;
 }
 
 /*
@@ -415,35 +390,21 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
                       unsigned char nonce_counter[16],
                       unsigned char stream_block[16],
                       const unsigned char *input,
-                      unsigned char *output )
+                      unsigned char *output)
 {
-    int r = 0;
-    size_t n;
-
     if (esp_aes_validate_input(ctx, input, output)) {
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
-    if (!stream_block) {
-        ESP_LOGE(TAG, "No stream supplied");
-        return -1;
+    if (!stream_block || !nonce_counter || !nc_off) {
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
-
-    if (!nonce_counter) {
-        ESP_LOGE(TAG, "No nonce supplied");
-        return -1;
-    }
-
-    if (!nc_off) {
-        ESP_LOGE(TAG, "No nonce offset supplied");
-        return -1;
-    }
-
-    n = *nc_off;
 
     if (!valid_key_length(ctx)) {
-        return -1;
+        return MBEDTLS_ERR_AES_INVALID_KEY_LENGTH;
     }
+
+    size_t n = *nc_off;
 
     /* Process any unprocessed bytes left in stream block from
        last operation */
@@ -454,7 +415,6 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
     }
 
     if (length > 0) {
-
         esp_aes_acquire_hardware();
         ctx->key_in_hardware = 0;
         ctx->key_in_hardware = aes_hal_setkey(ctx->key, ctx->key_bytes, ESP_AES_DECRYPT);
@@ -462,21 +422,18 @@ int esp_aes_crypt_ctr(esp_aes_context *ctx,
         aes_hal_mode_init(ESP_AES_BLOCK_MODE_CTR);
         aes_hal_set_iv(nonce_counter);
 
-        r = esp_aes_process_dma(ctx, input, output, length, stream_block);
-
-        if (r != 0) {
+        esp_err_t err = esp_aes_process_dma(ctx, input, output, length, stream_block);
+        if (err != ESP_OK) {
             esp_aes_release_hardware();
-            return r;
+            return ESP_FAIL;
         }
 
         aes_hal_read_iv(nonce_counter);
-
         esp_aes_release_hardware();
-
     }
-    *nc_off = n + (length % AES_BLOCK_BYTES);
 
-    return r;
+    *nc_off = n + (length % AES_BLOCK_BYTES);
+    return ESP_OK;
 }
 
 /*
@@ -487,27 +444,23 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
                        size_t length,
                        unsigned char iv[16],
                        const unsigned char *input,
-                       unsigned char *output )
+                       unsigned char *output)
 {
-    unsigned char c;
-    unsigned char ov[17];
-    int r = 0;
-    size_t block_bytes = length - (length % AES_BLOCK_BYTES);
-
     if (esp_aes_validate_input(ctx, input, output)) {
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
     if (!iv) {
-        ESP_LOGE(TAG, "No IV supplied");
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
-
 
     if (!valid_key_length(ctx)) {
-        ESP_LOGE(TAG, "Invalid key length!");
-        return -1;
+        return MBEDTLS_ERR_AES_INVALID_KEY_LENGTH;
     }
+
+    unsigned char c;
+    unsigned char ov[17];
+    size_t block_bytes = length - (length % AES_BLOCK_BYTES);
 
     /* The DMA engine will only output correct IV if it runs
        full blocks of input in CFB8 mode
@@ -515,17 +468,15 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
     esp_aes_acquire_hardware();
 
     if (block_bytes > 0) {
-
         ctx->key_in_hardware = 0;
         ctx->key_in_hardware = aes_hal_setkey(ctx->key, ctx->key_bytes, mode);
         aes_hal_mode_init(ESP_AES_BLOCK_MODE_CFB8);
         aes_hal_set_iv(iv);
-        r = esp_aes_process_dma(ctx, input, output, block_bytes, NULL);
+        esp_err_t err = esp_aes_process_dma(ctx, input, output, block_bytes, NULL);
         aes_hal_read_iv(iv);
-
-        if (r != 0) {
+        if (err != ESP_OK) {
             esp_aes_release_hardware();
-            return r;
+            return ESP_FAIL;
         }
 
         length -= block_bytes;
@@ -540,30 +491,29 @@ int esp_aes_crypt_cfb8(esp_aes_context *ctx,
         aes_hal_mode_init(ESP_AES_BLOCK_MODE_ECB);
 
         while ( length-- ) {
-            memcpy( ov, iv, 16 );
+            memcpy(ov, iv, 16);
 
-            r = esp_aes_process_dma(ctx, iv, iv, AES_BLOCK_BYTES, NULL);
-            if (r != 0) {
+            esp_err_t err = esp_aes_process_dma(ctx, iv, iv, AES_BLOCK_BYTES, NULL);
+            if (err != ESP_OK) {
                 esp_aes_release_hardware();
-                return r;
+                return ESP_FAIL;
             }
 
-            if ( mode == MBEDTLS_AES_DECRYPT ) {
+            if (mode == MBEDTLS_AES_DECRYPT) {
                 ov[16] = *input;
             }
 
             c = *output++ = ( iv[0] ^ *input++ );
 
-            if ( mode == MBEDTLS_AES_ENCRYPT ) {
+            if (mode == MBEDTLS_AES_ENCRYPT) {
                 ov[16] = c;
             }
-            memcpy( iv, ov + 1, 16 );
+            memcpy(iv, ov + 1, 16);
         }
-
     }
-    esp_aes_release_hardware();
 
-    return r;
+    esp_aes_release_hardware();
+    return ESP_OK;
 }
 
 /*
@@ -577,31 +527,21 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
                          const unsigned char *input,
                          unsigned char *output )
 {
-    uint8_t c;
-    int r = 0;
-    size_t stream_bytes = 0;
-    size_t n;
-
     if (esp_aes_validate_input(ctx, input, output)) {
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
-    if (!iv) {
-        ESP_LOGE(TAG, "No IV supplied");
-        return -1;
-    }
-
-    if (!iv_off) {
-        ESP_LOGE(TAG, "No IV offset supplied");
-        return -1;
+    if (!iv || !iv_off) {
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
     if (!valid_key_length(ctx)) {
-        ESP_LOGE(TAG, "Invalid key length!");
-        return -1;
+        return MBEDTLS_ERR_AES_INVALID_KEY_LENGTH;
     }
 
-    n = *iv_off;
+    uint8_t c;
+    size_t stream_bytes = 0;
+    size_t n = *iv_off;
 
     /* First process the *iv_off bytes
      * which are pending from the previous call to this API
@@ -618,7 +558,6 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
         length--;
     }
 
-
     if (length > 0) {
         stream_bytes = length % AES_BLOCK_BYTES;
         esp_aes_acquire_hardware();
@@ -627,10 +566,10 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
         aes_hal_mode_init(ESP_AES_BLOCK_MODE_CFB128);
         aes_hal_set_iv(iv);
 
-        r = esp_aes_process_dma(ctx, input, output, length, iv);
-        if (r != 0) {
+        esp_err_t err = esp_aes_process_dma(ctx, input, output, length, iv);
+        if (err != ESP_OK) {
             esp_aes_release_hardware();
-            return r;
+            return ESP_FAIL;
         }
 
         if (stream_bytes == 0) {
@@ -650,7 +589,7 @@ int esp_aes_crypt_cfb128(esp_aes_context *ctx,
     }
 
     *iv_off = n + stream_bytes;
-    return r;
+    return ESP_OK;
 }
 
 /*
@@ -663,25 +602,16 @@ int esp_aes_crypt_ofb(esp_aes_context *ctx,
                       const unsigned char *input,
                       unsigned char *output )
 {
-    int r = 0;
-    size_t n;
-    size_t stream_bytes = 0;
-
     if (esp_aes_validate_input(ctx, input, output)) {
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
-    if (!iv) {
-        ESP_LOGE(TAG, "No IV supplied");
-        return -1;
+    if (!iv || !iv_off) {
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
-    if (!iv_off) {
-        ESP_LOGE(TAG, "No IV offset supplied");
-        return -1;
-    }
-
-    n = *iv_off;
+    size_t n = *iv_off;
+    size_t stream_bytes = 0;
 
     /* If there is an offset then use the output of the previous AES block
         (the updated IV) to calculate the new output */
@@ -699,10 +629,10 @@ int esp_aes_crypt_ofb(esp_aes_context *ctx,
         aes_hal_mode_init(ESP_AES_BLOCK_MODE_OFB);
         aes_hal_set_iv(iv);
 
-        r = esp_aes_process_dma(ctx, input, output, length, iv);
-        if (r != 0) {
+        esp_err_t err = esp_aes_process_dma(ctx, input, output, length, iv);
+        if (err != ESP_OK) {
             esp_aes_release_hardware();
-            return r;
+            return ESP_FAIL;
         }
 
         aes_hal_read_iv(iv);
@@ -710,8 +640,7 @@ int esp_aes_crypt_ofb(esp_aes_context *ctx,
     }
 
     *iv_off = n + stream_bytes;
-
-    return r;
+    return ESP_OK;
 }
 
 /*
@@ -722,23 +651,25 @@ int esp_aes_crypt_ecb(esp_aes_context *ctx,
                       const unsigned char *input,
                       unsigned char *output)
 {
-    int r;
+    int r = ESP_FAIL;
 
     if (esp_aes_validate_input(ctx, input, output)) {
-        return -1;
+        return MBEDTLS_ERR_AES_BAD_INPUT_DATA;
     }
 
     if (!valid_key_length(ctx)) {
-        ESP_LOGE(TAG, "Invalid key length!");
-        return -1;
+        return MBEDTLS_ERR_AES_INVALID_KEY_LENGTH;
     }
 
     esp_aes_acquire_hardware();
     ctx->key_in_hardware = 0;
     ctx->key_in_hardware = aes_hal_setkey(ctx->key, ctx->key_bytes, mode);
     aes_hal_mode_init(ESP_AES_BLOCK_MODE_ECB);
-    r = esp_aes_process_dma(ctx, input, output, AES_BLOCK_BYTES, NULL);
-    esp_aes_release_hardware();
 
+    if (esp_aes_process_dma(ctx, input, output, AES_BLOCK_BYTES, NULL) == ESP_OK) {
+        r = ESP_OK;
+    }
+
+    esp_aes_release_hardware();
     return r;
 }

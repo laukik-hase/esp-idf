@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -66,6 +66,9 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
         .filter_enable   = 1,
     },
     /* Region6: Peripherals region access. (RW)*/
+    /* TODO: Only the AES and SHA peripherals are protected
+     * RSA, ECC, DS and HMAC are open to the REE side
+     */
     {
         .regn_num = 6,
         .regn_start_addr = SOC_PERIPHERAL_LOW,
@@ -76,7 +79,7 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     /* Region7: Peripherals region access. (RW)*/
     {
         .regn_num = 7,
-        .regn_start_addr = DR_REG_IO_MUX_BASE,
+        .regn_start_addr = DR_REG_RSA_BASE,
         .regn_end_addr   = (DR_REG_TEE_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
@@ -107,13 +110,39 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     },
 };
 
+/* NOTE: Following are the master IDs for setting the security mode and access through APM:
+ * +---------+-------------+
+ * |   Bit   |   Source    |
+ * +---------+-------------+
+ * | 0       | HP CPU      |
+ * | 1       | LP CPU      |
+ * | 2       | reserved    |
+ * | 3       | SDIO_SLV    |
+ * | 4       | reserved    |
+ * | 5       | MEM_MONITOR |
+ * | 6       | TRACE       |
+ * | 7~15    | reserved    |
+ * | 16      | SPI2        |
+ * | 17      | Dummy-1     |
+ * | 18      | UHCI        |
+ * | 19      | I2S         |
+ * | 20      | Dummy-4     |
+ * | 21      | Dummy-5     |
+ * | 22      | AES         |
+ * | 23      | SHA         |
+ * | 24      | ADC         |
+ * | 25      | PARLIO      |
+ * | 26~31   | Dummy-10~15 |
+ * +---------+-------------+
+ */
+
 /* HP APM configuration for the Masters. */
 apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data = {
     .apm_ctrl   = HP_APM_CTRL,
     .apm_m_cnt  = HP_APM_MAX_ACCESS_PATH,
     .sec_mode   = APM_LL_SECURE_MODE_REE0,
-    /* Except crypto DMA and HP CPU, all other masters will be switch to REE0 mode.*/
-    .master_ids = 0xFFBFFFFE,
+    /* Except crypto DMA (AES and SHA) and HP CPU, all other masters will be switch to REE0 mode - refer above note */
+    .master_ids = 0xFF3FFFFE,
     .pms_data   = hp_apm_pms_data,
 };
 
@@ -135,8 +164,8 @@ apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data_tee = {
     .apm_ctrl   = HP_APM_CTRL,
     .apm_m_cnt  = HP_APM_MAX_ACCESS_PATH,
     .sec_mode   = APM_LL_SECURE_MODE_TEE,
-    /* Crypto DMA will be switch to TEE mode. */
-    .master_ids = 0x400001,
+    /* Crypto DMA will be switch to TEE mode - refer above note*/
+    .master_ids = 0xC00001,
     .pms_data   = hp_apm_pms_data_tee,
 };
 
