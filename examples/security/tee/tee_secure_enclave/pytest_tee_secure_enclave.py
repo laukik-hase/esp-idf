@@ -8,6 +8,7 @@ from pytest_embedded import Dut
 
 
 @pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.generic
 def test_example_tee_secure_enclave(dut: Dut) -> None:
     binary_file = os.path.join(dut.app.binary_path, 'tee_secure_enclave.bin')

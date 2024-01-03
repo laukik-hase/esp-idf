@@ -6,14 +6,10 @@ import os
 import pytest
 from pytest_embedded import Dut
 
-CONFIGS = [
-    pytest.param('default_esp32s3', marks=[pytest.mark.esp32s3]),
-    pytest.param('default_esp32c6', marks=[pytest.mark.esp32c6]),
-]
 
-
+@pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS, indirect=True)
 def test_example_tee_basic(dut: Dut) -> None:
     binary_file = os.path.join(dut.app.binary_path, 'tee_basic.bin')
     bin_size = os.path.getsize(binary_file)
