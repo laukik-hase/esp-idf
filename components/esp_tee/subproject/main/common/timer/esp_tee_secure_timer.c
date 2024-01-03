@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -104,12 +104,6 @@ uint32_t tee_timer_init(uint32_t enable)
     timer_ll_enable_intr(thw, TIMER_LL_EVENT_ALARM(TEE_SECURE_TIMER), false);
     // clear pending interrupt event
     timer_ll_clear_intr_status(thw, TIMER_LL_EVENT_ALARM(TEE_SECURE_TIMER));
-
-#ifdef SOC_CPU_HAS_FLEXIBLE_INTC
-    esprv_intc_int_set_priority(TEE_SECURE_INUM, 1);
-    esprv_intc_int_set_type(TEE_SECURE_INUM, ESP_CPU_INTR_TYPE_LEVEL);
-    esprv_intc_int_set_threshold(1);
-#endif
 
     esp_tee_int_register((void *)&timer_vd);
 

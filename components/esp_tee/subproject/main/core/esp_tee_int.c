@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -134,9 +134,12 @@ int esp_tee_int_unregister(void *arg)
 }
 
 #ifdef CONFIG_IDF_TARGET_ESP32C6
-#define TEE_SECURE_INT_MASK_0  (0x304000)
-#define TEE_SECURE_INT_MASK_1  (0x800F8)
-#define TEE_SECURE_INT_MASK_2  (0x1E00)
+// EFUSE_INTR, LP_APM_M0_INTR, LP_APM_M1_INTR
+#define TEE_SECURE_INT_MASK_0  (0x00304000)
+// HP_APM_M0_INTR, HP_APM_M1_INTR, HP_APM_M2_INTR, HP_APM_M3_INTR, LP_APM0_INTR, TG0_T0_INTR
+#define TEE_SECURE_INT_MASK_1  (0x000800F8)
+// AES_INTR, SHA_INTR, RSA_INTR, ECC_INTR
+#define TEE_SECURE_INT_MASK_2  (0x00001E00)
 #define FIND_MSB_SET(n) (31 - __builtin_clz(n))
 
 /* called from vectors.S */

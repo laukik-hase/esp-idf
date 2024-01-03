@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -47,6 +47,17 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     uint32_t mstat = RV_READ_CSR(mstatus);
     mstat |= MSTATUS_UIE;
     RV_WRITE_CSR(mstatus, mstat);
+
+    /* TODO: IDF-8958
+     * The values for the secure interrupt number and priority and
+     * the interrupt priority threshold (for both M and U mode) need
+     * to be investigated further
+     */
+#ifdef SOC_CPU_HAS_FLEXIBLE_INTC
+    esprv_intc_int_set_priority(TEE_SECURE_INUM, 1);
+    esprv_intc_int_set_type(TEE_SECURE_INUM, ESP_CPU_INTR_TYPE_LEVEL);
+    esprv_intc_int_set_threshold(1);
+#endif
 
     /* PMP, PMA and APM configuration to isolate the resources between TEE and REE. */
     esp_tee_configure_region_protection();
