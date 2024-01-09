@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2023 Espressif Systems (Shanghai) CO LTD
+# SPDX-FileCopyrightText: 2022-2024 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
 
 # pylint: disable=W0621  # redefined-outer-name
@@ -67,6 +67,20 @@ class TEESerial(IdfSerial):
 
         # Restore self.app.flash files to original value
         self.app.flash_files = prev_flash_files
+
+    @EspSerial.use_esptool(hard_reset_after=False)
+    def flash_with_empty_secure_enclave(self) -> None:
+        # Setting up the serial port
+        self.esp_port = os.getenv('ESPPORT')
+        if self.esp_port is None:
+            raise RuntimeError('ESPPORT not specified')
+
+        # Flashing other binaries
+        self.app.flash_settings['encrypt'] = False
+        self.flash()
+
+        # Erase the passive partition
+        self.erase_partition('secure_enclave')
 
 
 @pytest.fixture(scope='module')

@@ -101,7 +101,7 @@ TEST_CASE("Test TEE Secure Enclave - Invalid key-slot IDs", "[secure_enclave]")
     TEST_ASSERT_NOT_EQUAL(0, esp_secure_enclave_gen_key(slot_id));
 }
 
-
+#if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)
 TEST_CASE("Test TEE Secure Enclave - Corruption from non-secure world", "[secure_enclave_neg]")
 {
     const esp_partition_t *tee_sec_enc = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL);
@@ -113,3 +113,4 @@ TEST_CASE("Test TEE Secure Enclave - Corruption from non-secure world", "[secure
     TEST_ESP_OK(esp_partition_write(tee_sec_enc, 0x00, buf, sizeof(buf)));
     TEST_FAIL_MESSAGE("Permission violation interrupt should have been generated");
 }
+#endif

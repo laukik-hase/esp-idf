@@ -165,7 +165,6 @@ TEST_CASE("Test Secure interrupt in Secure World", "[basic]")
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
 }
 
-#if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)
 static volatile uint32_t *get_ns_int_count(void)
 {
     return &ns_int_count;
@@ -201,7 +200,6 @@ TEST_CASE("Test Non-secure interrupt in Secure World", "[basic]")
     ESP_LOGI(TAG, "Disabling test timer from non-secure world");
     test_timer_deinit();
 }
-#endif
 
 TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[basic]")
 {
