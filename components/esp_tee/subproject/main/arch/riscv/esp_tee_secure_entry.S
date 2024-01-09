@@ -1,9 +1,10 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "soc/tee_reg.h"
+#include "soc/plic_reg.h"
 
     .global   esp_tee_service_dispatcher
 
@@ -34,6 +35,13 @@ _sec_world_entry:
     li t1, 0x0 #APM_LL_SECURE_MODE_TEE
     sw t1, 0(t0)
 
+/* Update UIE to not delegate user mode interrupt.
+ * Could it be done in ecall handler?
+ */
+    csrwi   mideleg, 0
+    csrwi   uie, 0
+    csrrci  a5, mstatus, 1
+
     jal esp_tee_service_dispatcher
 
 #Switch To REE0 mode.
@@ -46,6 +54,15 @@ _sec_world_entry:
     lw sp, 0(t0)
     li a1, 0x1
     fence
+
+/* Update back UIE to delegate user mode interrupt.
+ * Could it be done in ecall handler?
+ */
+   lui     t0, 0xffffc
+   addi    t0, t0, -1
+   csrw    mideleg, t0
+   csrw    uie, t0
+   csrrsi  t0, mstatus, 1
 
     ecall
     fence

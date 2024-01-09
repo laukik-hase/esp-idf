@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2017-2021 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2017-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -15,6 +15,12 @@
     .equ CONTEXT_SIZE, (SAVE_REGS * 4)
     .equ panic_from_exception, tee_panic_handler
     .equ panic_from_isr, panicHandler
+
+     .section .data
+     .align 4
+     .global rtn_flag
+ rtn_flag:
+     .word 0
 
 /* Macro which first allocates space on the stack to save general
  * purpose registers, and then save them. GP register is excluded.
@@ -157,6 +163,12 @@ _restore_skip:
 _user_ecall:
 	li  t1,8
 	bne t0,t1,normal
+
+    /* Check if returning after user interrupt handling. */
+    la t0, rtn_flag
+    lw t0, 0(t0)
+    la t1, _rtn_from_ns_int
+    beq t0, t1, _rtn_from_ns_int
 
 	/* Currently in user mode ecall,there are three situations:
 	1. Switch to machine mode
@@ -312,8 +324,65 @@ _interrupt_handler:
     /* mask off the interrupt flag of mcause */
     li	    t0, 0x7fffffff
     and     a1, a1, t0
-    jal     esp_tee_global_interrupt_handler
 
+    li      t0, 14
+    bne     t0, a1, _ns_interrupt
+
+    jal     esp_tee_global_interrupt_handler
+    j       _sec_interrupt
+
+_ns_interrupt:
+    /* It's a non-secure interrupt. We use mret to switch to User mode.
+     * Perform these steps to before switching to non-secure mode:
+     * 1. Set mepc to non-secure mode global interrupt handler.
+     * 2. Clear mstatus MPP filed so that mret cause privilege level switch to User mode.
+     * 3. Set ra register to user mode ecall handler, which facilitate control to return
+     *    to Machine mode through User ecall handler.
+     * 4. Set a flag to identify when return form User mode that its return after handling
+     *    non-secure interrupt.
+     * 5. Save current sp into S1 and switch sp to non-secure interrupt stack.
+     */
+    #1.
+    la     t0, esp_tee_app_config
+    lw     t1, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1(t0)
+    csrw   mepc, t1
+
+    #2.
+    li     t1, 0x1800
+    csrc   mstatus, t1
+
+    #3.
+    lw     ra, ESP_TEE_CONFIG_OFFS_NS_ENTRY_ADDR(t0)
+
+    #4.
+    la t1, rtn_flag
+    la t2, _rtn_from_ns_int
+    sw t2, 0(t1)
+
+    #5.
+    lw t1, ESP_TEE_CONFIG_OFFS_NS_INT_STACK(t0)
+    lw a0, 0(t1)
+
+    mv s1, sp
+    mv sp, a0
+
+    mret
+
+_rtn_from_ns_int:
+    /* Control is return from non-secure world after handling non-secure interrupt. */
+    /* Set the mstatus MPP field. */
+    li     t0, 0x1800
+    csrs   mstatus, t0
+
+    /* Restore the secure stack pointer. */
+    mv sp, s1
+
+    /* Clear the flag. */
+    la t0, rtn_flag
+    li t1, 0x0
+    sw t1, 0(t0)
+
+_sec_interrupt:
     /* After dispatch c handler, disable interrupt to make freertos make context switch */
 
 #    li      t0, 0x8

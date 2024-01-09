@@ -164,7 +164,7 @@ int _ss_esp_tee_non_secure_int_test(volatile uint32_t *volatile ns_int_count)
     uint32_t count = 0;
     count = *ns_int_count;
 
-    while ((*ns_int_count <= TEE_TEST_INT_COUNT)) {
+    while ((*ns_int_count < TEE_TEST_INT_COUNT)) {
         if (*ns_int_count > count) {
             count = *ns_int_count;
             ESP_LOGI(TAG, "Interrupt count %d", count);

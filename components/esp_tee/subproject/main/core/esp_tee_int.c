@@ -11,7 +11,10 @@
 #include "hal/cpu_ll.h"
 #include "esp_cpu.h"
 
-#define INTR_SET_SIZE      (32)
+#define INTR_SET_SIZE            (32)
+
+#define INTR_DISABLED_INUM       (6)
+#define INTR_SYSTIMER_TICK_INUM  (11)  /* TODO: Only for testing purposes */
 
 static const char *TAG = "esp_tee_intr";
 
@@ -26,6 +29,14 @@ extern tee_handler_table_entry _xt_interrupt_table[TEE_MAX_INTR_SOURCE * portNUM
 #define tee_interrupt_table _xt_interrupt_table
 #else
 static tee_handler_table_entry tee_interrupt_table[TEE_MAX_INTR_SOURCE * portNUM_PROCESSORS];
+#endif
+
+#ifdef CONFIG_IDF_TARGET_ESP32C6
+/* TODO: Move to a dedicated header */
+extern void esp_tee_intc_int_enable(uint32_t intr_mask);
+extern void esp_tee_intc_int_disable(uint32_t intr_mask);
+extern void esp_tee_intc_int_enable_m(uint32_t intr_mask);
+extern void esp_tee_intc_int_disable_m(uint32_t intr_mask);
 #endif
 
 static uint32_t protected_sources[4];
@@ -59,13 +70,28 @@ void tee_unhandled_interrupt(void *arg)
  */
 void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
 {
-    if (is_source_protected(model_num)) {
+    if (is_source_protected(model_num) || intr_num == TEE_SECURE_INUM) {
         return;
     }
 
-    if (intr_num == TEE_SECURE_INUM) {
-        return;
+#if CONFIG_IDF_TARGET_ESP32C6
+    /* TODO: Handling of U-mode interrupts in M-mode is still pending
+     *
+     * 1. Switch to U-mode: Enable delegation of all interrupts to U-mode
+     *    (except the TEE secure interrupt)
+     * 2. Switch to M-mode: Revoke delegation of all interrupts to U-mode
+     * 3. [WIP] If an user interrupt occurs in M-mode, find the source and
+     *    switch to U-mode for servicing it. Do so while not manipulating
+     *    the U-mode configuration (registers, stack, etc.)
+     */
+    if (intr_num != ETS_INVALID_INUM) {
+        if (intr_num == INTR_DISABLED_INUM) {
+            esp_tee_intc_int_disable(BIT(intr_num));
+        } else {
+            esp_tee_intc_int_enable(BIT(intr_num));
+        }
     }
+#endif
 
     esp_rom_route_intr_matrix(cpu_no, model_num, intr_num);
 }
@@ -111,10 +137,11 @@ int esp_tee_int_register(void *arg)
 
     tee_set_interrupt_handler(vd);
 
-    esp_rom_route_intr_matrix(cpu, vd->source, TEE_SECURE_INUM);
+#if CONFIG_IDF_TARGET_ESP32C6
+    esp_tee_intc_int_enable_m(BIT(TEE_SECURE_INUM));
+#endif
 
-    //Enable int at CPU-level;
-    esp_cpu_intr_enable(1 << TEE_SECURE_INUM);
+    esp_rom_route_intr_matrix(cpu, vd->source, TEE_SECURE_INUM);
 
     return 0;
 }
@@ -124,8 +151,9 @@ int esp_tee_int_unregister(void *arg)
     int cpu = esp_cpu_get_core_id();
     struct vector_desc_t *vd = (struct vector_desc_t *)arg;
 
-    //Disable int at CPU-level;
-    esp_cpu_intr_disable(1 << TEE_SECURE_INUM);
+#if CONFIG_IDF_TARGET_ESP32C6
+    esp_tee_intc_int_disable_m(BIT(TEE_SECURE_INUM));
+#endif
 
     //Setting back the default value for interrupt pin.
     esp_rom_route_intr_matrix(cpu, vd->source, 16);
@@ -162,6 +190,8 @@ void esp_tee_global_interrupt_handler(intptr_t sp, int mcause)
         if (!status) {
             break;
         }
+
+        ESP_LOGW(TAG, "Found intr src: %d", source);
 
         tee_handler_table_entry ih = tee_interrupt_table[source];
 

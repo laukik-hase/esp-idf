@@ -769,7 +769,7 @@ _w0_xt_lowint1:
     movi    a1, 0x2
     s32i    a1, a0, 0
     movi    a0, WCL_CORE_1_WORLD_TRIGGER_ADDR_REG
-    /* a2 = esp_tee_app_config.ns_xt_lowint1 */
+    /* a2 = esp_tee_app_config.ns_int_handler */
     movi    a2, esp_tee_app_config
     l32i    a2, a2, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1
     s32i    a2, a0, 0
@@ -827,7 +827,7 @@ _core0_w0_xt_lowint1:
     movi    a1, 0x2
     s32i    a1, a0, 0
     movi    a0, WCL_CORE_0_WORLD_TRIGGER_ADDR_REG
-    /* a2 = esp_tee_app_config.ns_xt_lowint1 */
+    /* a2 = esp_tee_app_config.ns_int_handler */
     movi    a2, esp_tee_app_config
     l32i    a2, a2, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1
     s32i    a2, a0, 0
@@ -848,7 +848,7 @@ _core0_w0_xt_lowint1:
      */
     wsr     sp, EXCSAVE_1
 
-    /* call0 esp_tee_app_config.ns_xt_lowint1 */
+    /* call0 esp_tee_app_config.ns_int_handler */
     callx0  a2
 
 _w0_lowint1_context_restore:

@@ -228,3 +228,37 @@ bool __wrap_esp_flash_encryption_enabled(void)
 {
     return esp_tee_service_call(1, SS_ESP_FLASH_ENCRYPTION_ENABLED);
 }
+
+#if CONFIG_IDF_TARGET_ESP32C6
+
+void __wrap_esprv_intc_int_enable(uint32_t intr_mask)
+{
+    esp_tee_service_call(2, SS_ESPRV_INTC_INT_ENABLE, intr_mask);
+}
+
+void __wrap_esprv_intc_int_disable(uint32_t intr_mask)
+{
+    esp_tee_service_call(2, SS_ESPRV_INTC_INT_DISABLE, intr_mask);
+}
+
+void __wrap_esprv_intc_int_set_type(int intr_num, enum intr_type type)
+{
+    esp_tee_service_call(3, SS_ESPRV_INTC_INT_SET_TYPE, intr_num, type);
+}
+
+void __wrap_esprv_intc_int_set_priority(int rv_int_num, int priority)
+{
+    esp_tee_service_call(3, SS_ESPRV_INTC_INT_SET_PRIORITY, rv_int_num, priority);
+}
+
+void __wrap_esprv_intc_int_set_threshold(int priority_threshold)
+{
+    esp_tee_service_call(2, SS_ESPRV_INTC_INT_SET_THRESHOLD, priority_threshold);
+}
+
+void __wrap_esprv_intc_int_edge_ack(int intr_num)
+{
+    esp_tee_service_call(2, SS_ESPRV_INTC_INT_EDGE_ACK, intr_num);
+}
+
+#endif //CONFIG_IDF_TARGET_ESP32C6

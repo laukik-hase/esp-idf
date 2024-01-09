@@ -34,6 +34,7 @@ endif()
 if(CONFIG_IDF_TARGET_ESP32C6)
     list(APPEND srcs "soc/${target}/esp_tee_access_control.c")
     list(APPEND srcs "soc/${target}/esp_tee_apm_config.c")
+    list(APPEND srcs "soc/${target}/esp_tee_interrupt.c")
 endif()
 
 # Common module implementation for TEE

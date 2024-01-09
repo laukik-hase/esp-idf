@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2020-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -229,7 +229,7 @@ FORCE_INLINE_ATTR void esp_cpu_intr_set_ivt_addr(const void *ivt_addr)
 #ifdef __XTENSA__
     xt_utils_set_vecbase((uint32_t)ivt_addr);
 #else
-    rv_utils_set_mtvec((uint32_t)ivt_addr);
+    rv_utils_set_xtvec((uint32_t)ivt_addr);
 #endif
 }
 
@@ -373,7 +373,7 @@ FORCE_INLINE_ATTR void esp_cpu_intr_enable(uint32_t intr_mask)
 #ifdef __XTENSA__
     xt_ints_on(intr_mask);
 #else
-    rv_utils_intr_enable(intr_mask);
+    esprv_intc_int_enable(intr_mask);
 #endif
 }
 
@@ -387,7 +387,7 @@ FORCE_INLINE_ATTR void esp_cpu_intr_disable(uint32_t intr_mask)
 #ifdef __XTENSA__
     xt_ints_off(intr_mask);
 #else
-    rv_utils_intr_disable(intr_mask);
+    esprv_intc_int_disable(intr_mask);
 #endif
 }
 
@@ -401,7 +401,7 @@ FORCE_INLINE_ATTR uint32_t esp_cpu_intr_get_enabled_mask(void)
 #ifdef __XTENSA__
     return xt_utils_intr_get_enabled_mask();
 #else
-    return rv_utils_intr_get_enabled_mask();
+    return esprv_intc_get_interrupt_unmask();
 #endif
 }
 
@@ -416,7 +416,7 @@ FORCE_INLINE_ATTR void esp_cpu_intr_edge_ack(int intr_num)
 #ifdef __XTENSA__
     xthal_set_intclear((unsigned) (1 << intr_num));
 #else
-    rv_utils_intr_edge_ack((unsigned) intr_num);
+    esprv_intc_intr_edge_ack(intr_num);
 #endif
 }
 

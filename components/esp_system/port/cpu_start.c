@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2015-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2015-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -329,18 +329,8 @@ void IRAM_ATTR call_start_cpu0(void)
     );
 #endif
 
-#if CONFIG_IDF_TARGET_ESP32S3
     esp_cpu_intr_set_ivt_addr(&_vector_table);
-#elif CONFIG_IDF_TARGET_ESP32C6
-    // Move exception vectors to IRAM
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
-        esp_cpu_intr_set_ivt_addr(&_vector_table);
-    } else {
-        uint32_t utvec_val = (uint32_t)&_vector_table;
-        utvec_val |= 1; // Set MODE field to treat MTVEC as a vector base address
-        RV_WRITE_CSR(utvec, utvec_val);
-    }
-#endif
+
     rst_reas[0] = esp_rom_get_reset_reason(0);
 #if !CONFIG_ESP_SYSTEM_SINGLE_CORE_MODE
     rst_reas[1] = esp_rom_get_reset_reason(1);

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2020-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -24,6 +24,7 @@ extern "C" {
 #define CSR_PCMR_MACHINE    0x7e1
 #define CSR_PCCR_MACHINE    0x7e2
 #define CSR_PCCR_USER       0x802
+/* Holds the current privilege level during execution - Specific to ESP32-C6 */
 #define CSR_HPMCNTR16       0xC10
 
 /* --------------------------------------------------- CPU Control -----------------------------------------------------
@@ -132,16 +133,6 @@ FORCE_INLINE_ATTR void rv_utils_intr_disable(uint32_t intr_mask)
         esprv_intc_int_disable(intr_mask);
         RV_SET_CSR(ustatus, old_ustatus & USTATUS_UIE);
     }
-}
-
-FORCE_INLINE_ATTR uint32_t rv_utils_intr_get_enabled_mask(void)
-{
-    return REG_READ(INTERRUPT_CORE0_CPU_INT_ENABLE_REG);
-}
-
-FORCE_INLINE_ATTR void rv_utils_intr_edge_ack(unsigned int intr_num)
-{
-    REG_SET_BIT(INTERRUPT_CORE0_CPU_INT_CLEAR_REG, intr_num);
 }
 
 FORCE_INLINE_ATTR void rv_utils_intr_global_enable(void)
@@ -262,16 +253,26 @@ FORCE_INLINE_ATTR bool rv_utils_compare_and_set(volatile uint32_t *addr, uint32_
     // ESP32C6 starts to support atomic CAS instructions, but it is still a single core target, no need to implement
     // through lr and sc instructions for now
     // For an RV target has no atomic CAS instruction, we can achieve atomicity by disabling interrupts
-    unsigned old_mstatus;
-    old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+    unsigned old_xstatus;
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        old_xstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+    } else {
+        old_xstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+    }
+
     // Compare and set
     uint32_t old_value;
     old_value = *addr;
     if (old_value == compare_value) {
         *addr = new_value;
     }
+
     // Restore interrupts
-    RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        RV_SET_CSR(mstatus, old_xstatus & MSTATUS_MIE);
+    } else {
+        RV_SET_CSR(ustatus, old_xstatus & USTATUS_UIE);
+    }
 
     return (old_value == compare_value);
 }

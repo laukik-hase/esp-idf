@@ -71,9 +71,13 @@ else()
                            SRCS ${srcs}
                            PRIV_REQUIRES efuse esp_system spi_flash)
 
-    if(CONFIG_SECURE_ENABLE_TEE AND CONFIG_IDF_TARGET_ESP32S3)
-        # make sure the version of _xt_nmi in nmi_app_handler.S is always linked
-        target_link_libraries(${COMPONENT_LIB} INTERFACE "-u nmi_app_handler_impl")
+    if(CONFIG_SECURE_ENABLE_TEE)
+        set(EXTRA_LINK_FLAGS)
+        if(CONFIG_IDF_TARGET_ESP32S3)
+            # make sure the version of _xt_nmi in nmi_app_handler.S is always linked
+            list(APPEND EXTRA_LINK_FLAGS "-u nmi_app_handler_impl")
+        endif()
+        target_link_libraries(${COMPONENT_LIB} INTERFACE "${EXTRA_LINK_FLAGS}")
     endif()
 endif()
 

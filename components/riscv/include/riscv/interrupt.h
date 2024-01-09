@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2015-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2015-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -123,6 +123,13 @@ void esprv_intc_int_set_threshold(int priority_threshold);
  * @return uint32_t interrupt unmask
  */
 uint32_t esprv_intc_get_interrupt_unmask(void);
+
+/**
+ * @brief Acknowledge an edge interrupt
+ *
+ * @param intr_num Interrupt number
+ */
+void esprv_intc_intr_edge_ack(int intr_num);
 
 #ifdef __cplusplus
 }

@@ -54,6 +54,16 @@ typedef void (*secure_service_t)(void);
 
 extern const secure_service_t tee_secure_service_table[];
 
+#if CONFIG_IDF_TARGET_ESP32C6
+/* TODO: Move to a dedicated header */
+extern void esp_tee_intc_int_enable(uint32_t intr_mask);
+extern void esp_tee_intc_int_disable(uint32_t intr_mask);
+extern void esp_tee_intc_int_set_priority(int rv_int_num, int priority);
+extern void esp_tee_intc_int_set_type(int intr_num, enum intr_type type);
+extern void esp_tee_intc_int_set_threshold(int priority_threshold);
+extern void esp_tee_intc_int_edge_ack(int intr_num);
+#endif
+
 void _ss_invalid_secure_service(void)
 {
     assert(0);
@@ -273,6 +283,40 @@ esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t cl
 {
     return esp_att_generate_token(nonce, client_id, psa_cert_ref, token_buf, token_buf_size, token_len);
 }
+#endif
+
+#if CONFIG_IDF_TARGET_ESP32C6
+
+void _ss_esprv_intc_int_enable(uint32_t intr_mask)
+{
+    esp_tee_intc_int_enable(intr_mask);
+}
+
+void _ss_esprv_intc_int_disable(uint32_t intr_mask)
+{
+    esp_tee_intc_int_disable(intr_mask);
+}
+
+void _ss_esprv_intc_int_set_type(int intr_num, enum intr_type type)
+{
+    esp_tee_intc_int_set_type(intr_num, type);
+}
+
+void _ss_esprv_intc_int_set_priority(int rv_int_num, int priority)
+{
+    esp_tee_intc_int_set_priority(rv_int_num, priority);
+}
+
+void _ss_esprv_intc_int_set_threshold(int priority_threshold)
+{
+    esp_tee_intc_int_set_threshold(priority_threshold);
+}
+
+void _ss_esprv_intc_int_edge_ack(int intr_num)
+{
+    esp_tee_intc_int_edge_ack(intr_num);
+}
+
 #endif
 
 /**
