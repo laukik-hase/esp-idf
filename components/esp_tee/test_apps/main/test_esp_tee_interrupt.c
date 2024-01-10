@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -8,6 +8,7 @@
 #include "esp_tee.h"
 #include "secure_service_num.h"
 #include "esp_log.h"
+#include "esp_tee_test.h"
 
 extern void timer_test_init(bool for_ns_world);
 extern void timer_test_deinit(void);
@@ -72,7 +73,6 @@ TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][basic]")
     TEST_ASSERT_EQUAL_UINT32(TEE_TEST_INT_COUNT, cnt);
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
     ESP_LOGI(TAG, "Return from Secure World.");
-
 }
 
 #if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)

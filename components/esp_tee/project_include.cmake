@@ -11,18 +11,8 @@ idf_build_get_property(custom_secure_service_dir CUSTOM_SECURE_SERVICE_COMPONENT
 idf_build_get_property(custom_secure_service_component CUSTOM_SECURE_SERVICE_COMPONENT)
 
 
-if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
-    idf_build_set_property(CUSTOM_SECURE_SERVICE_TBL ${COMPONENT_DIR}/scripts/test.tbl APPEND)
-endif()
-
 if(NOT CONFIG_SECURE_ENABLE_TEE OR esp_tee_build)
     return()
-endif()
-
-if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
-    set(test_mode "-DCONFIG_SECURE_TEE_TEST_MODE_ENABLE=1")
-else()
-    set(test_mode)
 endif()
 
 if(CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES)
@@ -48,7 +38,7 @@ externalproject_add(esp_tee
     BINARY_DIR "${TEE_BUILD_DIR}"
     CMAKE_ARGS  -DSDKCONFIG=${sdkconfig} -DIDF_PATH=${idf_path} -DIDF_TARGET=${idf_target}
     -DCONFIG_DIR=${config_dir} -DCUSTOM_SECURE_SERVICE_COMPONENT=${custom_secure_service_component}
-    -DCUSTOM_SECURE_SERVICE_COMPONENT_DIR=${custom_secure_service_dir} ${test_mode}
+    -DCUSTOM_SECURE_SERVICE_COMPONENT_DIR=${custom_secure_service_dir}
     ${extra_cmake_args} ${sign_key_arg}
     INSTALL_COMMAND ""
     BUILD_ALWAYS 1  # no easy way around this...

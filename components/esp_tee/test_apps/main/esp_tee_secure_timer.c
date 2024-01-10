@@ -74,7 +74,7 @@ static void example_tg_timer_init(void)
     ESP_LOGI(TAG, "Start timer, auto-reload at alarm event");
     gptimer_alarm_config_t alarm_config2 = {
         .reload_count = 0,
-        .alarm_count = 1000000, // period = 1s
+        .alarm_count = 250000, // Alarm target = 250ms @ resolution 1MHz
         .flags.auto_reload_on_alarm = true,
     };
     ESP_ERROR_CHECK(gptimer_set_alarm_action(gptimer, &alarm_config2));

@@ -11,3 +11,4 @@
 110         custom      esp_tee_test_store_prohibited               6
 111         custom      esp_tee_test_illegal_instr                  6
 112         custom      esp_tee_test_instr_fetch_prohibited         6
+201         custom      dummy_secure_service                        6

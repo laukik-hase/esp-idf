@@ -61,9 +61,6 @@ list(APPEND srcs "common/crypto/esp_tee_crypto_aes.c"
                  "common/crypto/esp_tee_crypto_shared_gdma.c"
                  "common/crypto/esp_tee_crypto_random.c")
 
-# Secure timer module
-list(APPEND srcs "common/timer/esp_tee_secure_timer.c")
-
 list(APPEND include "include"
                     "common")
 
@@ -80,13 +77,6 @@ list(APPEND include "$ENV{IDF_PATH}/components/efuse/private_include/."
 
 if(CONFIG_IDF_TARGET_ESP32C6)
     list(APPEND srcs "$ENV{IDF_PATH}/components/hal/apm_hal.c")
-endif()
-
-if(CONFIG_SECURE_TEE_TEST_MODE_ENABLE)
-    list(APPEND srcs "test/esp_tee_test_app.c"
-                     "test/esp_tee_test_efuse.c"
-                     "test/esp_tee_test_interrupt.c"
-                     "test/esp_tee_test_panic.c")
 endif()
 
 # esp_app_desc_t configuration structure for TEE

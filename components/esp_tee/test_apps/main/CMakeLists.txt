@@ -12,6 +12,6 @@ if(CONFIG_IDF_TARGET_ESP32S3)
 endif()
 
 idf_component_register(SRCS ${srcs}
-                       PRIV_REQUIRES bootloader_support cmock driver dummy_secure_service
+                       PRIV_REQUIRES bootloader_support cmock driver test_sec_srv
                                      esp_tee mbedtls spi_flash test_utils tee_ota_ops
                        WHOLE_ARCHIVE)

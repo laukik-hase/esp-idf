@@ -15,7 +15,6 @@
 #include "soc/soc_caps.h"
 
 #include "esp_tee.h"
-#include "esp_tee_test.h"
 #include "secure_service_num.h"
 
 #include "esp_tee_aes.h"
@@ -274,70 +273,6 @@ esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t cl
 {
     return esp_att_generate_token(nonce, client_id, psa_cert_ref, token_buf, token_buf_size, token_len);
 }
-#endif
-
-#if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
-
-uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_add (uint32_t a, uint32_t b)
-{
-    return esp_tee_service_add(a, b);
-}
-
-uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_sub (uint32_t a, uint32_t b)
-{
-    return esp_tee_service_sub(a, b);
-}
-
-uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_mul (uint32_t a, uint32_t b)
-{
-    return esp_tee_service_mul(a, b);
-}
-
-uint32_t __attribute__((__noinline__)) _ss_esp_tee_service_div (uint32_t a, uint32_t b)
-{
-    return esp_tee_service_div(a, b);
-}
-
-uint32_t _ss_tee_timer_init(uint32_t enable)
-{
-    return tee_timer_init(enable);
-}
-
-int _ss_esp_tee_secure_int_test(void)
-{
-    return esp_tee_secure_int_test();
-}
-
-int _ss_esp_tee_non_secure_int_test(volatile uint32_t *volatile ns_int_count)
-{
-    return esp_tee_non_secure_int_test(ns_int_count);
-}
-
-int _ss_esp_tee_test_int_count(uint32_t *secure_int_count)
-{
-    return esp_tee_test_int_count(secure_int_count);
-}
-
-uint32_t _ss_tee_efuse_reg_read(uint32_t reg)
-{
-    return (*(volatile uint32_t *)(reg));
-}
-
-int _ss_esp_tee_test_store_prohibited(uint32_t type)
-{
-    return esp_tee_test_store_prohibited(type);
-}
-
-int _ss_esp_tee_test_illegal_instr(void)
-{
-    return esp_tee_test_illegal_instr();
-}
-
-int _ss_esp_tee_test_instr_fetch_prohibited(uint32_t type)
-{
-    return esp_tee_test_instr_fetch_prohibited(type);
-}
-
 #endif
 
 /**

@@ -71,6 +71,8 @@ SECTIONS
     /* TEE attestation module */
     *libattestation.a:*(.literal .text .literal.* .text.*)
     *json_generator.a:*(.literal .text .literal.* .text.*)
+    /* TEE test module */
+    *libtest_sec_srv.a:*(.literal .text .literal.* .text.*)
     _tee_xip_text_end = ABSOLUTE(.);
     _tee_xip_end = ABSOLUTE(.);
    } > flash_text_seg

@@ -7,7 +7,7 @@
 #include "unity.h"
 #include "esp_tee.h"
 #include "secure_service_num.h"
-#include "dummy_service.h"
+#include "esp_tee_test.h"
 
 TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee][basic]")
 {

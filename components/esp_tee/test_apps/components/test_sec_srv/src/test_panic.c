@@ -1,10 +1,11 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
 #include "esp_tee_test.h"
+#include "esp_log.h"
 
 #define RND_VAL     (0xA5A5A5A5)
 
@@ -16,7 +17,7 @@ extern int _tee_dram_start;
 
 static const char *TAG = "esp_tee_test_panic";
 
-int esp_tee_test_store_prohibited(uint32_t type)
+int _ss_esp_tee_test_store_prohibited(uint32_t type)
 {
     uint32_t *test_addr;
 
@@ -45,7 +46,7 @@ int esp_tee_test_store_prohibited(uint32_t type)
     return 1;
 }
 
-int esp_tee_test_illegal_instr(void)
+int _ss_esp_tee_test_illegal_instr(void)
 {
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
     __asm__ __volatile__("ill");
@@ -64,7 +65,7 @@ static void foo_d(void)
 }
 
 
-int esp_tee_test_instr_fetch_prohibited(uint32_t type)
+int _ss_esp_tee_test_instr_fetch_prohibited(uint32_t type)
 {
     typedef void (*func_ptr)(void);
     volatile func_ptr fptr;

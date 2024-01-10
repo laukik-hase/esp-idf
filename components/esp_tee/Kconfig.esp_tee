@@ -6,11 +6,6 @@ config SECURE_ENABLE_TEE
         This configuration enables the Trusted Execution Environment (TEE) feature for the ESP32-S3 SoC,
         based on the World Controller and Permission Controller peripherals.
 
-config SECURE_TEE_TEST_MODE_ENABLE
-    bool "TEE: Enable Test Mode"
-    depends on SECURE_ENABLE_TEE
-    help
-        This configuration enables the unit tests for the TEE module.
 
 config SECURE_TEE_DEBUG_MODE
     bool "TEE: Enable Debug Mode"

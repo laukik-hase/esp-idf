@@ -72,10 +72,6 @@ extern esp_tee_config_t esp_tee_app_config;
 #define ESP_TEE_API_MAJOR_VER 1
 #define ESP_TEE_API_MINOR_VER 0
 
-#if CONFIG_SECURE_TEE_TEST_MODE_ENABLE
-#include "esp_tee_test.h"
-#endif
-
 /**
   * @brief  Attach an CPU interrupt to a hardware source.
   *         Since Interrupt Matrix also controls the Secure Interrupt (NMI) source configuration

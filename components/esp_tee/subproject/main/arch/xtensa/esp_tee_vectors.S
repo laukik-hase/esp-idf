@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -431,20 +431,7 @@ _w0_xt_nmi_exit:
     l32i    sp, sp, XT_STK_A1               /* remove interrupt stack frame */
     rfi 7
 
-/*
---------------------------------------------------------------------------------
-Timer ISR routine
---------------------------------------------------------------------------------
-*/
-    .section    .text, "ax"
-    .global     timer_isr
-    .type       timer_isr,@function
-    .align      4
-timer_isr:
-     call8 timer_group0_isr
-ret
-
-     .section .WindowVectors.text, "ax"
+    .section .WindowVectors.text, "ax"
 
 /*
 --------------------------------------------------------------------------------
