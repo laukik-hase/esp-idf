@@ -33,8 +33,6 @@ int esp_tee_test_illegal_instr(void);
 
 int esp_tee_test_instr_fetch_prohibited(uint32_t type);
 
-uint32_t tee_efuse_reg_read(uint32_t reg);
-
 void dummy_secure_service(void);
 
 #ifdef __cplusplus

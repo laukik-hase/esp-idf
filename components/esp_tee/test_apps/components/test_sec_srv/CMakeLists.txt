@@ -7,7 +7,6 @@ set(priv_requires)
 
 if(esp_tee_build)
     list(APPEND srcs "src/test_dummy_srv.c"
-                     "src/test_efuse.c"
                      "src/test_interrupt.c"
                      "src/test_panic.c"
                      "src/test_sec_srv.c")
