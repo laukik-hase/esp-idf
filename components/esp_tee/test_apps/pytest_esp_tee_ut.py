@@ -5,27 +5,29 @@ from enum import Enum
 import pytest
 from pytest_embedded_idf import IdfDut
 
-CONFIGS_ESP32S3 = [
-    pytest.param('default_esp32s3', marks=[pytest.mark.esp32s3]),
-    pytest.param('icache_32kb_esp32s3', marks=[pytest.mark.esp32s3]),
+CONFIGS_DEFAULT = [
+    pytest.param('default', marks=[pytest.mark.esp32s3, pytest.mark.esp32c6])
 ]
 
-CONFIGS_ESP32C6 = [
-    pytest.param('default_esp32c6', marks=[pytest.mark.esp32c6]),
-]
-
-EXC_GEN_CHECKS = {
+EXC_CHECKS_STORE_PROHIBITED = {
     'esp32s3': [
         ('StoreProhibited', 'Text memory', 'Illegal IRAM access'),
         ('StoreProhibited', 'Illegal memory', 'StoreProhibited'),
-        ('InstrFetchProhibited', 'Stack memory', 'InstructionFetchError'),
-        ('InstrFetchProhibited', 'Heap memory', 'InstructionFetchError'),
-        ('InstrFetchProhibited', 'Illegal memory', 'InstrFetchProhibited'),
     ],
     'esp32c6': [
         ('StoreProhibited', 'Reserved memory', 'Store access fault'),
         ('StoreProhibited', 'Text memory', 'Store access fault'),
         ('StoreProhibited', 'Illegal memory', 'Store access fault'),
+    ],
+}
+
+EXC_CHECKS_INSTR_FETCH_PROHIBITED = {
+    'esp32s3': [
+        ('InstrFetchProhibited', 'Stack memory', 'InstructionFetchError'),
+        ('InstrFetchProhibited', 'Heap memory', 'InstructionFetchError'),
+        ('InstrFetchProhibited', 'Illegal memory', 'InstrFetchProhibited'),
+    ],
+    'esp32c6': [
         ('InstrFetchProhibited', 'Stack memory', 'Instruction access fault'),
         ('InstrFetchProhibited', 'Heap memory', 'Instruction access fault'),
         ('InstrFetchProhibited', 'Illegal memory', 'Instruction access fault'),
@@ -36,52 +38,75 @@ EXC_GEN_CHECKS = {
 
 
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
 def test_esp_tee(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='basic')
 
 
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
-def test_esp_tee_crypto(dut: IdfDut) -> None:
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+def test_esp_tee_crypto_aes(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='aes')
     dut.run_all_single_board_cases(group='aes-gcm')
+
+
+@pytest.mark.generic
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+def test_esp_tee_crypto_sha(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='mbedtls')
     dut.run_all_single_board_cases(group='hw_crypto')
     dut.run_all_single_board_cases(group='hmac')
 
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['icache_32kb_esp32s3'], indirect=True)
+def test_esp_tee_icache_32kb_esp32s3(dut: IdfDut) -> None:
+    dut.run_all_single_board_cases(group='basic')
+
 # ---------------- TEE Exceptions generation Tests ----------------
 
 
+@pytest.mark.esp32s3
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_ESP32S3, indirect=True)
+@pytest.mark.parametrize('config', ['default'], indirect=True)
 def test_esp_tee_pms_violation(dut: IdfDut) -> None:
     dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[panic][pms_violation]')
+    dut.write('[pms_violation]')
     exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
     if exc != 'Illegal IRAM access':
         raise RuntimeError('Incorrect exception received!')
 
 
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
-def test_esp_tee_exc_gen_check_1(dut: IdfDut) -> None:
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+def test_esp_tee_illegal_instruction(dut: IdfDut) -> None:
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write(f'"Test IllegalInstruction from TEE"')
     exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
-    if exc not in ['IllegalInstruction', 'Illegal instruction']:
+    if exc not in ['IllegalInstruction', 'Illegal instruction']:  # [Xtensa, RISC-V]
         raise RuntimeError('Incorrect exception received!')
 
 
-@pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
-def test_esp_tee_exc_gen_check_2(dut: IdfDut) -> None:
-    for check in EXC_GEN_CHECKS[dut.target]:
+def check_exception_gen(dut: IdfDut, exc_gen_list: dict) -> None:
+    for check in exc_gen_list[dut.target]:
         dut.expect_exact('Press ENTER to see the list of tests')
         dut.write(f'"Test {check[0]} from TEE: {check[1]}"')
         exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
         if exc != check[2]:
             raise RuntimeError('Incorrect exception received!')
+
+
+@pytest.mark.generic
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+def test_esp_tee_store_prohibited(dut: IdfDut) -> None:
+    check_exception_gen(dut, EXC_CHECKS_STORE_PROHIBITED)
+
+
+@pytest.mark.generic
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+def test_esp_tee_instr_fetch_prohibited(dut: IdfDut) -> None:
+    check_exception_gen(dut, EXC_CHECKS_INSTR_FETCH_PROHIBITED)
 
 # ---------------- TEE Local OTA tests ----------------
 
@@ -92,7 +117,7 @@ def test_esp_tee_exc_gen_check_2(dut: IdfDut) -> None:
 def test_esp_tee_ota_negative(dut: IdfDut) -> None:
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[negative_1]')
+    dut.write('[ota_neg_1]')
     dut.expect_unity_test_output(timeout=120)
 
     # erasing TEE otadata
@@ -175,7 +200,7 @@ def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
 
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[valid_img]')
+    dut.write('[ota_valid_img]')
 
     # OTA begin checks
     tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
@@ -208,7 +233,7 @@ def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
 
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[rollback]')
+    dut.write('[ota_rollback]')
 
     # OTA begin checks
     tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')

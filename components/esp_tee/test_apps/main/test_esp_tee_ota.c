@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -23,7 +23,7 @@
 
 static const char *TAG = "test_esp_tee_ota";
 
-TEST_CASE("Test TEE OTA - API state check", "[esp_tee][ota][negative_1]")
+TEST_CASE("Test TEE OTA - API state check", "[ota_neg_1]")
 {
     uint8_t buf[OTA_BUF_SIZE];
     memset(buf, 0xAA, sizeof(buf));
@@ -39,7 +39,7 @@ TEST_CASE("Test TEE OTA - API state check", "[esp_tee][ota][negative_1]")
     TEST_ESP_ERR(ESP_ERR_IMAGE_INVALID, esp_tee_ota_end());
 }
 
-TEST_CASE("Test TEE OTA - Write out of bounds", "[esp_tee][ota][negative_1]")
+TEST_CASE("Test TEE OTA - Write out of bounds", "[ota_neg_1]")
 {
     uint8_t buf[OTA_BUF_SIZE];
     memset(buf, 0xAA, sizeof(buf));
@@ -52,7 +52,7 @@ TEST_CASE("Test TEE OTA - Write out of bounds", "[esp_tee][ota][negative_1]")
     TEST_ESP_ERR(ESP_FAIL, esp_tee_ota_write(tee_next->size - sizeof(buf), (const void *)buf, sizeof(buf)));
 }
 
-TEST_CASE("Test TEE OTA - Invalid image", "[esp_tee][ota][negative_1]")
+TEST_CASE("Test TEE OTA - Invalid image", "[ota_neg_1]")
 {
     uint8_t buf[OTA_BUF_SIZE];
     memset(buf, 0xAA, sizeof(buf));
@@ -106,7 +106,7 @@ static uint32_t copy_tee_update(void)
     return curr_write_offset;
 }
 
-TEST_CASE("Test TEE OTA - Corrupted image", "[esp_tee][ota][negative_2]")
+TEST_CASE("Test TEE OTA - Corrupted image", "[ota_neg_2]")
 {
     ESP_LOGI(TAG, "Starting TEE OTA...");
 
@@ -122,7 +122,7 @@ TEST_CASE("Test TEE OTA - Corrupted image", "[esp_tee][ota][negative_2]")
     TEST_ESP_ERR(ESP_ERR_IMAGE_INVALID, esp_tee_ota_end());
 }
 
-TEST_CASE("Test TEE OTA - Reboot without ending OTA", "[esp_tee][ota][negative_2]")
+TEST_CASE("Test TEE OTA - Reboot without ending OTA", "[ota_neg_2]")
 {
     ESP_LOGI(TAG, "Starting TEE OTA...");
 
@@ -133,7 +133,7 @@ TEST_CASE("Test TEE OTA - Reboot without ending OTA", "[esp_tee][ota][negative_2
     esp_restart();
 }
 
-TEST_CASE("Test TEE OTA - Valid image", "[esp_tee][ota][valid_img]")
+TEST_CASE("Test TEE OTA - Valid image", "[ota_valid_img]")
 {
     ESP_LOGI(TAG, "Starting TEE OTA...");
 
@@ -147,7 +147,7 @@ TEST_CASE("Test TEE OTA - Valid image", "[esp_tee][ota][valid_img]")
     esp_restart();
 }
 
-TEST_CASE("Test TEE OTA - Rollback", "[esp_tee][ota][rollback]")
+TEST_CASE("Test TEE OTA - Rollback", "[ota_rollback]")
 {
     ESP_LOGI(TAG, "Starting TEE OTA...");
 
