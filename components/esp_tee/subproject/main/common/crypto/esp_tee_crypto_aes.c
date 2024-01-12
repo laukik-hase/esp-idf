@@ -243,18 +243,15 @@ static esp_err_t esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *
             return esp_aes_process_dma_ext_ram(ctx, input, output, len, stream_out, input_needs_realloc, output_needs_realloc);
         }
 
-        /* Set up dma descriptors for input and output */
-        lldesc_num = lldesc_get_required_num(block_bytes);
+        /* Set up dma descriptors for input and output considering the 16 byte alignment requirement for EDMA */
+        lldesc_num = lldesc_get_required_num_constrained(block_bytes, LLDESC_MAX_NUM_PER_DESC_16B_ALIGNED);
 
         /* Allocate both in and out descriptors to save a malloc/free per function call */
-        size_t size_bytes = 2 * lldesc_num * sizeof(lldesc_t);
-
-        block_desc = malloc(size_bytes);
+        block_desc = calloc(2 * lldesc_num, sizeof(lldesc_t));
         if (block_desc == NULL) {
             err = ESP_ERR_NO_MEM;
             goto cleanup;
         }
-        memset(block_desc, 0x00, size_bytes);
 
         block_in_desc = block_desc;
         block_out_desc = block_desc + lldesc_num;
@@ -317,7 +314,9 @@ static esp_err_t esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *
     }
 
 cleanup:
-    free(block_desc);
+    if (block_desc) {
+        free(block_desc);
+    }
     return err;
 }
 

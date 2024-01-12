@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2020-2021 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2020-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -30,7 +30,7 @@ typedef struct {
 } hmac_vector;
 
 
-TEST_CASE("Test 'upstream' MAC generation with zeroes", "[esp_tee][basic]")
+TEST_CASE("Test 'upstream' MAC generation with zeroes", "[hmac]")
 {
     uint8_t hmac[32];
 
@@ -174,7 +174,7 @@ TEST_CASE("Test 'upstream' MAC generation with zeroes", "[esp_tee][basic]")
 }
 
 
-TEST_CASE("Test 'upstream' MAC generation from data", "[esp_tee][basic]")
+TEST_CASE("Test 'upstream' MAC generation from data", "[hmac]")
 {
     uint8_t hmac[32];
 
@@ -1225,7 +1225,7 @@ TEST_CASE("Test 'upstream' MAC generation from data", "[esp_tee][basic]")
     }
 }
 
-TEST_CASE("Test 'upstream' wait lock", "[esp_tee][basic]")
+TEST_CASE("Test 'upstream' wait lock", "[hmac]")
 {
     uint8_t hmac[32];
 
@@ -1249,7 +1249,7 @@ TEST_CASE("Test 'upstream' wait lock", "[esp_tee][basic]")
     }
 }
 
-TEST_CASE("Test 'upstream' hmac calculation", "[esp_tee][basic]")
+TEST_CASE("Test 'upstream' hmac calculation", "[hmac]")
 {
     uint8_t hmac[64];
 
@@ -1292,7 +1292,7 @@ TEST_CASE("Test 'upstream' hmac calculation", "[esp_tee][basic]")
  * This test is just a parameter test and does not write any keys to efuse.
  * It can be done safely on any chip which supports HMAC.
  */
-TEST_CASE("Test hmac key out of range", "[esp_tee][basic]")
+TEST_CASE("Test hmac key out of range", "[hmac]")
 {
     uint8_t hmac[32];
 

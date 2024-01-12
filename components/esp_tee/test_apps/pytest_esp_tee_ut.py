@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+# SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
 from enum import Enum
 
@@ -38,11 +38,17 @@ EXC_GEN_CHECKS = {
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
 def test_esp_tee(dut: IdfDut) -> None:
-    # start test
-    dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[basic]')
-    dut.expect_unity_test_output(timeout=120)
+    dut.run_all_single_board_cases(group='basic')
 
+
+@pytest.mark.generic
+@pytest.mark.parametrize('config', CONFIGS_ESP32S3 + CONFIGS_ESP32C6, indirect=True)
+def test_esp_tee_crypto(dut: IdfDut) -> None:
+    dut.run_all_single_board_cases(group='aes')
+    dut.run_all_single_board_cases(group='aes-gcm')
+    dut.run_all_single_board_cases(group='mbedtls')
+    dut.run_all_single_board_cases(group='hw_crypto')
+    dut.run_all_single_board_cases(group='hmac')
 
 # ---------------- TEE Exceptions generation Tests ----------------
 
