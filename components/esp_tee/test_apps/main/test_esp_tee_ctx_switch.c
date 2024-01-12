@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -9,63 +9,60 @@
 #include "secure_service_num.h"
 #include "esp_tee_test.h"
 
-TEST_CASE("Test single calls to sample app (basic services)", "[esp_tee][basic]")
+static void test_op(int sec_srv_num, uint32_t a, uint32_t b)
 {
-    uint32_t a, b, val, lval;
-    esp_cpu_priv_mode_t world;
-
-    a = 200; b = 100;
-
-    world = esp_cpu_get_priv_mode();
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
 
-    printf("Sample app call for (a + b):\n");
-    lval = (a + b);
-    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_ADD, a, b);
-    world = esp_cpu_get_priv_mode();
-    TEST_ASSERT_EQUAL_UINT32(lval, val);
-    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Sample app world switch failed");
+    uint32_t lval = 0;
+    switch (sec_srv_num) {
+        case SS_ESP_TEE_SERVICE_ADD:
+            lval = (a + b);
+            break;
+        case SS_ESP_TEE_SERVICE_SUB:
+            lval = (a - b);
+            break;
+        case SS_ESP_TEE_SERVICE_MUL:
+            lval = (a * b);
+            break;
+        case SS_ESP_TEE_SERVICE_DIV:
+            lval = (a / b);
+            break;
+        default:
+            lval = UINT32_MAX;
+            break;
+    }
 
-    printf("Sample app call for (a - b):\n");
-    lval = (a - b);
-    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_SUB, a, b);
-    world = esp_cpu_get_priv_mode();
+    uint32_t val = esp_tee_service_call(3, sec_srv_num, a, b);
     TEST_ASSERT_EQUAL_UINT32(lval, val);
-    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Sample app world switch failed");
 
-    printf("Sample app call for (a * b):\n");
-    lval = (a * b);
-    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_MUL, a, b);
     world = esp_cpu_get_priv_mode();
-    TEST_ASSERT_EQUAL_UINT32(lval, val);
-    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Sample app world switch failed");
-
-    printf("Sample app call for (a / b):\n");
-    lval = (a / b);
-    val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_DIV, a, b);
-    world = esp_cpu_get_priv_mode();
-    TEST_ASSERT_EQUAL_UINT32(lval, val);
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Sample app world switch failed");
 }
 
-TEST_CASE("Test multiple calls to sample app (basic services)", "[esp_tee][basic]")
+TEST_CASE("Test single calls to sample app (basic services)", "[basic]")
 {
-    uint32_t val = 0;
-    esp_cpu_priv_mode_t world = 0;
+    const uint32_t a = 200, b = 100;
+    test_op(SS_ESP_TEE_SERVICE_ADD, a, b);
+    test_op(SS_ESP_TEE_SERVICE_SUB, a, b);
+    test_op(SS_ESP_TEE_SERVICE_MUL, a, b);
+    test_op(SS_ESP_TEE_SERVICE_DIV, a, b);
+}
 
-    world = esp_cpu_get_priv_mode();
+TEST_CASE("Test multiple calls to sample app (basic services)", "[basic]")
+{
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
 
-    for (int i = 0; i <= 1024; i++) {
-        val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_ADD, i, i + 1);
-        world |= esp_cpu_get_priv_mode();
+    for (int i = 0; i < 1024; i++) {
+        uint32_t val = esp_tee_service_call(3, SS_ESP_TEE_SERVICE_ADD, i, i + 1);
         TEST_ASSERT_EQUAL_UINT32((2 * i + 1), val);
-
+        world = esp_cpu_get_priv_mode();
         TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Sample app world switch failed");
     }
 }
 
-TEST_CASE("Custom secure service call", "[esp_tee][basic]")
+TEST_CASE("Custom secure service call", "[basic]")
 {
     dummy_secure_service();
 }

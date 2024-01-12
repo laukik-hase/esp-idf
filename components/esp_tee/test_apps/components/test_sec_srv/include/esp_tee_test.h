@@ -11,7 +11,7 @@ extern "C" {
 
 #include <stdint.h>
 
-#define TEE_TEST_INT_COUNT 2
+#define TEE_TEST_INT_COUNT 3
 
 uint32_t __attribute__((__noinline__)) esp_tee_service_add (uint32_t a, uint32_t b);
 

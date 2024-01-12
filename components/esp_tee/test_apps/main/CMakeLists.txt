@@ -1,7 +1,6 @@
 set(srcs "app_main.c")
 
-list(APPEND srcs "esp_tee_secure_timer.c"
-                 "test_esp_tee_ctx_switch.c"
+list(APPEND srcs "test_esp_tee_ctx_switch.c"
                  "test_esp_tee_interrupt.c"
                  "test_esp_tee_panic.c"
                  "test_esp_tee_aes.c")

@@ -3,37 +3,134 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
+#include "esp_log.h"
+#include "esp_intr_alloc.h"
+#include "driver/gptimer.h"
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+
+#include "esp_tee.h"
+#include "esp_tee_test.h"
+#include "secure_service_num.h"
 
 #include "unity.h"
-#include "esp_tee.h"
-#include "secure_service_num.h"
-#include "esp_log.h"
-#include "esp_tee_test.h"
-
-extern void timer_test_init(bool for_ns_world);
-extern void timer_test_deinit(void);
-extern volatile uint32_t *get_ns_int_count(void);
 
 static const char *TAG = "test_esp_tee_intr";
 
-TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][basic]")
-{
-    uint32_t val;
-    esp_cpu_priv_mode_t world;
-    volatile uint32_t lsecure_int_count = 0;
+/* ---------------------------------------------------- Utility functions ---------------------------------------------------- */
 
-    world = esp_cpu_get_priv_mode();
+typedef struct {
+    uint64_t event_count;
+} test_queue_element_t;
+
+static QueueHandle_t s_timer_queue;
+
+static gptimer_handle_t gptimer = NULL;
+
+static volatile uint32_t ns_int_count;
+
+static bool IRAM_ATTR test_timer_on_alarm_cb(gptimer_handle_t timer, const gptimer_alarm_event_data_t *edata, void *user_data)
+{
+    ESP_EARLY_LOGI(TAG, "Timer ISR Handler from World %d!", esp_cpu_get_priv_mode());
+
+    BaseType_t high_task_awoken = pdFALSE;
+    QueueHandle_t queue = (QueueHandle_t)user_data;
+    // Retrieve count value and send to queue
+    test_queue_element_t ele = {
+        .event_count = edata->count_value
+    };
+    ns_int_count += 1;
+
+    xQueueSendFromISR(queue, &ele, &high_task_awoken);
+    // return whether we need to yield at the end of ISR
+    return (high_task_awoken == pdTRUE);
+}
+
+static void IRAM_ATTR timer_evt_task(void *arg)
+{
+    int record = 3;
+    while (1) {
+        test_queue_element_t ele;
+        if (xQueueReceive(s_timer_queue, &ele, pdMS_TO_TICKS(2000))) {
+            ESP_LOGI(TAG, "Timer reloaded, count=%llu", ele.event_count);
+            record--;
+        } else {
+            ESP_LOGW(TAG, "Missed one count event");
+        }
+        if (!record) {
+            break;
+        }
+    }
+}
+
+static void test_timer_init(bool for_ns_world)
+{
+    s_timer_queue = xQueueCreate(10, sizeof(test_queue_element_t));
+    if (!s_timer_queue) {
+        ESP_LOGE(TAG, "Creating queue failed");
+        return;
+    }
+
+    ns_int_count = 0;
+
+    /* Select and initialize basic parameters of the timer */
+    gptimer_config_t timer_config = {
+        .clk_src = GPTIMER_CLK_SRC_DEFAULT,
+        .direction = GPTIMER_COUNT_UP,
+        .resolution_hz = 1000000, // 1MHz, 1 tick=1us
+    };
+    ESP_ERROR_CHECK(gptimer_new_timer(&timer_config, &gptimer));
+
+    gptimer_event_callbacks_t cbs = {
+        .on_alarm = test_timer_on_alarm_cb,
+    };
+    ESP_ERROR_CHECK(gptimer_register_event_callbacks(gptimer, &cbs, s_timer_queue));
+
+    ESP_ERROR_CHECK(gptimer_enable(gptimer));
+
+    gptimer_alarm_config_t alarm_config2 = {
+        .reload_count = 0,
+        .alarm_count = 250000, // Alarm target = 250ms @ resolution 1MHz
+        .flags.auto_reload_on_alarm = true,
+    };
+    ESP_ERROR_CHECK(gptimer_set_alarm_action(gptimer, &alarm_config2));
+    ESP_ERROR_CHECK(gptimer_start(gptimer));
+
+    if (for_ns_world) {
+        timer_evt_task(NULL);
+    }
+}
+
+static void test_timer_deinit(void)
+{
+    ESP_ERROR_CHECK(gptimer_stop(gptimer));
+    ESP_ERROR_CHECK(gptimer_disable(gptimer));
+    ESP_ERROR_CHECK(gptimer_del_timer(gptimer));
+
+    if (s_timer_queue != NULL) {
+        vQueueDelete(s_timer_queue);
+        s_timer_queue = NULL;
+    }
+}
+
+/* ---------------------------------------------------- Test cases ---------------------------------------------------- */
+
+TEST_CASE("Test Secure interrupt in Non-Secure World", "[basic]")
+{
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
 
-    /* Pass the variable to secure world to record the interrupt cvount. */
+    volatile uint32_t lsecure_int_count = 0;
+
+    /* Pass the variable to secure world to record the interrupt count. */
     esp_tee_service_call(2, SS_ESP_TEE_TEST_INT_COUNT, &lsecure_int_count);
     world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
 
-    ESP_LOGI(TAG, "Secure timer init call");
-    val = esp_tee_service_call(2, SS_TEE_TIMER_INIT, 1);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_TIMER_INIT, true);
     world = esp_cpu_get_priv_mode();
-    TEST_ASSERT_EQUAL_UINT32(0, val);
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
 
     /* Secure timer initialized.
@@ -48,47 +145,42 @@ TEST_CASE("Test Secure interrupt in Non-Secure World", "[esp_tee][basic]")
     /* After waiting for TEE_TEST_INT_COUNT secure interrupt,
      * disable the secure timer and assert the test status.
      */
-    ESP_LOGI(TAG, "Secure timer deinit call");
-    val = esp_tee_service_call(2, SS_TEE_TIMER_INIT, 0);
+    esp_tee_service_call(2, SS_ESP_TEE_TEST_TIMER_INIT, false);
     world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
-    TEST_ASSERT_EQUAL_UINT32(0, val);
 
     /* Assert the number of secure interrupt occurred again. */
     TEST_ASSERT_EQUAL_UINT32(TEE_TEST_INT_COUNT, lsecure_int_count);
-
 }
 
-TEST_CASE("Test Secure interrupt in Secure World", "[esp_tee][basic]")
+TEST_CASE("Test Secure interrupt in Secure World", "[basic]")
 {
-    uint32_t cnt;
-    esp_cpu_priv_mode_t world;
-
-    world = esp_cpu_get_priv_mode();
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
 
-    ESP_LOGI(TAG, "Enter in Secure World...");
-    cnt = esp_tee_service_call(1, SS_ESP_TEE_SECURE_INT_TEST);
-    world = esp_cpu_get_priv_mode();
+    uint32_t cnt = esp_tee_service_call(1, SS_ESP_TEE_SECURE_INT_TEST);
     TEST_ASSERT_EQUAL_UINT32(TEE_TEST_INT_COUNT, cnt);
+
+    world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
-    ESP_LOGI(TAG, "Return from Secure World.");
 }
 
 #if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)
-TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][basic]")
+static volatile uint32_t *get_ns_int_count(void)
 {
-    uint32_t val;
-    esp_cpu_priv_mode_t world;
-    volatile uint32_t *volatile lns_int_count;
+    return &ns_int_count;
+}
 
-    world = esp_cpu_get_priv_mode();
+TEST_CASE("Test Non-secure interrupt in Secure World", "[basic]")
+{
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not W1");
 
     /* Non-secure world timer initialization. */
-    ESP_LOGI(TAG, "Timer initialization in non-secure world...");
-    timer_test_init(false);
+    ESP_LOGI(TAG, "Enabling test timer from non-secure world");
+    test_timer_init(false);
 
+    volatile uint32_t *volatile lns_int_count;
     lns_int_count = get_ns_int_count();
 
     /* After non-secure timer initialization,
@@ -100,30 +192,27 @@ TEST_CASE("Test Non-secure interrupt in Secure World", "[esp_tee][basic]")
      * and wait for the next timer interrupt.
      * In secure world CPU will wait for TEE_TEST_INT_COUNT non-secure interrupts.
      */
-    ESP_LOGI(TAG, "Enter in Secure World...");
-    val = esp_tee_service_call(2, SS_ESP_TEE_NON_SECURE_INT_TEST, lns_int_count);
-    world = esp_cpu_get_priv_mode();
-    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
+    uint32_t val = esp_tee_service_call(2, SS_ESP_TEE_NON_SECURE_INT_TEST, lns_int_count);
     TEST_ASSERT_EQUAL_UINT32(0, val);
 
-    ESP_LOGI(TAG, "Return from Secure World.");
+    world = esp_cpu_get_priv_mode();
+    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "World switch failed");
 
-    /* CPU return from the secure world. Disabled the timer. */
-    timer_test_deinit();
+    ESP_LOGI(TAG, "Disabling test timer from non-secure world");
+    test_timer_deinit();
 }
 #endif
 
-TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[esp_tee][basic]")
+TEST_CASE("Test Non-secure interrupt in Non-Secure World", "[basic]")
 {
-    esp_cpu_priv_mode_t world;
-
-    world = esp_cpu_get_priv_mode();
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
     TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
 
-    /* Non-secure world timer initialization. */
-    ESP_LOGI(TAG, "Timer initialization in non-secure world...");
-    timer_test_init(true);
+    ESP_LOGI(TAG, "Enabling test timer from non-secure world");
+    test_timer_init(true);
 
-    /* Disabled the timer. */
-    timer_test_deinit();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+
+    ESP_LOGI(TAG, "Disabling test timer from non-secure world");
+    test_timer_deinit();
 }
