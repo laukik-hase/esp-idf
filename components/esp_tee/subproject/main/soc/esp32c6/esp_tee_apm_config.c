@@ -17,92 +17,84 @@ static const char *TAG = "esp_tee_apm";
 
 /* HP APM Range and Filter configuration. */
 apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
-    /* Region0: DEBUG region access. (RWX) */
+    /* Region0: I-ROM region access. (RX)*/
     {
         .regn_num = 0,
-        .regn_start_addr = SOC_DEBUG_LOW,
-        .regn_end_addr   = SOC_DEBUG_HIGH,
-        .regn_pms        = 0x7,
-        .filter_enable   = 1,
-    },
-    /* Region1: I-ROM region access. (RX)*/
-    {
-        .regn_num = 1,
         .regn_start_addr = SOC_IROM_MASK_LOW,
         .regn_end_addr   = SOC_IROM_MASK_HIGH,
         .regn_pms        = 0x5,
         .filter_enable   = 1,
     },
-    /* Region2: D-ROM region access. (R)*/
+    /* Region1: D-ROM region access. (R)*/
     {
-        .regn_num = 2,
+        .regn_num = 1,
         .regn_start_addr = SOC_DROM_MASK_LOW,
         .regn_end_addr   = SOC_DROM_MASK_HIGH,
         .regn_pms        = 0x4,
         .filter_enable   = 1,
     },
-    /* Region3: I-Cache region access. (RX)*/
+    /* Region2: I-Cache region access. (RX)*/
     {
-        .regn_num = 3,
+        .regn_num = 2,
         .regn_start_addr = SOC_IROM_LOW,
         .regn_end_addr   = SOC_IROM_HIGH,
         .regn_pms        = 0x5,
         .filter_enable   = 1,
     },
-    /* Region4: D-Cache region access. (R)*/
+    /* Region3: D-Cache region access. (R)*/
     {
-        .regn_num = 4,
+        .regn_num = 3,
         .regn_start_addr = SOC_DROM_LOW,
         .regn_end_addr   = SOC_DROM_HIGH,
         .regn_pms        = 0x4,
         .filter_enable   = 1,
     },
-    /* Region5: LP memory region access. (RWX)*/
+    /* Region4: LP memory region access. (RWX)*/
     {
-        .regn_num = 5,
+        .regn_num = 4,
         .regn_start_addr = SOC_RTC_IRAM_LOW,
         .regn_end_addr   = SOC_RTC_IRAM_HIGH,
         .regn_pms        = 0x7,
         .filter_enable   = 1,
     },
-    /* Region6: Peripherals region access. (RW)*/
+    /* Region5: Peripherals region access. (RW)*/
     /* TODO: Only the AES and SHA peripherals are protected
      * RSA, ECC, DS and HMAC are open to the REE side
      */
     {
-        .regn_num = 6,
+        .regn_num = 5,
         .regn_start_addr = SOC_PERIPHERAL_LOW,
         .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
+        .regn_pms        = 0x6,
+        .filter_enable   = 1,
+    },
+    /* Region6: Peripherals region access. (RW)*/
+    {
+        .regn_num = 6,
+        .regn_start_addr = DR_REG_RSA_BASE,
+        .regn_end_addr   = (DR_REG_TEE_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
     /* Region7: Peripherals region access. (RW)*/
     {
         .regn_num = 7,
-        .regn_start_addr = DR_REG_RSA_BASE,
-        .regn_end_addr   = (DR_REG_TEE_BASE - 0x4),
+        .regn_start_addr = DR_REG_MISC_BASE,
+        .regn_end_addr   = (DR_REG_LP_TEE_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
     /* Region8: Peripherals region access. (RW)*/
     {
         .regn_num = 8,
-        .regn_start_addr = DR_REG_MISC_BASE,
-        .regn_end_addr   = (DR_REG_LP_TEE_BASE - 0x4),
-        .regn_pms        = 0x6,
-        .filter_enable   = 1,
-    },
-    /* Region9: Peripherals region access. (RW)*/
-    {
-        .regn_num = 9,
         .regn_start_addr = DR_REG_OPT_DEBUG_BASE,
         .regn_end_addr   = 0x600D0000, //PWDET_CONF_REG,
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
-    /* Region10: IRAM region access. (RW)*/
+    /* Region9: IRAM region access. (RW)*/
     {
-        .regn_num = 10,
+        .regn_num = 9,
         .regn_start_addr = SRAM_IRAM_ORIG,
         .regn_end_addr   = SOC_IRAM_HIGH,
         .regn_pms        = 0x6,
@@ -152,7 +144,7 @@ apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data = {
 apm_ctrl_region_config_data_t hp_apm_pms_data_tee[] = {
     /* Region11: TEE All access enable. (RW)*/
     {
-        .regn_num = 11,
+        .regn_num = 10,
         .regn_start_addr = 0x0,
         .regn_end_addr   = ~0x0,
         .regn_pms        = 0x7,

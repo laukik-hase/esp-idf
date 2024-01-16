@@ -8,6 +8,7 @@
 #include "soc/intpri_reg.h"
 #include "soc/plic_reg.h"
 #include "soc/soc_caps.h"
+#include "sdkconfig.h"
 
 // ESP32C6 should use the PLIC controller as the interrupt controller instead of INTC (SOC_INT_PLIC_SUPPORTED = y)
 #if CONFIG_SECURE_ENABLE_TEE

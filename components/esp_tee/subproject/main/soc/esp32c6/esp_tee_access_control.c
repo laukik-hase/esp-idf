@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -86,57 +86,61 @@ void esp_tee_configure_region_protection(void)
     // We are not locking the PMP entries so these permission configurations do not apply to M mode
     //
 
-    // 1. Debug region
-    const uint32_t pmpaddr0 = PMPADDR_NAPOT(SOC_DEBUG_LOW, SOC_DEBUG_HIGH);
-    PMP_ENTRY_SET(0, pmpaddr0, PMP_NAPOT | RWX);
-    _Static_assert(SOC_DEBUG_LOW < SOC_DEBUG_HIGH, "Invalid CPU debug region");
-
-    // 2.1 I-ROM
-    PMP_ENTRY_SET(1, SOC_IROM_MASK_LOW, NONE);
-    PMP_ENTRY_SET(2, SOC_IROM_MASK_HIGH, PMP_TOR | RX);
+    // 1.1 I-ROM
+    PMP_ENTRY_SET(0, SOC_IROM_MASK_LOW, NONE);
+    PMP_ENTRY_SET(1, SOC_IROM_MASK_HIGH, PMP_TOR | RX);
     _Static_assert(SOC_IROM_MASK_LOW < SOC_IROM_MASK_HIGH, "Invalid I-ROM region");
 
-    // 2.2 D-ROM
-    PMP_ENTRY_SET(3, SOC_DROM_MASK_LOW, NONE);
-    PMP_ENTRY_SET(4, SOC_DROM_MASK_HIGH, PMP_TOR | R);
+    // 1.2 D-ROM
+    PMP_ENTRY_SET(2, SOC_DROM_MASK_LOW, NONE);
+    PMP_ENTRY_SET(3, SOC_DROM_MASK_HIGH, PMP_TOR | R);
     _Static_assert(SOC_DROM_MASK_LOW < SOC_DROM_MASK_HIGH, "Invalid D-ROM region");
 
     if (esp_cpu_dbgr_is_attached()) {
         // Anti-FI check that cpu is really in ocd mode
         ESP_FAULT_ASSERT(esp_cpu_dbgr_is_attached());
 
-        // 5. IRAM and DRAM
-        const uint32_t pmpaddr5 = PMPADDR_NAPOT(SOC_IRAM_LOW, SOC_IRAM_HIGH);
-        PMP_ENTRY_SET(5, pmpaddr5, PMP_NAPOT | RWX);
+        // 2. IRAM and DRAM
+        const uint32_t pmpaddr4 = PMPADDR_NAPOT(SOC_IRAM_LOW, SOC_IRAM_HIGH);
+        PMP_ENTRY_SET(4, pmpaddr4, PMP_NAPOT | RWX);
         _Static_assert(SOC_IRAM_LOW < SOC_IRAM_HIGH, "Invalid RAM region");
     } else {
-        // 5. IRAM and DRAM
+        // 2. IRAM and DRAM
         // Splitting WORLD1 SRAM region into IRAM and DRAM
-        PMP_ENTRY_SET(5, (int)SOC_NS_IRAM_START, NONE);
-        PMP_ENTRY_SET(6, (int)esp_tee_app_config.ns_iram_end, PMP_TOR | RX);
-        PMP_ENTRY_SET(7, SOC_DRAM_HIGH, PMP_TOR | RW);
+        PMP_ENTRY_SET(4, (int)SOC_NS_IRAM_START, NONE);
+        PMP_ENTRY_SET(5, (int)esp_tee_app_config.ns_iram_end, PMP_TOR | RX);
+        PMP_ENTRY_SET(6, SOC_DRAM_HIGH, PMP_TOR | RW);
     }
 
-    // 4. I_Cache (flash)
-    const uint32_t pmpaddr8 = PMPADDR_NAPOT(SOC_IROM_LOW, SOC_IROM_HIGH);
-    PMP_ENTRY_SET(8, pmpaddr8, PMP_NAPOT | RX);
+    // 3. I_Cache (flash)
+    const uint32_t pmpaddr7 = PMPADDR_NAPOT(SOC_IROM_LOW, SOC_IROM_HIGH);
+    PMP_ENTRY_SET(7, pmpaddr7, PMP_NAPOT | RX);
     _Static_assert(SOC_IROM_LOW < SOC_IROM_HIGH, "Invalid I_Cache region");
 
-    // 5. D_Cache (flash)
-    const uint32_t pmpaddr9 = PMPADDR_NAPOT(SOC_DROM_LOW, SOC_DROM_HIGH);
-    PMP_ENTRY_SET(9, pmpaddr9, PMP_NAPOT | R);
+    // 4. D_Cache (flash)
+    const uint32_t pmpaddr8 = PMPADDR_NAPOT(SOC_DROM_LOW, SOC_DROM_HIGH);
+    PMP_ENTRY_SET(8, pmpaddr8, PMP_NAPOT | R);
     _Static_assert(SOC_DROM_LOW < SOC_DROM_HIGH, "Invalid D_Cache region");
 
-    // 6. LP memory
+    // 5. LP memory
     /* Reset the corresponding PMP config because PMP_ENTRY_SET only sets the given bits
      * Bootloader might have given extra permissions and those won't be cleared
      */
-    PMP_ENTRY_SET(10, SOC_RTC_IRAM_LOW, NONE);
-    PMP_ENTRY_SET(11, SOC_RTC_IRAM_HIGH, PMP_TOR | RWX);
+    PMP_ENTRY_SET(9, SOC_RTC_IRAM_LOW, NONE);
+    PMP_ENTRY_SET(10, SOC_RTC_IRAM_HIGH, PMP_TOR | RWX);
 
 
-    // 7. Peripheral addresses
-    const uint32_t pmpaddr12 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
-    PMP_ENTRY_SET(12, pmpaddr12, PMP_NAPOT | RW);
+    // 6. Peripheral addresses
+    const uint32_t pmpaddr11 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
+    PMP_ENTRY_SET(11, pmpaddr11, PMP_NAPOT | RW);
     _Static_assert(SOC_PERIPHERAL_LOW < SOC_PERIPHERAL_HIGH, "Invalid peripheral region");
+
+    // 7. Allow access to the user-mode PLIC and CLINT regions.
+    const uint32_t pmpaddr12 = PMPADDR_NAPOT(DR_REG_PLIC_UX_BASE, DR_REG_CLINT_M_BASE);
+    PMP_ENTRY_SET(12, pmpaddr12, PMP_NAPOT | RW);
+    _Static_assert(DR_REG_PLIC_UX_BASE < DR_REG_CLINT_M_BASE, "Invalid User mode PLIC region");
+
+    const uint32_t pmpaddr13 = PMPADDR_NAPOT(DR_REG_CLINT_U_BASE, DR_REG_CLINT_U_END);
+    PMP_ENTRY_SET(13, pmpaddr13, PMP_NAPOT | RW);
+    _Static_assert(DR_REG_CLINT_U_BASE < DR_REG_CLINT_U_END, "Invalid User mode CLINT region");
 }
