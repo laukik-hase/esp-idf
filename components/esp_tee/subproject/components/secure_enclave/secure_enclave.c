@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -38,8 +38,6 @@
 #define TAG_LEN                             16
 // AAD length
 #define AAD_BUF_LEN                         16
-
-#define MAX_SLOT_ID                         15          // (2048 / (sizeof(sec_enc_metadata_t) + sizeof(sec_enc_key_t))
 
 typedef struct {
     uint16_t owner_id;
@@ -252,7 +250,7 @@ exit:
 
 /* ---------------------------------------------- Interface APIs ------------------------------------------------- */
 
-void esp_secure_enclave_init(void)
+int esp_secure_enclave_init(void)
 {
     /* Currently, no checks done here.
      * Ideally we should check for "secure_enclave" partition in partition table and do some integrity check
@@ -266,11 +264,13 @@ void esp_secure_enclave_init(void)
        // Take backup of the partition for future usage
        part_pos = part_info.pos;
    }
+
+   return ret;
 }
 
 int esp_secure_enclave_gen_key(uint16_t slot_id)
 {
-    if (slot_id > MAX_SLOT_ID) {
+    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
@@ -317,7 +317,7 @@ exit:
 
 int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *out_sign)
 {
-    if (slot_id > MAX_SLOT_ID) {
+    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
@@ -385,7 +385,7 @@ int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pu
     int ret = -1;
     sec_enc_key_t keyctx;
 
-    if (slot_id > MAX_SLOT_ID) {
+    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return ret;
     }
@@ -404,7 +404,7 @@ int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pu
 
 int esp_secure_enclave_is_slot_empty(uint16_t slot_id)
 {
-    if (slot_id > MAX_SLOT_ID) {
+    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }

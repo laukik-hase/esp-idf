@@ -8,9 +8,9 @@
 #include "esp_err.h"
 #include "esp_secure_enclave.h"
 
-void esp_secure_enclave_init(void)
+int esp_secure_enclave_init(void)
 {
-    esp_tee_service_call_with_noniram_intr_disabled(1, SS_ESP_SECURE_ENCLAVE_INIT);
+    return esp_tee_service_call_with_noniram_intr_disabled(1, SS_ESP_SECURE_ENCLAVE_INIT);
 }
 
 int esp_secure_enclave_gen_key(uint16_t slot_id)

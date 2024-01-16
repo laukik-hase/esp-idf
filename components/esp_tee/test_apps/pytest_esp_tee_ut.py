@@ -252,3 +252,22 @@ def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
 
     # erasing TEE otadata
     dut.serial.erase_partition('tee_otadata')
+
+# ---------------- TEE Secure Enclave tests ----------------
+
+
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
+def test_esp_tee_secure_enclave(dut: IdfDut) -> None:
+    dut.run_all_single_board_cases(group='secure_enclave')
+
+
+# TODO: Flash PMS violations reset the CPU before printing the debug information
+@pytest.mark.esp32s3
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota_esp32s3'], indirect=True)
+def test_esp_tee_secure_enclave_exc(dut: IdfDut) -> None:
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('[secure_enclave_neg]')
+    dut.expect(r'Non-secure exception occurred on Core ([01])')

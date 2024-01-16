@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -10,6 +10,9 @@ extern "C" {
 #endif
 
 #define MAX_ECDSA_SUPPORTED_KEY_LEN         32
+
+#define MIN_SEC_ENC_SLOT_ID                 0
+#define MAX_SEC_ENC_SLOT_ID                 14
 
 /**
  * @brief
@@ -33,7 +36,7 @@ typedef struct {
  * @brief
  *
  */
-void esp_secure_enclave_init(void);
+int esp_secure_enclave_init(void);
 
 /**
  * @brief

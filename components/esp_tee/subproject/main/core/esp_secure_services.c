@@ -227,7 +227,7 @@ bool _ss_esp_flash_encryption_enabled(void)
     return enabled;
 }
 
-void _ss_esp_secure_enclave_init(void)
+int _ss_esp_secure_enclave_init(void)
 {
     return esp_secure_enclave_init();
 }
