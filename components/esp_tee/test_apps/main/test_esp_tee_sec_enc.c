@@ -30,7 +30,7 @@
 
 static const char *TAG = "test_esp_tee_sec_enc";
 
-static int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_enc_pubkey_t *pubkey, const esp_tee_sec_enc_sign_t *sign)
+int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_enc_pubkey_t *pubkey, const esp_tee_sec_enc_sign_t *sign)
 {
     TEST_ASSERT_NOT_NULL(pubkey);
     TEST_ASSERT_NOT_NULL(digest);

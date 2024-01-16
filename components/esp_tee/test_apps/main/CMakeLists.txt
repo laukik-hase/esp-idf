@@ -1,5 +1,11 @@
 idf_build_get_property(idf_path IDF_PATH)
 
+set(priv_requires bootloader_support driver esp_tee esp_timer mbedtls spi_flash)
+# Test FW related
+list(APPEND priv_requires cmock json test_utils unity)
+# TEE related
+list(APPEND priv_requires secure_enclave tee_attestation tee_ota_ops test_sec_srv)
+
 set(srcs "app_main.c")
 
 list(APPEND srcs "test_esp_tee_ctx_switch.c"
@@ -9,7 +15,8 @@ list(APPEND srcs "test_esp_tee_ctx_switch.c"
 
 if(CONFIG_IDF_TARGET_ESP32S3)
     list(APPEND srcs "test_esp_tee_ota.c"
-                     "test_esp_tee_hmac.c")
+                     "test_esp_tee_hmac.c"
+                     "test_esp_tee_att.c")
 endif()
 
 set(mbedtls_test_srcs_dir "${idf_path}/components/mbedtls/test_apps/main")
@@ -31,7 +38,5 @@ list(APPEND srcs "${mbedtls_test_srcs_dir}/test_apb_dport_access.c"
                  "${mbedtls_test_srcs_dir}/test_mbedtls_utils.c")
 
 idf_component_register(SRCS ${srcs}
-                       PRIV_REQUIRES bootloader_support cmock driver esp_tee
-                                     esp_timer mbedtls secure_enclave spi_flash
-                                     tee_ota_ops test_sec_srv test_utils
+                       PRIV_REQUIRES ${priv_requires}
                        WHOLE_ARCHIVE)
