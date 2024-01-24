@@ -19,7 +19,7 @@ Architecture
 
     TEE framework on the {IDF_TARGET_NAME} implemented using two peripherals, World Controller (WCL) and Permission Controller (PMS). World Controller manage two worlds: World0 associated with TEE and World1 associated with REE. Each Master (CPU/DMA) is assigned a world attribute, describing its access to memory and peripherals. Permission Controller plays a role in configuring various memory and peripheral access controls for both worlds (World0 and World1). It provides a mechanism to set and manage permissions, determining what each world can access in terms of memory and peripheral and ensure access is granted accordingly.
 
-.. only:: esp32s3 
+.. only:: esp32s3
 
     .. figure:: ../../_static/esp_tee_arch.PNG
         :align: center
@@ -42,7 +42,7 @@ After reset, chip will boot into {IDF_TARGET_SECURE_MODE}. As part of the regula
 TEE Components
 ==============
 
-Hardware Component 
+Hardware Component
 ~~~~~~~~~~~~~~~~~~
 
 .. only:: esp32s3
@@ -51,7 +51,7 @@ Hardware Component
     World Controller (WCL)
     ----------------------
 
-    World Controller is a hardware peripheral designed to virtualize the two-execution environment: Trusted Execution Environment (TEE) and Rich Execution Environment (REE) on the same Hardware resources. World Controller also tags the system resources (internal and external memory, peripherals etc.) to TEE and REE based on their execution environment requiremnt. It also provides the mechanism to switch execution context between TEE and REE. For more details, see *{IDF_TARGET_NAME} Technical Reference Manual* > *World Controller (WCL)* [`PDF <{IDF_TARGET_TRM_EN_URL}#wcl>`__].
+    World Controller is a hardware peripheral designed to virtualize the two-execution environment: Trusted Execution Environment (TEE) and Rich Execution Environment (REE) on the same Hardware resources. World Controller also tags the system resources (internal and external memory, peripherals etc.) to TEE and REE based on their execution environment requirement. It also provides the mechanism to switch execution context between TEE and REE. For more details, see *{IDF_TARGET_NAME} Technical Reference Manual* > *World Controller (WCL)* [`PDF <{IDF_TARGET_TRM_EN_URL}#wcl>`__].
 
     ---------------------------
     Permission Controller (PMS)
@@ -71,7 +71,7 @@ Secure Memory
 
     - **SRAM**
 
-      Secure SRAM is primarily utilized for the execution of TEE code and for runtime data. Permission Controller is configured to further partition secure SRAM into Read/Execute only memory region for the TEE code sections and Read/Write only memory region for TEE data sections. Total size of secure SRAM is divided into code section and data section. The code section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_IRAM_SIZE`` in bytes. Similiarly the data section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_DRAM_SIZE`` in bytes. Data section includes secure service task stack, secure interrupt stack and secure heap.
+      Secure SRAM is primarily utilized for the execution of TEE code and for run-time data. Permission Controller is configured to further partition secure SRAM into Read/Execute only memory region for the TEE code sections and Read/Write only memory region for TEE data sections. Total size of secure SRAM is divided into code section and data section. The code section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_IRAM_SIZE`` in bytes. Similarly the data section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_DRAM_SIZE`` in bytes. Data section includes secure service task stack, secure interrupt stack and secure heap.
 
 .. only:: esp32s3
 
@@ -85,7 +85,7 @@ Secure Memory
 
     - **Flash**
 
-      A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code xip execution, secure enclave, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
+      A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code XIP execution, secure enclave, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
 
     .. figure:: ../../_static/esp_tee_flash.PNG
         :align: center
@@ -110,7 +110,7 @@ Following peripherals will be secure only peripherals.
     - Digital Signature
     - RNG
     - eFuse
- 
+
 Software Component
 ~~~~~~~~~~~~~~~~~~
 
@@ -137,7 +137,7 @@ TEE Firmware composed of following components:
    + Secure interrupts are trapped in the TEE vector table, and the corresponding peripheral interrupt handler within the TEE is called.
    + Non-secure interrupts trigger a context switch to the REE. They are then trapped in the REE vector table, and the corresponding peripheral interrupt handler within the REE is invoked.
 
- 
+
   - When REE is executing:
 
    + Non-secure interrupts are trapped in the REE vector table and are forwarded to the non-secure peripheral handler.
@@ -156,9 +156,9 @@ TEE Firmware composed of following components:
 
 .. _Custom Secure Service:
 
- - **Custom Secure Service**: These are the optional secure services which are added as part of some configurable TEE value added features, e.g., Secure Enclave, Secure OTA. 
+ - **Custom Secure Service**: These are the optional secure services which are added as part of some configurable TEE value added features, e.g., Secure Enclave, Secure OTA.
 
-* **Cryptographic support**: TEE supprots HAL and hardware specific implementations for all crypto and secure peripherals for all the supported SoCs as listed in `Secure Peripherals`_. HAL layer could be used by TEE firmware or Secure Service. Some of these HAL layer APIs are also exposed as :ref:`Basic Secure Service <IDF Secure Service>` to REE. TEE also supports mbed TLS cryptographic operations. If enable, all the cryptographic operation initiated by mbed TLS library will invoke TEE secure service.
+* **Cryptographic support**: TEE supports HAL and hardware specific implementations for all crypto and secure peripherals for all the supported SoCs as listed in `Secure Peripherals`_. HAL layer could be used by TEE firmware or Secure Service. Some of these HAL layer APIs are also exposed as :ref:`Basic Secure Service <IDF Secure Service>` to REE. TEE also supports mbed TLS cryptographic operations. If enable, all the cryptographic operation initiated by mbed TLS library will invoke TEE secure service.
 
 -------------
 TEE Interface
@@ -166,7 +166,7 @@ TEE Interface
 
 There are two interface TEE provides to REE world:
 
-1. **Secure Service call interface**: At the interface sits Dispatcher function which receive the request for Trusted Application (TA) execution from REE world. On receiving the request, it parse the input paramters and identify the TA to be called and dispatch the request to it. On completing the TA execution, returns the execution back to the REE world. Following is the TA call trace:
+1. **Secure Service call interface**: At the interface sits Dispatcher function which receive the request for Trusted Application (TA) execution from REE world. On receiving the request, it parse the input parameters and identify the TA to be called and dispatch the request to it. On completing the TA execution, returns the execution back to the REE world. Following is the TA call trace:
 
     .. figure:: ../../_static/esp_tee_ss_call_trace.PNG
         :align: center
@@ -219,7 +219,7 @@ Here, return value ``val`` will be sum of input arguments ``a`` and ``b``.
 * Secure interrupts when CPU is in Trusted World, traps in trusted world NMI interrupt vector.
 * Non-secure interrupts when CPU is in Untrusted World, traps in untrusted world by user exception vector.
 * Secure interrupt when CPU is in Untrusted World, traps in untrusted world NMI interrupt vector which contains the jump instruction to trusted world NMI vector.
-* Non-secure interrupt when CPU is in Trusted World, traps in trusted world user exception vector. Here user exception vector saves the secure context before jumping to the user exce    ption vector in Untrusted World.
+* Non-secure interrupt when CPU is in Trusted World, traps in trusted world user exception vector. Here user exception vector saves the secure context before jumping to the user exception      vector in Untrusted World.
 
 
 TEE Secure Boot
@@ -227,7 +227,7 @@ TEE Secure Boot
 
 TEE image will be load by 2nd stage bootlaoder from its flash partition and authenticate if Secure Boot is enable.
 There is no separate provision to enable the Secure Boot for TEE image. If Secure Boot is enable in IDF and TEE support also enable then
-singed TEE image also will be generated durng the build process.
+singed TEE image also will be generated during the build process.
 Signing scheme and signing key will be same as for the Application image. For details on Secure Boot please refer <IDF Secure Boot>.
 
     .. figure:: ../../_static/esp_tee_secure_boot.PNG
@@ -238,7 +238,7 @@ Signing scheme and signing key will be same as for the Application image. For de
 
         ESP TEE Secure Boot for {IDF_TARGET_NAME}
 
-Adding Custome Secure Service to TEE
+Adding Custom Secure Service to TEE
 ====================================
 
 ESP_TEE provides default secure service table as described in section `Secure Services`_. This default table could be extended by adding the :ref:`custom secure service <Custom Secure Service>`, depends on the new features being add to the TEE.  Here is the instructions for extending the default secure service table:
@@ -265,7 +265,7 @@ How To Enable TEE In IDF
   - To update the TEE text section size, select and update the option ``ESP-TEE: IRAM region size``.
   - To update the TEE data section size, select and update the option ``ESP-TEE: DRAM region size``.
   - To update the TEE task stack size, select and update the option ``ESP-TEE: Stack size``.
-  - To update the TEE nterrupt stack size, select and update the option ``ESP-TEE: Interrupt Stack size``.
+  - To update the TEE interrupt stack size, select and update the option ``ESP-TEE: Interrupt Stack size``.
 
 * To enable the TEE test cases, select the option ``ESP-TEE: Enable Test Mode``.
 * To enable the TEE debug logs, select the option ``ESP-TEE: Enable Debug Mode``.
@@ -277,11 +277,11 @@ TEE Security Services
 
 .. _TEE Secure Enclave:
 
-Secure Enclave Serivce
+Secure Enclave Service
 ~~~~~~~~~~~~~~~~~~~~~~
 
 TEE Secure Enclave provides a persistent secure storage to hold the security sensitive data. Here data could be cryptographic keys or any other general purpose data. ESP-TEE uses a TEE flash partition to implement the Secure Enclave. Confidentiality and integrity of the data ensure by TEE. As an additional security measure data stored in Secure Enclave could be encrypted by device specific encryption key. Secure Enclave also makes available :ref:`custom secure services <Custom Secure Service>` for REE to access the secure and protected access to the data.
- 
+
 ------------------------
 Secure Enclave Interface
 ------------------------
@@ -291,24 +291,24 @@ REE applications will have protected and indirect access through these secure se
 * :cpp:func:`esp_secure_enclave_init` - Confirm the Secure Enclave presence in flash partition and perform integrity check if required.
 * :cpp:func:`esp_secure_enclave_gen_key` - Generate PKC key on behalf of calling REE application and store in the given slot of owner application.
 * :cpp:func:`esp_secure_enclave_get_signature` - Generate signature on the given message and signing key. Return the signature to the calling REE application.
-* :cpp:func:`esp_secure_enclave_get_pubkey` - Return the corresponding public key of the given slot. 
+* :cpp:func:`esp_secure_enclave_get_pubkey` - Return the corresponding public key of the given slot.
 
 These secure services internally will call TEE Flash Manager APIs to access the Secure Enclave maintain in external Flash.
 
 
 -----------------------------
-Secure Encalve Storage Object
+Secure Enclave Storage Object
 -----------------------------
 
 Secure Enclave store data which could be a cryptographic key or general purpose data. Data will be encapsulated in a structured format object. Each data object will hold two types of information, actual data and metadata. Metadata will represent the information about data ownership and its location in the Secure Enclave.
 Actual data will be raw data of maximum size of ``MAX_SLOT_SIZE``.
 Metadata is described by :cpp:type:`sec_enc_metadata_t` structure which packed following details related to data stored in specific slot of the Secure Enclave.
 
- * ``owner_id`` - Application ID which ownes this data.
+ * ``owner_id`` - Application ID which owns this data.
  * ``slot_id``  - Slot Id for corresponding Application ID.
  * ``reserved`` - Reserved for future use.
  * ``iv``       - IV in case data is encrypted also.
- * ``tag``      - Tag generted on the data stored in slot.
+ * ``tag``      - Tag generated on the data stored in slot.
  * ``data_len`` - Data length in bytes.
 
 
@@ -481,7 +481,7 @@ To demonstrate the functionality of the ESP TEE, it includes some examples locat
 
 For more details please refer `TEE Secure Enclave`_.
 
-3. **TEE Secure OTA**: This example describes a secure Over-The-Air (OTA) update process using TEE.  It involves downloading a new TEE image from a remote server, securely writing it to a spare partition within the TEE, and then updating the boot image for subsequent reboots. It perform follwoing steps:
+3. **TEE Secure OTA**: This example describes a secure Over-The-Air (OTA) update process using TEE.  It involves downloading a new TEE image from a remote server, securely writing it to a spare partition within the TEE, and then updating the boot image for subsequent reboots. It perform following steps:
 
 * The REE side of the OTA update process establishes a secure connection with a remote HTTPS server and downloads the new TEE.
 * The REE invokes a TEE secure service responsible for writing the downloaded TEE image to the TEE spare partition.
@@ -503,6 +503,6 @@ Limitations
 ===========
 
 #. TEE framework does not support on SMP mode. Even if SoC support multiple cores, TEE affinity assigns to one specific core.
-#. Currently TEE does not support multitasking. Secure Service call to TEE is serialised. If a Secure Service call is already invoked, another Secure Service call to TEE will be in pending state till previous Secure Service call does not return from TEE.
+#. Currently TEE does not support multitasking. Secure Service call to TEE is serialized. If a Secure Service call is already invoked, another Secure Service call to TEE will be in pending state till previous Secure Service call does not return from TEE.
 #. When performing flash access operation from TEE, it is required to suspend the scheduler and disable all non-IRAM resident interrupts. This is to prevent concurrent access to flash from multiple cores in the system.
 
