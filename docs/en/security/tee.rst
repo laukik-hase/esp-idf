@@ -47,19 +47,16 @@ Hardware Component
 
 .. only:: esp32s3
 
-    ----------------------
     World Controller (WCL)
     ----------------------
 
     World Controller is a hardware peripheral designed to virtualize the two-execution environment: Trusted Execution Environment (TEE) and Rich Execution Environment (REE) on the same Hardware resources. World Controller also tags the system resources (internal and external memory, peripherals etc.) to TEE and REE based on their execution environment requirement. It also provides the mechanism to switch execution context between TEE and REE. For more details, see *{IDF_TARGET_NAME} Technical Reference Manual* > *World Controller (WCL)* [`PDF <{IDF_TARGET_TRM_EN_URL}#wcl>`__].
 
-    ---------------------------
     Permission Controller (PMS)
     ---------------------------
 
     Permission Controller is a hardware peripheral responsible for access management of system resources in the context of TEE and REE. It is used to configure access permissions (Read/Write/Execute) from a master to a target in different scenarios. e.g., when master in TEE or REE state, when target is in TEE or REE state and access operation is Read, Write or Execution or combination of these. Permission Controller configurations help isolate system resources between TEE and REE according to the system's scheme and policy. For more details, see *{IDF_TARGET_NAME} Technical Reference Manual* > *Permission Control (PMS)* [`PDF <{IDF_TARGET_TRM_EN_URL}#pms>`__].
 
--------------
 Secure Memory
 -------------
 
@@ -95,7 +92,6 @@ Secure Memory
 
         ESP TEE Flash Memory Map for {IDF_TARGET_NAME}
 
-------------------
 Secure Peripherals
 ------------------
 
@@ -114,7 +110,6 @@ Following peripherals will be secure only peripherals.
 Software Component
 ~~~~~~~~~~~~~~~~~~
 
-------------
 TEE Firmware
 ------------
 
@@ -160,7 +155,6 @@ TEE Firmware composed of following components:
 
 * **Cryptographic support**: TEE supports HAL and hardware specific implementations for all crypto and secure peripherals for all the supported SoCs as listed in `Secure Peripherals`_. HAL layer could be used by TEE firmware or Secure Service. Some of these HAL layer APIs are also exposed as :ref:`Basic Secure Service <IDF Secure Service>` to REE. TEE also supports mbed TLS cryptographic operations. If enable, all the cryptographic operation initiated by mbed TLS library will invoke TEE secure service.
 
--------------
 TEE Interface
 -------------
 
@@ -259,6 +253,7 @@ ESP_TEE includes a dummy component located at ``/components/esp_tee/test_apps/co
 
 How To Enable TEE In IDF
 ========================
+
 * Open the :ref:`project-configuration-menu`, navigate to ``Security features`` and select the option ``Enable Trusted Execution Environment (TEE)`` to enable Trusted Execution Environment.
 * Set other menuconfig options as required. These options have default values which could be updated as per the requirement.
 
@@ -275,14 +270,11 @@ How To Enable TEE In IDF
 TEE Security Services
 =====================
 
-.. _TEE Secure Enclave:
-
 Secure Enclave Service
 ~~~~~~~~~~~~~~~~~~~~~~
 
 TEE Secure Enclave provides a persistent secure storage to hold the security sensitive data. Here data could be cryptographic keys or any other general purpose data. ESP-TEE uses a TEE flash partition to implement the Secure Enclave. Confidentiality and integrity of the data ensure by TEE. As an additional security measure data stored in Secure Enclave could be encrypted by device specific encryption key. Secure Enclave also makes available :ref:`custom secure services <Custom Secure Service>` for REE to access the secure and protected access to the data.
 
-------------------------
 Secure Enclave Interface
 ------------------------
 
@@ -295,8 +287,6 @@ REE applications will have protected and indirect access through these secure se
 
 These secure services internally will call TEE Flash Manager APIs to access the Secure Enclave maintain in external Flash.
 
-
------------------------------
 Secure Enclave Storage Object
 -----------------------------
 
@@ -312,14 +302,11 @@ Metadata is described by :cpp:type:`sec_enc_metadata_t` structure which packed f
  * ``data_len`` - Data length in bytes.
 
 
-.. _TEE Attestation Service:
-
 Attestation Service
 ~~~~~~~~~~~~~~~~~~~
 
 Attestation service is used by the device to report evidence about its credentials and running state to the Remote Relying Party. The information collected by the Attestation Service is packaged into the format referred as Entity Attestation Token (ETA) according to IETF specification. For security reasons, the Entity Attestation Token is protected cryptographically. Remote Relying Party can verify the ETA authenticity and then make decision about engagement with device based on the content of the ETA.
 
-----------------
 Attestation Flow
 ----------------
 
@@ -341,7 +328,6 @@ Attestation Flow
 #. On successful verification, EAT claims are compared with reference values available with Attestation Verifier.
 #. The Relying Party relies on the attestation result and a predefined policy to make decisions about the trustworthiness of the device.
 
---------------
 Claim Evidence
 --------------
 
@@ -355,8 +341,6 @@ In response to the Attestation request, device collect various claim information
 
         ESP TEE Attestation Evidence
 
-
-------------------------------
 Entity Attestation Token (EAT)
 ------------------------------
 
@@ -402,15 +386,12 @@ This section describes the claim to be used in EAT.
       - Firmware details,e.g., Firmware type, version and digest. For each firmware in the system, there would be one entry of this type in EAT.
 
 
-.. _TEE OTA Service:
-
 TEE Over The Air (OTA) Update Service
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Over The Air update is the mechanism to remotely deliver and update the firmware for a device. :doc:`ESP-IDF OTA update </api-reference/system/ota>` already well documented. This section explains how ESP-IDF OTA update handle securely for TEE when TEE is enabled.
 
 
---------------------
 TEE OTA Flash Layout
 --------------------
 
@@ -422,7 +403,6 @@ TEE OTA Flash Layout
 
         ESP TEE OTA Flash Partition
 
--------------------
 The TEE OTA Process
 -------------------
 
@@ -463,46 +443,45 @@ Bootup Process
 
         ESP TEE OTA Flow
 
-TEE Examples
-============
+Application Examples
+====================
 
-To demonstrate the functionality of the ESP TEE, it includes some examples locate at the path ``/example``.
+The table below describes the code examples available in the directory :example:`security/tee`.
 
-1. **TEE BASIC**: This is a basic example of how a TEE can be used to perform encryption securely, using AES encryption algorithm. The REE application invokes a crypto secure service in the TEE to perform the encryption operation. The REE application provides input parameters to the TEE, including the encryption algorithm (AES), mode of operation, initialization vector (IV), plain text data, and a pointer to the output buffer. The TEE secure service accesses the secure key (which is protected within the TEE), performs encryption, and returns the status to the REE application. If the operation was successful, the REE application can collect the encrypted data from the output buffer.
+.. list-table::
+   :widths: 25 75
+   :header-rows: 1
 
-
-2. **TEE Secure Enclave**: This example exercises the Secure Enclave feature of the TEE. It involves the generation and use of an ECDSA key pair within the secure enclave for signing and verifying messages. It perform follwoing steps:
-
-* Invoke ``esp_secure_enclave_init()`` secure service to initialize secure storage within the TEE.
-* Invoke ``esp_secure_enclave_gen_key()`` secure service to generate an ECDSA key pair within the secure enclave and store it at a designated location.
-* Generate a signature on a given message by invoking the ``esp_secure_enclave_get_signature()`` secure service. This service uses the ECDSA private key generated in the previous step.
-* Invoke ``esp_secure_enclave_get_pubkey()`` secure service to retrieve the ECDSA public key corresponding to the private key generated in step 2.
-* Verify the signature received from the TEE side using the public key obtained in step 4.
-
-For more details please refer `TEE Secure Enclave`_.
-
-3. **TEE Secure OTA**: This example describes a secure Over-The-Air (OTA) update process using TEE.  It involves downloading a new TEE image from a remote server, securely writing it to a spare partition within the TEE, and then updating the boot image for subsequent reboots. It perform following steps:
-
-* The REE side of the OTA update process establishes a secure connection with a remote HTTPS server and downloads the new TEE.
-* The REE invokes a TEE secure service responsible for writing the downloaded TEE image to the TEE spare partition.
-* After successfully writing the TEE image to the spare partition, the device is rebooted.
-* During the next reboot, the integrity and authenticity of the TEE image in spare partition is verified.
-* If the image passes the verification, it is marked as the default TEE boot image for subsequent boots. If not subsequent boots switch back to previous TEE boot image.
-
-For more details please refer `TEE OTA Service`_.
+   * - Code Example
+     - Description
+   * - :example:`tee_basic <security/tee/tee_basic>`
+     - Perform data encryption and decryption within a secure environment using the AES-256-CBC algorithm
+   * - :example:`tee_secure_enclave <security/tee/tee_secure_enclave>`
+     - Generate ECDSA key pairs in a secure storage and use them for signing messages
+   * -  :example:`tee_secure_ota <security/tee/tee_secure_ota>`
+     - Demonstrate the Over-the-Air update process for the TEE image
+   * - :example:`tee_attestation <security/tee/tee_attestation>`
+     - Generate an entity attestation token containing validation details for all active firmware components (bootloader, TEE, and non-secure app)
 
 
-TEE Unit Test
+Unit Testing
 =============
 
-ESP TEE leverage the `pytest framework for ESP IDF <https://docs.espressif.com/projects/esp-idf/en/latest/{IDF_TARGET_PATH_NAME}/contribute/esp-idf-tests-with-pytest.html>`_ to run the unit test on the target.
-Test app for ESP-TEE located at ``/components/esp_tee/test_apps/``.
+- The ESP-TEE framework utilizes the :doc:`pytest in ESP-IDF <../contribute/esp-idf-tests-with-pytest>` framework for executing the dedicated unit tests on the target. The test application includes cases spanning the modules listed below and can be located in the ``components`` directory at :component:`esp_tee/test_apps`.
 
+  - Secure service call interface
+  - Interrupts and exception handling
+  - Privilege violation
+  - Cryptographic operations
+  - TEE OTA updates
+  - Secure storage
+  - Attestation
+
+- For running the tests locally, please follow the steps given :ref:`here <run_the_tests_locally>`.
 
 Limitations
 ===========
 
-#. TEE framework does not support on SMP mode. Even if SoC support multiple cores, TEE affinity assigns to one specific core.
-#. Currently TEE does not support multitasking. Secure Service call to TEE is serialized. If a Secure Service call is already invoked, another Secure Service call to TEE will be in pending state till previous Secure Service call does not return from TEE.
-#. When performing flash access operation from TEE, it is required to suspend the scheduler and disable all non-IRAM resident interrupts. This is to prevent concurrent access to flash from multiple cores in the system.
-
+#. Supported only with unicore mode
+#. Multitasking is not yet supported and thus, the secure service calls are serialized. If a secure service is already in progress, subsequent service calls will be pending until the ongoing one completes.
+#. During flash access operations from TEE, it is necessary to suspend the scheduler and disable all non-IRAM resident interrupts. This precaution is taken to prevent concurrent access to flash from multiple entities.

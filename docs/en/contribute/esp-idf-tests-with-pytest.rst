@@ -540,6 +540,8 @@ All test cases with the specified target marker and the test env marker under th
 
 The binaries in the target test jobs are downloaded from build jobs, the artifacts would be placed under the same directories.
 
+.. _run_the_tests_locally:
+
 Run the Tests Locally
 =====================
 
