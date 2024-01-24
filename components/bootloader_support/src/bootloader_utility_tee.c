@@ -220,7 +220,7 @@ uint8_t bootloader_utility_tee_get_boot_partition(const esp_partition_pos_t *tee
 
 esp_err_t bootloader_utility_tee_set_boot_partition(const esp_partition_pos_t *tee_ota_info, const esp_partition_info_t *tee_try_part)
 {
-    if (tee_ota_info == NULL) {
+    if (tee_ota_info == NULL || tee_try_part == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 

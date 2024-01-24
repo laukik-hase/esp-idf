@@ -21,7 +21,7 @@ Architecture
 
 .. only:: esp32s3
 
-    .. figure:: ../../_static/esp_tee_arch.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_arch.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Architecture for {IDF_TARGET_NAME}
@@ -31,7 +31,7 @@ Architecture
 
 After reset, chip will boot into {IDF_TARGET_SECURE_MODE}. As part of the regular boot sequence, second stage bootloader will fetch and load the TEE image from boot device and handover control to it. TEE image will perform all the secure configuration and perform the first switch to REE as part of the fetch and loading of the Application image. Application image will boot into REE.
 
-    .. figure:: ../../_static/esp_tee_boot_seq.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_boot_seq.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Boot sequence for {IDF_TARGET_NAME}
@@ -72,7 +72,7 @@ Secure Memory
 
 .. only:: esp32s3
 
-    .. figure:: ../../_static/esp_tee_memory_map.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_memory_map.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Memory Map for {IDF_TARGET_NAME}
@@ -84,7 +84,7 @@ Secure Memory
 
       A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code XIP execution, secure enclave, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
 
-    .. figure:: ../../_static/esp_tee_flash.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_flash.png
         :align: center
         :scale: 70%
         :alt: ESP TEE Flash Memory Map for {IDF_TARGET_NAME}
@@ -162,7 +162,7 @@ There are two interface TEE provides to REE world:
 
 1. **Secure Service call interface**: At the interface sits Dispatcher function which receive the request for Trusted Application (TA) execution from REE world. On receiving the request, it parse the input parameters and identify the TA to be called and dispatch the request to it. On completing the TA execution, returns the execution back to the REE world. Following is the TA call trace:
 
-    .. figure:: ../../_static/esp_tee_ss_call_trace.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_ss_call_trace.png
         :align: center
         :scale: 90%
         :alt: ESP TEE SS Call for {IDF_TARGET_NAME}
@@ -224,7 +224,7 @@ There is no separate provision to enable the Secure Boot for TEE image. If Secur
 singed TEE image also will be generated during the build process.
 Signing scheme and signing key will be same as for the Application image. For details on Secure Boot please refer <IDF Secure Boot>.
 
-    .. figure:: ../../_static/esp_tee_secure_boot.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_secure_boot.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Secure Boot for {IDF_TARGET_NAME}
@@ -310,7 +310,7 @@ Attestation service is used by the device to report evidence about its credentia
 Attestation Flow
 ----------------
 
-    .. figure:: ../../_static/tee_attestation_flow.PNG
+    .. figure:: ../../_static/esp_tee/tee_attestation_flow.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Attestation Flow
@@ -333,7 +333,7 @@ Claim Evidence
 
 In response to the Attestation request, device collect various claim information and package them together in JASON format. It is referred as Claim Evidence.
 
-    .. figure:: ../../_static/tee_attestation_evidence.PNG
+    .. figure:: ../../_static/esp_tee/tee_attestation_evidence.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Attestation Evidence
@@ -386,62 +386,67 @@ This section describes the claim to be used in EAT.
       - Firmware details,e.g., Firmware type, version and digest. For each firmware in the system, there would be one entry of this type in EAT.
 
 
-TEE Over The Air (OTA) Update Service
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+TEE: Over The Air Updates (OTA)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Over The Air update is the mechanism to remotely deliver and update the firmware for a device. :doc:`ESP-IDF OTA update </api-reference/system/ota>` already well documented. This section explains how ESP-IDF OTA update handle securely for TEE when TEE is enabled.
+- The OTA update mechanism allows a device to update itself based on data received while the normal firmware is running (for example, over Wi-Fi or Bluetooth).
 
+- While OTA updates for application images are extensively documented :doc:`here <../api-reference/system/ota>`, this section specifically details how OTA updates for the TEE image are securely managed.
 
-TEE OTA Flash Layout
---------------------
+- TEE OTA requires configuring the partition table of the device with at least two TEE OTA app slot partitions (i.e., ``tee_0`` and ``tee_1``) and a TEE OTA Data Partition (type ``data`` and subtype ``tee_otadata``).
 
-    .. figure:: ../../_static/esp_tee_ota_flash_partitions.PNG
+    .. figure:: ../../_static/esp_tee/esp_tee_ota_flash_partitions.png
         :align: center
-        :scale: 90%
         :alt: ESP TEE OTA Flash Partition
         :figclass: align-center
 
-        ESP TEE OTA Flash Partition
+        Sample flash partition layout with TEE and application OTA support
 
-The TEE OTA Process
--------------------
+OTA Process Overview
+--------------------
 
-#. Retrieve the current running TEE partition from tee_otadata.
+#. Retrieve the current running TEE partition from *tee_otadata*.
 #. Download and write the new firmware to the alternate slot.
 
    - The non-secure app will download the TEE OTA update. It does not have permission to write to the TEE flash region and thus, will issue service calls to first erase and then write the new TEE firmware to the flash.
 
 #. Updating the TEE OTA data partition
 
-   - Erase the first tee_otadata sector in flash and update the first tee_otadata flash sector with the new data with boot partition set to the new partition and state NEW.
-   - Erase the second tee_otadata flash sector and update its contents.
+   - Erase the first *tee_otadata* sector in flash and update the first *tee_otadata* flash sector with the new data with boot partition set to the new partition and state ``NEW``.
+   - Erase the second *tee_otadata* flash sector and update its contents.
 
 #. Reboot
 
-~~~~~~~~~~~~~~
-Bootup Process
-~~~~~~~~~~~~~~
+Bootup Flow and Image Rollback
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-#. The new TEE application is successfully downloaded, and the corresponding partition is set as the new bootable partition with the state NEW. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
-#. The bootloader will verify the magic and the CRC of the first sector in the tee_otadata partition. If invalid, the second sector will be used.
-#. If the application state is PENDING_VERIFY, it will be overwritten to INVALID. The bootloader will not select any image marked as INVALID for booting.
-#. If the application state is NEW, it will be overwritten to PENDING_VERIFY. This means that the application requires a confirmation to be considered as operable. If this does not happen and a reboot occurs, the state will be overwritten to INVALID and this application will no longer be able to boot, i.e., there will be a rollback to the previous working application.
-#. The new TEE application starts executing, but it needs a self-test to confirm its operability. As we reach the point of entry of the non-secure app, we consider the rollback self-test to be successful. The application is then marked as valid (state VALID) and selected across further reboots if there are no updates to the device.
+#. The new TEE application is successfully downloaded, and the corresponding partition is set as the new bootable partition with the state ``NEW``. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
+#. The bootloader will verify the magic and the CRC of the first sector in the *tee_otadata* partition. If invalid, the second sector will be used.
+#. If the application state is ``PENDING_VERIFY``, it will be overwritten to ``INVALID``. The bootloader will not select any image marked as ``INVALID`` for booting.
+#. If the application state is ``NEW``, it will be overwritten to ``PENDING_VERIFY``. This means that the application requires a confirmation to be considered as operable. If this does not happen and a reboot occurs, the state will be overwritten to ``INVALID`` and this application will no longer be able to boot, i.e., there will be a rollback to the previous working application.
+#. The new TEE application starts executing, but it needs a self-test to confirm its operability. As we reach the point of entry of the non-secure app, we consider the rollback self-test to be successful. The application is then marked as valid (state ``VALID``) and selected across further reboots if there are no updates to the device.
 #. If the self-test fails - the device did not reach the non-secure app entry point as there was some issue with the TEE image. This is considered as a critical exception and the device will reboot.
-#. Notes
 
-   - Any partition flashed serially will be automatically as valid during its first boot.
-   - If the first tee_otadata sector is valid but does not match with a valid second tee_otadata sector (or vice versa), it is the responsibility of the bootloader to make the tee_otadata sectors the same before handing control to TEE.
-   - If Secure Boot is enabled, the bootloader will verify the TEE and the non-secure app.
+  .. note::
+
+    - Any partition flashed serially will be automatically as valid during its first boot.
+
+    - If the first *tee_otadata* sector is valid but does not match with a valid second *tee_otadata* sector (or vice versa), it is the responsibility of the bootloader to make the *tee_otadata* sectors the same before handing control to TEE.
+
+    - If :ref:`Secure Boot <secure_boot-guide>` is enabled, the bootloader will verify the TEE and the non-secure app.
 
 
-    .. figure:: ../../_static/esp_tee_ota_flow.PNG
-        :align: center
-        :scale: 90%
-        :alt: ESP TEE OTA Flow
-        :figclass: align-center
+  .. figure:: ../../_static/esp_tee/esp_tee_ota_flow.png
+      :align: center
+      :alt: ESP TEE OTA Flow
+      :figclass: align-center
 
-        ESP TEE OTA Flow
+      TEE OTA process flow
+
+API Reference
+-------------
+
+.. include-build-file:: inc/esp_tee_ota_ops.inc
 
 Application Examples
 ====================
