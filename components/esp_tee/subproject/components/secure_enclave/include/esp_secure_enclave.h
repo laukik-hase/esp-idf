@@ -9,71 +9,80 @@
 extern "C" {
 #endif
 
-#define MAX_ECDSA_SUPPORTED_KEY_LEN         32
+#include <stddef.h>
+#include <stdint.h>
 
-#define MIN_SEC_ENC_SLOT_ID                 0
-#define MAX_SEC_ENC_SLOT_ID                 14
+#define MIN_SEC_ENC_SLOT_ID                 0    /*!< Minimum secure enclave slot ID */
+#define MAX_SEC_ENC_SLOT_ID                 14   /*!< Maximum secure enclave slot ID */
+
+#define MAX_ECDSA_SUPPORTED_KEY_LEN         32   /*!< Maximum supported size for the ECDSA key */
 
 /**
- * @brief
+ * @brief Structure holding the X and Y components
+ *        of the ECDSA public key
  *
  */
 typedef struct {
-    uint8_t pub_x[MAX_ECDSA_SUPPORTED_KEY_LEN];
-    uint8_t pub_y[MAX_ECDSA_SUPPORTED_KEY_LEN];
+    uint8_t pub_x[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< X component */
+    uint8_t pub_y[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< Y component */
 } esp_tee_sec_enc_pubkey_t;
 
 /**
- * @brief
+ * @brief Structure holding the R and S components
+ *        of the ECDSA signature
  *
  */
 typedef struct {
-    uint8_t sign_r[MAX_ECDSA_SUPPORTED_KEY_LEN];
-    uint8_t sign_s[MAX_ECDSA_SUPPORTED_KEY_LEN];
+    uint8_t sign_r[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< R component */
+    uint8_t sign_s[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< S component */
 } esp_tee_sec_enc_sign_t;
 
 /**
- * @brief
+ * @brief Initialize the TEE secure enclave partition
  *
+ * @return int   0: no error; -1 otherwise.
  */
 int esp_secure_enclave_init(void);
 
 /**
- * @brief
+ * @brief Generate a public-private key pair and store it in the given secure enclave slot
  *
- * @param slot_id
- * @return int
+ * @note If the slot already holds a key pair, the existing key pair will be overwritten.
+ *
+ * @param slot_id  Secure enclave slot ID
+ * @return int   0: no error; -1 otherwise.
  */
 int esp_secure_enclave_gen_key(uint16_t slot_id);
 
 /**
- * @brief
+ * @brief Generate and return the signature for the specified message digest using
+ *        the key pair located in the given secure enclave slot.
  *
- * @param slot_id
- * @param hash
- * @param hlen
- * @param out_sign
+ * @param[in]   slot_id   Secure enclave slot ID
+ * @param[in]   hash      Message digest
+ * @param[in]   hlen      Digest length
+ * @param[out]  out_sign  Output context holding the signature
  *
- * @return int
+ * @return int   0: no error; -1 otherwise.
  */
 int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *out_sign);
 
 /**
- * @brief
+ * @brief  Return the public key for the given secure enclave slot
  *
- * @param slot_id
- * @param pubkey
+ * @param[in]   slot_id  Secure enclave slot ID
+ * @param[out]  pubkey   Output context holding the public key
  *
- * @return int
+ * @return int   0: no error; -1 otherwise.
  */
 int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pubkey);
 
 /**
- * @brief
+ * @brief Check whether the given slot in the secure enclave is empty or not
  *
- * @param slot_id
+ * @param slot_id  Secure enclave slot ID
  *
- * @return int
+ * @return int   0: slot is empty; -1 otherwise.
  */
 int esp_secure_enclave_is_slot_empty(uint16_t slot_id);
 

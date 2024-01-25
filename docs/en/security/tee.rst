@@ -267,39 +267,59 @@ How To Enable TEE In IDF
   - TEE debug log verbosity could be selected from the option ``ESP-TEE log verbosity (Debug)``.
 
 
-TEE Security Services
-=====================
+TEE: Secure Services
+====================
 
-Secure Enclave Service
-~~~~~~~~~~~~~~~~~~~~~~
+Secure Enclave
+~~~~~~~~~~~~~~
 
-TEE Secure Enclave provides a persistent secure storage to hold the security sensitive data. Here data could be cryptographic keys or any other general purpose data. ESP-TEE uses a TEE flash partition to implement the Secure Enclave. Confidentiality and integrity of the data ensure by TEE. As an additional security measure data stored in Secure Enclave could be encrypted by device specific encryption key. Secure Enclave also makes available :ref:`custom secure services <Custom Secure Service>` for REE to access the secure and protected access to the data.
+- The TEE Secure Enclave service offers a persistent storage for securely holding sensitive data, such as cryptographic keys, cloud credentials or any other general-purpose information. It utilizes a dedicated flash partition of type ``data`` and subtype ``tee_sec_enc``. The confidentiality and integrity of the data is ensured by the TEE.
+- For enhanced security, data stored in the secure enclave could be encrypted using a device-specific encryption key with AES-256-GCM algorithm. Additionally, secure enclave provides the interface to securely sign messages in the TEE using the key material present in the secure enclave.
+- Each data object within the TEE secure enclave is encapsulated in a structured format, comprising the metadata and actual data. Metadata is represented by the :cpp:type:`sec_enc_metadata_t` structure, which contains details related to the data stored in a specific slot of the enclave. These details include information such as the owner, slot ID, data length, encryption parameters, etc.
 
-Secure Enclave Interface
-------------------------
+**Secure Enclave: Metadata format**
 
-REE applications will have protected and indirect access through these secure service APIs:
+.. code-block:: c
 
-* :cpp:func:`esp_secure_enclave_init` - Confirm the Secure Enclave presence in flash partition and perform integrity check if required.
-* :cpp:func:`esp_secure_enclave_gen_key` - Generate PKC key on behalf of calling REE application and store in the given slot of owner application.
-* :cpp:func:`esp_secure_enclave_get_signature` - Generate signature on the given message and signing key. Return the signature to the calling REE application.
-* :cpp:func:`esp_secure_enclave_get_pubkey` - Return the corresponding public key of the given slot.
+    #define IV_LEN   (12)
+    #define TAG_LEN  (16)
 
-These secure services internally will call TEE Flash Manager APIs to access the Secure Enclave maintain in external Flash.
+    typedef struct {
+      /* Application ID defining the data ownership */
+      uint16_t owner_id;
+      /* Slot ID for corresponding owner ID */
+      uint16_t slot_id;
+      /* Reserved for the future */
+      uint8_t reserved[2];
+      /* IV for the encryption algorithm, if encryption is enabled */
+      uint8_t iv[IV_LEN];
+      /* TAG for the encryption algorithm, if encryption is enabled */
+      uint8_t tag[TAG_LEN];
+      /* Data length */
+      uint16_t data_len;
+    } sec_enc_metadata_t;
 
-Secure Enclave Storage Object
------------------------------
+.. note::
 
-Secure Enclave store data which could be a cryptographic key or general purpose data. Data will be encapsulated in a structured format object. Each data object will hold two types of information, actual data and metadata. Metadata will represent the information about data ownership and its location in the Secure Enclave.
-Actual data will be raw data of maximum size of ``MAX_SLOT_SIZE``.
-Metadata is described by :cpp:type:`sec_enc_metadata_t` structure which packed following details related to data stored in specific slot of the Secure Enclave.
+  - Currently, the TEE secure enclave only supports the storage of ``ecdsa_secp256r1`` curve key-pairs (structure given below) and the ``ecdsa_secp256r1_sha256`` signing algorithm. Support for other key material and general-purpose data would be added in the future.
 
- * ``owner_id`` - Application ID which owns this data.
- * ``slot_id``  - Slot Id for corresponding Application ID.
- * ``reserved`` - Reserved for future use.
- * ``iv``       - IV in case data is encrypted also.
- * ``tag``      - Tag generated on the data stored in slot.
- * ``data_len`` - Data length in bytes.
+  .. code-block:: c
+
+    #define MAX_ECDSA_SUPPORTED_KEY_LEN   (32)
+
+    typedef struct {
+        /* ECDSA curve */
+        uint32_t curve;
+        /* Private key */
+        uint8_t priv_key[MAX_ECDSA_SUPPORTED_KEY_LEN];
+        /* Public key */
+        uint8_t pub_key[2 * MAX_ECDSA_SUPPORTED_KEY_LEN];
+    } sec_enc_key_t;
+
+API Reference
+-------------
+
+.. include-build-file:: inc/esp_secure_enclave.inc
 
 
 .. only:: esp32s3
