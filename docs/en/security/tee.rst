@@ -302,151 +302,256 @@ Metadata is described by :cpp:type:`sec_enc_metadata_t` structure which packed f
  * ``data_len`` - Data length in bytes.
 
 
-Attestation Service
-~~~~~~~~~~~~~~~~~~~
+.. only:: esp32s3
 
-Attestation service is used by the device to report evidence about its credentials and running state to the Remote Relying Party. The information collected by the Attestation Service is packaged into the format referred as Entity Attestation Token (ETA) according to IETF specification. For security reasons, the Entity Attestation Token is protected cryptographically. Remote Relying Party can verify the ETA authenticity and then make decision about engagement with device based on the content of the ETA.
+    Attestation
+    ~~~~~~~~~~~
 
-Attestation Flow
-----------------
+    - Attestation is the process of securely providing information about a device to external parties through a cryptographically secured token. It enables IoT devices, especially those without user interfaces or in remote locations, to introduce themselves securely to networks and IoT platforms by offering attestation information.
+    - Thus, the attestation service is employed by the device to communicate evidence regarding its credentials and operational state to a remote relying party. The collected information is structured into the Entity Attestation Token (EAT) format, following the IETF specifications.
+    - To ensure security, the EAT is cryptographically protected. The remote relying party can then verify the authenticity of the EAT and make decisions about engaging with the device based on its contents.
 
-    .. figure:: ../../_static/esp_tee/tee_attestation_flow.png
+
+    Attestation Flow
+    ----------------
+
+    .. seqdiag::
+        :caption: ESP-TEE Attestation Flow
         :align: center
-        :scale: 90%
-        :alt: ESP TEE Attestation Flow
-        :figclass: align-center
 
-        ESP TEE Attestation Flow
+        seqdiag tee_attestation {
+            activation = none;
+            node_width = 125;
+            node_height = 60;
+            edge_length = 275;
+            default_shape = roundedbox;
+            default_fontsize = 12;
 
-#. Relying Party sends Attestation Request (AR) to device REE Attestation service with some Challenge/Nonce (Usually random number).
-#. REE Attestation Service forwards the request to TEE Attestation Service by invoking secure service call.
-#. TEE Attestation Service generates the EAT by collecting all the claim information and packing it as EAT Claim evidence.
-#. TEE Attestation generates the signature on the EAT Claim data. It is called Evidence.
-#. Signed EAT data described as Evidence, send back to REE Attestation Service.
-#. REE Attestation Service replies to Relying Party with Evidence.
-#. Attestation Verifier, verify the Evidence. In some case the Relying Party itself can play the role of Attestation Verifier.
-#. On successful verification, EAT claims are compared with reference values available with Attestation Verifier.
-#. The Relying Party relies on the attestation result and a predefined policy to make decisions about the trustworthiness of the device.
+            ET  [label = "Entity"];
+            RP  [label = "Relying Party"];
+            AS  [label = "Attestation Service"];
 
-Claim Evidence
---------------
+            === Attestation ===
+            RP -> ET [label = "Attestation Request"];
+            ET -> ET [label = "EAT Generation\nand Signature", rightnote = "Attestor"];
+            ET -> RP [label = "Attestation Evidence"];
+            RP -> AS [label = "Attestation Evidence"];
+            AS -> AS [label = "Evidence\nVerification", rightnote = "Verifier"];
+            AS -> RP [label = "Attestation Result"];
+            RP -> ET [label = "Relying Party Decision"];
+        }
 
-In response to the Attestation request, device collect various claim information and package them together in JASON format. It is referred as Claim Evidence.
+    #. The Relying Party sends an Attestation Request (AR) to the device REE with some challenge or nonce (usually a random number).
+    #. The device REE forwards the request to the device TEE attestation service through the secure service call interface.
+    #. The TEE assembles the Entity Attestation Token (EAT) (the attestation evidence) by gathering all the relevant claim information as outlined in the EAT claim table. It then generates a signature on the claim data, appending it to the token.
+    #. The evidence is transmitted back to the remote attestation service (verifier) through the device REE and the relying party. In certain cases, the Relying Party itself may act as the attestation service.
+    #. The attestation service assesses the received evidence and, upon successful verification, compares the EAT claim data with the available reference values.
+    #. The relying party determines the trustworthiness of the device based on the attestation result and its predefined policy. Subsequently, it communicates this determination to the device.
 
-    .. figure:: ../../_static/esp_tee/tee_attestation_evidence.png
+
+    The Entity Attestation Token
+    -----------------------------
+
+    The device generates the attestation token in the following structure in JSON format.
+
+        .. figure:: ../../_static/esp_tee/tee_attestation_evidence.png
+            :align: center
+            :scale: 90%
+            :alt: ESP TEE Attestation Evidence
+            :figclass: align-center
+
+            ESP-TEE: Attestation Evidence
+
+    **Header**
+
+    .. list-table::
+        :header-rows: 1
+        :widths: 20 60
         :align: center
-        :scale: 90%
-        :alt: ESP TEE Attestation Evidence
-        :figclass: align-center
 
-        ESP TEE Attestation Evidence
+        * - **Claim**
+          - **Description**
+        * - Magic
+          - Identifies the commencement of the EAT
+        * - Encryption Algorithm
+          - Specifies encryption algorithm details if the EAT is encrypted
+        * - Signing Algorithm
+          - Specifies signing algorithm details if the EAT is signed
+        * - Key ID
+          - Identifies the key to be utilized by the device for encryption and signing
 
-Entity Attestation Token (EAT)
-------------------------------
+    **Claim Table**
 
-This section describes the claim to be used in EAT.
-
-.. list-table:: EAT Header
-    :header-rows: 1
-    :widths: 20 40
-    :align: center
-
-    * - **Claim**
-      - **Claim Description**
-    * - Magic number
-      - To identify the start of the Attestation Token.
-    * - Encryption Algorithm
-      - Encryption algorithm details if EAT is encrypted.
-    * - Signing Algorithm
-      - Signing algorithm details if EAT is signed.
-
-
-.. list-table:: EAT Claim list
-    :header-rows: 1
-    :widths: 20 40
-    :align: center
-
-    * - **Claim**
-      - **Claim Description**
-    * - Nonce
-      - This is the value used in EAT to protect from reply attack. If Attestation is initiated by Replying party, it could be provided by replying party as part of the attestation request.
-    * - Client ID
-      - Relying party identification.
-    * - Device Version
-      - Revision number of the device.
-    * - Device ID
-      - Uniquely identifying the device. May be serial number, ROM revision/HW revision/Chip revision.
-    * - Instance ID
-      - IAK ID, public key hash.
-    * - Certification Reference
-      - PSA certification number.
-    * - Device State
-      - Configure as Release/Dev mode.
-    * - Firmware metadata
-      - Firmware details,e.g., Firmware type, version and digest. For each firmware in the system, there would be one entry of this type in EAT.
-
-
-TEE: Over The Air Updates (OTA)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-- The OTA update mechanism allows a device to update itself based on data received while the normal firmware is running (for example, over Wi-Fi or Bluetooth).
-
-- While OTA updates for application images are extensively documented :doc:`here <../api-reference/system/ota>`, this section specifically details how OTA updates for the TEE image are securely managed.
-
-- TEE OTA requires configuring the partition table of the device with at least two TEE OTA app slot partitions (i.e., ``tee_0`` and ``tee_1``) and a TEE OTA Data Partition (type ``data`` and subtype ``tee_otadata``).
-
-    .. figure:: ../../_static/esp_tee/esp_tee_ota_flash_partitions.png
+    .. list-table::
+        :header-rows: 1
+        :widths: 25 60
         :align: center
-        :alt: ESP TEE OTA Flash Partition
-        :figclass: align-center
 
-        Sample flash partition layout with TEE and application OTA support
+        * - **Claim**
+          - **Description**
+        * - Nonce
+          - For protection from Reply Attack. If attestation is initiated by the device, it provides the nonce as part of the attestation request to the Relying Party.
+        * - Client ID
+          - Relying Party identification
+        * - Device ID
+          - Device identification (should be unique)
+        * - Device Version
+          - SoC H/W revision from eFuse
+        * - Instance ID
+          - Instance identification (E.g. public-key hash for the active session)
+        * - Certification Reference
+          - PSA certification ID
+        * - Device State
+          - Development/Production Mode
+        * - Software Measurement
+          - Details of the active firmware components - for e.g. app version, ESP-IDF version, digest, etc. There will be one entry of this type in the EAT for each firmware in the device.
 
-OTA Process Overview
---------------------
+    **Sample EAT in JSON format**
 
-#. Retrieve the current running TEE partition from *tee_otadata*.
-#. Download and write the new firmware to the alternate slot.
+    .. code-block:: JSON
 
-   - The non-secure app will download the TEE OTA update. It does not have permission to write to the TEE flash region and thus, will issue service calls to first erase and then write the new TEE firmware to the flash.
+      {
+        "header": {
+          "magic": "44fef7cc",
+          "encr_alg": "",
+          "sign_alg": "ecdsa_secp256r1_sha256",
+          "key_id": 0
+        },
+        "eat": {
+          "nonce": -1582119980,
+          "client_id": 262974944,
+          "device_ver": 1,
+          "device_id": "f7a691b0529ef1267d2c0e8d908dca41",
+          "instance_id": "1adba85e0df997fd961f25a9e312430cef162b5c69466cd5b172f1e65ac7360c",
+          "psa_cert_ref": "0716053550477-10100",
+          "device_status": 255,
+          "sw_claims": {
+            "tee": {
+              "type": 1,
+              "ver": "v0.3.0",
+              "idf_ver": "v5.1.2-139-g07d83a7ced",
+              "secure_ver": 0,
+              "part_chip_rev": {
+                "min": 0,
+                "max": 99
+              },
+              "part_digest": {
+                "type": 0,
+                "calc_digest": "f732e7f285b7de7ac3167a867711eddbf17a2a05513d35e41cd1ebf2e0958b2e",
+                "digest_validated": true,
+                "sign_verified": true
+              }
+            },
+            "app": {
+              "type": 2,
+              "ver": "v0.1.0",
+              "idf_ver": "v5.1.2-139-g07d83a7ced",
+              "secure_ver": 0,
+              "part_chip_rev": {
+                "min": 0,
+                "max": 99
+              },
+              "part_digest": {
+                "type": 0,
+                "calc_digest": "21e114fd30b9234c501525990dfab71d00348c531bb64224feff9deb32e66f9f",
+                "digest_validated": true,
+                "sign_verified": true,
+                "secure_padding": true
+              }
+            },
+            "bootloader": {
+              "type": 0,
+              "ver": "",
+              "idf_ver": "",
+              "secure_ver": -1,
+              "part_chip_rev": {
+                "min": 0,
+                "max": 99
+              },
+              "part_digest": {
+                "type": 0,
+                "calc_digest": "516148649a7f670b894391ded9d64a0e8604c5cec9a1eeb0014d2549cdaa4725",
+                "digest_validated": true,
+                "sign_verified": true
+              }
+            }
+          }
+        },
+        "public_key": {
+          "compressed": "02a45c6c94c4be7722bd2513f4ccbc4daa369747e6e96e0f9f7a2eba055dee6d46"
+        },
+        "sign": {
+          "r": "37bcc8ed9c15a4712c18fe20b257992e5d9ec273b6261675f247667b4575495b",
+          "s": "28ce15da73880f7d5ee303948769b197077208f1f242aaee448e9ed23f9085fa"
+        }
+      }
 
-#. Updating the TEE OTA data partition
+    API Reference
+    -------------
 
-   - Erase the first *tee_otadata* sector in flash and update the first *tee_otadata* flash sector with the new data with boot partition set to the new partition and state ``NEW``.
-   - Erase the second *tee_otadata* flash sector and update its contents.
+    .. include-build-file:: inc/esp_tee_attestation.inc
 
-#. Reboot
+    TEE: Over The Air Updates (OTA)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Bootup Flow and Image Rollback
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    - The OTA update mechanism allows a device to update itself based on data received while the normal firmware is running (for example, over Wi-Fi or Bluetooth).
 
-#. The new TEE application is successfully downloaded, and the corresponding partition is set as the new bootable partition with the state ``NEW``. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
-#. The bootloader will verify the magic and the CRC of the first sector in the *tee_otadata* partition. If invalid, the second sector will be used.
-#. If the application state is ``PENDING_VERIFY``, it will be overwritten to ``INVALID``. The bootloader will not select any image marked as ``INVALID`` for booting.
-#. If the application state is ``NEW``, it will be overwritten to ``PENDING_VERIFY``. This means that the application requires a confirmation to be considered as operable. If this does not happen and a reboot occurs, the state will be overwritten to ``INVALID`` and this application will no longer be able to boot, i.e., there will be a rollback to the previous working application.
-#. The new TEE application starts executing, but it needs a self-test to confirm its operability. As we reach the point of entry of the non-secure app, we consider the rollback self-test to be successful. The application is then marked as valid (state ``VALID``) and selected across further reboots if there are no updates to the device.
-#. If the self-test fails - the device did not reach the non-secure app entry point as there was some issue with the TEE image. This is considered as a critical exception and the device will reboot.
+    - While OTA updates for application images are extensively documented :doc:`here <../api-reference/system/ota>`, this section specifically details how OTA updates for the TEE image are securely managed.
 
-  .. note::
+    - TEE OTA requires configuring the partition table of the device with at least two TEE OTA app slot partitions (i.e., ``tee_0`` and ``tee_1``) and a TEE OTA Data Partition (type ``data`` and subtype ``tee_otadata``).
 
-    - Any partition flashed serially will be automatically as valid during its first boot.
+        .. figure:: ../../_static/esp_tee/esp_tee_ota_flash_partitions.png
+            :align: center
+            :alt: ESP TEE OTA Flash Partition
+            :figclass: align-center
 
-    - If the first *tee_otadata* sector is valid but does not match with a valid second *tee_otadata* sector (or vice versa), it is the responsibility of the bootloader to make the *tee_otadata* sectors the same before handing control to TEE.
+            Sample flash partition layout with TEE and application OTA support
 
-    - If :ref:`Secure Boot <secure_boot-guide>` is enabled, the bootloader will verify the TEE and the non-secure app.
+    OTA Process Overview
+    --------------------
+
+    #. Retrieve the current running TEE partition from *tee_otadata*.
+    #. Download and write the new firmware to the alternate slot.
+
+      - The non-secure app will download the TEE OTA update. It does not have permission to write to the TEE flash region and thus, will issue service calls to first erase and then write the new TEE firmware to the flash.
+
+    #. Updating the TEE OTA data partition
+
+      - Erase the first *tee_otadata* sector in flash and update the first *tee_otadata* flash sector with the new data with boot partition set to the new partition and state ``NEW``.
+      - Erase the second *tee_otadata* flash sector and update its contents.
+
+    #. Reboot
+
+    Bootup Flow and Image Rollback
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+    #. The new TEE application is successfully downloaded, and the corresponding partition is set as the new bootable partition with the state ``NEW``. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
+    #. The bootloader will verify the magic and the CRC of the first sector in the *tee_otadata* partition. If invalid, the second sector will be used.
+    #. If the application state is ``PENDING_VERIFY``, it will be overwritten to ``INVALID``. The bootloader will not select any image marked as ``INVALID`` for booting.
+    #. If the application state is ``NEW``, it will be overwritten to ``PENDING_VERIFY``. This means that the application requires a confirmation to be considered as operable. If this does not happen and a reboot occurs, the state will be overwritten to ``INVALID`` and this application will no longer be able to boot, i.e., there will be a rollback to the previous working application.
+    #. The new TEE application starts executing, but it needs a self-test to confirm its operability. As we reach the point of entry of the non-secure app, we consider the rollback self-test to be successful. The application is then marked as valid (state ``VALID``) and selected across further reboots if there are no updates to the device.
+    #. If the self-test fails - the device did not reach the non-secure app entry point as there was some issue with the TEE image. This is considered as a critical exception and the device will reboot.
+
+      .. note::
+
+        - Any partition flashed serially will be automatically as valid during its first boot.
+
+        - If the first *tee_otadata* sector is valid but does not match with a valid second *tee_otadata* sector (or vice versa), it is the responsibility of the bootloader to make the *tee_otadata* sectors the same before handing control to TEE.
+
+        - If :ref:`Secure Boot <secure_boot-guide>` is enabled, the bootloader will verify the TEE and the non-secure app.
 
 
-  .. figure:: ../../_static/esp_tee/esp_tee_ota_flow.png
-      :align: center
-      :alt: ESP TEE OTA Flow
-      :figclass: align-center
+      .. figure:: ../../_static/esp_tee/esp_tee_ota_flow.png
+          :align: center
+          :alt: ESP TEE OTA Flow
+          :figclass: align-center
 
-      TEE OTA process flow
+          TEE OTA process flow
 
-API Reference
--------------
+    API Reference
+    -------------
 
-.. include-build-file:: inc/esp_tee_ota_ops.inc
+    .. include-build-file:: inc/esp_tee_ota_ops.inc
 
 Application Examples
 ====================
