@@ -231,6 +231,11 @@ bool __wrap_esp_flash_encryption_enabled(void)
 
 #if CONFIG_IDF_TARGET_ESP32C6
 
+void __wrap_esprv_intc_int_global_enable(void)
+{
+    esp_tee_service_call(1, SS_ESPRV_INTC_INT_GLOBAL_ENABLE);
+}
+
 void __wrap_esprv_intc_int_enable(uint32_t intr_mask)
 {
     esp_tee_service_call(2, SS_ESPRV_INTC_INT_ENABLE, intr_mask);

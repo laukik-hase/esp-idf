@@ -134,6 +134,12 @@ void esprv_intc_intr_edge_ack(int intr_num)
 #endif
 }
 
+
+void esprv_intc_int_global_enable(void)
+{
+    rv_utils_intr_global_enable();
+}
+
 /*************************** Exception names. Used in .gdbinit file. ***************************/
 
 const char *riscv_excp_names[16] __attribute__((used)) = {

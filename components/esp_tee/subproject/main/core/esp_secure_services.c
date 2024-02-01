@@ -56,6 +56,7 @@ extern const secure_service_t tee_secure_service_table[];
 
 #if CONFIG_IDF_TARGET_ESP32C6
 /* TODO: Move to a dedicated header */
+extern void esp_tee_intc_int_global_enable(void);
 extern void esp_tee_intc_int_enable(uint32_t intr_mask);
 extern void esp_tee_intc_int_disable(uint32_t intr_mask);
 extern void esp_tee_intc_int_set_priority(int rv_int_num, int priority);
@@ -286,6 +287,11 @@ esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t cl
 #endif
 
 #if CONFIG_IDF_TARGET_ESP32C6
+
+void _ss_esprv_intc_int_global_enable(void)
+{
+    esp_tee_intc_int_global_enable();
+}
 
 void _ss_esprv_intc_int_enable(uint32_t intr_mask)
 {

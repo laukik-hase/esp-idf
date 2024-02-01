@@ -97,7 +97,7 @@ BaseType_t xPortStartScheduler(void)
 
     esprv_intc_int_set_threshold(1); /* set global INTC masking level */
 
-    rv_utils_intr_global_enable();
+    esprv_intc_int_global_enable();
 
     vPortYield();
 

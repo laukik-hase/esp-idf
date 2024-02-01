@@ -1,3 +1,4 @@
+
 /*
  * SPDX-FileCopyrightText: 2020-2024 Espressif Systems (Shanghai) CO LTD
  *
@@ -13,6 +14,17 @@
 #include "soc/plic_reg.h"
 
 #include "esp_tee.h"
+
+#define SET_BIT(t, n)  (t |= (1UL << (n)))
+#define CLR_BIT(t, n)  (t &= ~(1UL << (n)))
+
+void esp_tee_intc_int_global_enable(void)
+{
+    /* Enabling the global M-mode and U-mode interrupts */
+    RV_SET_CSR(ustatus, USTATUS_UIE);
+    RV_SET_CSR(mstatus, MSTATUS_UIE);
+    RV_SET_CSR(mstatus, MSTATUS_MIE);
+}
 
 void esp_tee_intc_int_enable_m(uint32_t intr_mask)
 {

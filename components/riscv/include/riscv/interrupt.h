@@ -51,6 +51,12 @@ void intr_matrix_route(int periph_intr_source, int rv_int_num);
 /*************************** ESP-RV Interrupt Controller ***************************/
 
 /**
+ * @brief Enable the CPU interrupts globally
+ *
+ */
+void esprv_intc_int_global_enable(void);
+
+/**
   * @brief Enable interrupts from interrupt controller.
   *
   * @param uint32_t unmask, unmask bits for interrupts, each bit for an interrupt

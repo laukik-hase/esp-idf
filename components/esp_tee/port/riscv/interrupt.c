@@ -19,6 +19,11 @@
 
 /*************************** ESP-RV Interrupt Controller ***************************/
 
+void esprv_intc_int_global_enable(void)
+{
+    rv_utils_intr_global_enable();
+}
+
 void esprv_intc_int_enable(uint32_t unmask)
 {
     if (IS_PRV_M_MODE()) {

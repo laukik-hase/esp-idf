@@ -33,3 +33,4 @@
 31          IDF         esprv_intc_int_set_type                    2
 32          IDF         esprv_intc_int_set_threshold               1
 33          IDF         esprv_intc_int_edge_ack                    1
+34          IDF         esprv_intc_int_global_enable               0

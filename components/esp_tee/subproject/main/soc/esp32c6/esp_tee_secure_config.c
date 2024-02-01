@@ -71,20 +71,8 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     SET_BIT(mie_val, TEE_SECURE_INUM);
     RV_WRITE_CSR(mie, mie_val);
 
-    /* Enabling all interrupts except the TEE secure interrupt for U-mode */
-    uint32_t uie_val = UINT32_MAX;
-    CLR_BIT(uie_val, TEE_SECURE_INUM);
+    uint32_t uie_val = 0x00;
     RV_WRITE_CSR(uie, uie_val);
-
-    /* Enabling the global M-mode and U-mode interrupts */
-    uint32_t mstat = RV_READ_CSR(mstatus);
-    SET_BIT(mstat, MSTATUS_MIE);
-    SET_BIT(mstat, MSTATUS_UIE);
-    RV_WRITE_CSR(mstatus, mstat);
-
-    uint32_t ustat = RV_READ_CSR(ustatus);
-    SET_BIT(ustat, USTATUS_UIE);
-    RV_WRITE_CSR(ustatus, ustat);
 
     /* Setting the M-mode vector table */
     rv_utils_set_mtvec((uint32_t)&_vector_table);
@@ -100,12 +88,17 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     esprv_intc_int_set_threshold(1);
 #endif
 
+    RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+    RV_CLEAR_CSR(mstatus, MSTATUS_UIE);
+    RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+
     ESP_LOGD(TAG, "Initial interrupt config -");
     ESP_LOGD(TAG, "mideleg: 0x%08x", RV_READ_CSR(mideleg));
     ESP_LOGD(TAG, "mie: 0x%08x", RV_READ_CSR(mie));
     ESP_LOGD(TAG, "uie: 0x%08x", RV_READ_CSR(uie));
     ESP_LOGD(TAG, "mstatus: 0x%08x", RV_READ_CSR(mstatus));
     ESP_LOGD(TAG, "ustatus: 0x%08x", RV_READ_CSR(ustatus));
+    ESP_LOGD(TAG, "MX: 0x%08x | UX: 0x%08x", REG_READ(PLIC_MXINT_ENABLE_REG), REG_READ(PLIC_UXINT_ENABLE_REG));
 
     /* PMP, PMA and APM configuration to isolate the resources between TEE and REE. */
     esp_tee_configure_region_protection();
