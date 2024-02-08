@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -18,7 +18,6 @@
 #include "esp_attestation.h"
 #include "esp_attestation_utils.h"
 
-#include "mbedtls/sha256.h"
 #include "json_generator.h"
 
 #include "sdkconfig.h"
@@ -162,12 +161,12 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
 
     memset(token_buf, 0x00, token_buf_size);
 
-    mbedtls_sha256_context ctx;
-    mbedtls_sha256_init(&ctx);
+    esp_att_sha256_context ctx;
+    esp_att_sha256_init(&ctx);
 
-    int ret = mbedtls_sha256_starts(&ctx, false);
+    int ret = esp_att_sha256_starts(&ctx, false);
     if (ret != 0) {
-        mbedtls_sha256_free(&ctx);
+        esp_att_sha256_free(&ctx);
         return ESP_FAIL;
     }
 
@@ -186,9 +185,9 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     }
     json_gen_push_object_str(&jstr, "header", hdr_json);
 
-    ret = mbedtls_sha256_update(&ctx, (const unsigned char *)hdr_json, hdr_len - 1);
+    ret = esp_att_sha256_update(&ctx, (const unsigned char *)hdr_json, hdr_len - 1);
     if (ret != 0) {
-        mbedtls_sha256_free(&ctx);
+        esp_att_sha256_free(&ctx);
         return ESP_FAIL;
     }
     free(hdr_json);
@@ -203,9 +202,9 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     }
     json_gen_push_object_str(&jstr, "eat", eat_json);
 
-    ret = mbedtls_sha256_update(&ctx, (const unsigned char *)eat_json, eat_len - 1);
+    ret = esp_att_sha256_update(&ctx, (const unsigned char *)eat_json, eat_len - 1);
     if (ret != 0) {
-        mbedtls_sha256_free(&ctx);
+        esp_att_sha256_free(&ctx);
         return ESP_FAIL;
     }
     free(eat_json);
@@ -219,20 +218,20 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     }
     json_gen_push_object_str(&jstr, "public_key", pubkey_json);
 
-    ret = mbedtls_sha256_update(&ctx, (const unsigned char *)pubkey_json, pubkey_len - 1);
+    ret = esp_att_sha256_update(&ctx, (const unsigned char *)pubkey_json, pubkey_len - 1);
     if (ret != 0) {
-        mbedtls_sha256_free(&ctx);
+        esp_att_sha256_free(&ctx);
         return ESP_FAIL;
     }
     free(pubkey_json);
 
     uint8_t digest[SHA256_DIGEST_SZ] = {0};
-    ret = mbedtls_sha256_finish(&ctx, digest);
+    ret = esp_att_sha256_finish(&ctx, digest);
     if (ret != 0) {
-        mbedtls_sha256_free(&ctx);
+        esp_att_sha256_free(&ctx);
         return ESP_FAIL;
     }
-    mbedtls_sha256_free(&ctx);
+    esp_att_sha256_free(&ctx);
 
     char *sign_json = NULL;
     int sign_len = -1;
@@ -246,8 +245,9 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
 
     json_gen_end_object(&jstr);
     *token_len = json_gen_str_end(&jstr);
+    err = ESP_OK;
 
 exit:
     free_sw_claim_list();
-    return ESP_OK;
+    return err;
 }

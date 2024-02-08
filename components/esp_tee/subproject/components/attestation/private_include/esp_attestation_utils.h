@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -30,6 +30,24 @@ extern "C" {
 #define ESP_ATT_TK_KEY_ID  (CONFIG_SECURE_TEE_ATT_KEY_SLOT_ID)
 #else
 #define ESP_ATT_TK_KEY_ID  (-1)
+#endif
+
+#if ESP_TEE_BUILD
+#include "esp_tee_sha.h"
+typedef esp_sha256_context esp_att_sha256_context;
+#define esp_att_sha256_init             esp_sha256_init
+#define esp_att_sha256_starts           esp_sha256_starts
+#define esp_att_sha256_update           esp_sha256_update
+#define esp_att_sha256_finish           esp_sha256_finish
+#define esp_att_sha256_free             esp_sha256_free
+#else
+#include "mbedtls/sha256.h"
+typedef mbedtls_sha256_context esp_att_sha256_context;
+#define esp_att_sha256_init             mbedtls_sha256_init
+#define esp_att_sha256_starts           mbedtls_sha256_starts
+#define esp_att_sha256_update           mbedtls_sha256_update
+#define esp_att_sha256_finish           mbedtls_sha256_finish
+#define esp_att_sha256_free             mbedtls_sha256_free
 #endif
 
 typedef struct {

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2022-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -64,6 +64,20 @@ typedef struct {
 } esp_sha512_context;
 
 /**
+ * @brief
+ *
+ * @param ctx
+ */
+void esp_sha1_init( esp_sha1_context *ctx );
+
+/**
+ * @brief
+ *
+ * @param ctx
+ */
+void esp_sha1_free( esp_sha1_context *ctx );
+
+/**
  * \brief          This function starts a SHA-1 checksum calculation.
  *
  * \warning        SHA-1 is considered a weak message digest and its use
@@ -119,6 +133,20 @@ int esp_sha1_finish( esp_sha1_context *ctx,
                          unsigned char output[20] );
 
 /**
+ * @brief
+ *
+ * @param ctx
+ */
+void esp_sha256_init( esp_sha256_context *ctx );
+
+/**
+ * @brief
+ *
+ * @param ctx
+ */
+void esp_sha256_free( esp_sha256_context *ctx );
+
+/**
  * \brief          This function starts a SHA-224 or SHA-256 checksum
  *                 calculation.
  *
@@ -162,6 +190,20 @@ int esp_sha256_update( esp_sha256_context *ctx,
  */
 int esp_sha256_finish( esp_sha256_context *ctx,
                            unsigned char output[32] );
+
+/**
+ * @brief
+ *
+ * @param ctx
+ */
+void esp_sha512_init( esp_sha512_context *ctx );
+
+/**
+ * @brief
+ *
+ * @param ctx
+ */
+void esp_sha512_free( esp_sha512_context *ctx );
 
 /**
  * \brief          This function starts a SHA-384 or SHA-512 checksum

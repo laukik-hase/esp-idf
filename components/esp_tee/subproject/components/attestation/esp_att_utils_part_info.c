@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -41,8 +41,6 @@
 #endif
 
 #include "bootloader_flash_priv.h"
-#include "mbedtls/sha256.h"
-
 #include "esp_attestation_utils.h"
 
 #define SECURE_BOOT_V2       (0x02)
@@ -94,27 +92,31 @@ esp_err_t get_flash_contents_sha256(uint32_t flash_offset, uint32_t len, uint8_t
     uint32_t mmu_free_pages_count = esp_tee_flash_mmap_get_free_pages();
     uint32_t partial_image_len = mmu_free_pages_count * CONFIG_MMU_PAGE_SIZE;
 
-    bootloader_sha256_handle_t sha_handle = NULL;
-    sha_handle = bootloader_sha256_start();
-    if (sha_handle == NULL) {
-        return ESP_ERR_NO_MEM;
+    esp_att_sha256_context ctx;
+    esp_att_sha256_init(&ctx);
+
+    int ret = esp_att_sha256_starts(&ctx, false);
+    if (ret != 0) {
+        esp_att_sha256_free(&ctx);
+        return ESP_FAIL;
     }
 
     while (len > 0) {
         uint32_t mmap_len = MIN(len, partial_image_len);
         const void *image = esp_tee_flash_mmap(flash_offset, mmap_len);
         if (image == NULL) {
-            bootloader_sha256_finish(sha_handle, NULL);
+            esp_att_sha256_finish(&ctx, NULL);
             return ESP_FAIL;
         }
-        bootloader_sha256_data(sha_handle, image, mmap_len);
+        esp_att_sha256_update(&ctx, image, mmap_len);
         esp_tee_flash_munmap(image);
 
         flash_offset += mmap_len;
         len -= mmap_len;
     }
 
-    bootloader_sha256_finish(sha_handle, digest);
+    esp_att_sha256_finish(&ctx, digest);
+    esp_att_sha256_free(&ctx);
     return ESP_OK;
 }
 
