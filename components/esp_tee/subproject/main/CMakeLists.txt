@@ -1,5 +1,6 @@
 idf_build_get_property(target IDF_TARGET)
 idf_build_get_property(arch IDF_TARGET_ARCH)
+idf_build_get_property(idf_path IDF_PATH)
 
 set(srcs)
 set(include)
@@ -53,30 +54,17 @@ elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
     list(APPEND srcs "common/panic/panic_helper_riscv.c")
 endif()
 
-# Supported crypto module
-list(APPEND srcs "common/crypto/esp_tee_crypto_aes.c"
-                 "common/crypto/esp_tee_crypto_hmac.c"
-                 "common/crypto/esp_tee_crypto_sha.c"
-                 "common/crypto/esp_tee_crypto_sha_dma.c"
-                 "common/crypto/esp_tee_crypto_shared_gdma.c"
-                 "common/crypto/esp_tee_crypto_random.c")
-
 list(APPEND include "include"
                     "common")
 
 # Sources and headers shared with IDF
-list(APPEND srcs "$ENV{IDF_PATH}/components/hal/aes_hal.c"
-                 "$ENV{IDF_PATH}/components/hal/sha_hal.c"
-                 "$ENV{IDF_PATH}/components/soc/dport_access_common.c"
-                 "$ENV{IDF_PATH}/components/esp_hw_support/esp_clk.c"
-                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_api.c"
-                 "$ENV{IDF_PATH}/components/efuse/src/esp_efuse_utility.c")
+list(APPEND srcs "${idf_path}/components/esp_hw_support/esp_clk.c")
 
-list(APPEND include "$ENV{IDF_PATH}/components/efuse/private_include/."
-                    "$ENV{IDF_PATH}/components/efuse/${target}/private_include/.")
+list(APPEND include "${idf_path}/components/efuse/private_include/."
+                    "${idf_path}/components/efuse/${target}/private_include/.")
 
 if(CONFIG_IDF_TARGET_ESP32C6)
-    list(APPEND srcs "$ENV{IDF_PATH}/components/hal/apm_hal.c")
+    list(APPEND srcs "${idf_path}/components/hal/apm_hal.c")
 endif()
 
 # esp_app_desc_t configuration structure for TEE

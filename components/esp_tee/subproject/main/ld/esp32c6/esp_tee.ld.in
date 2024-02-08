@@ -64,7 +64,7 @@ SECTIONS
   {
     _tee_xip_text_start = ABSOLUTE(.);
     /* TEE crypto layer and printf module */
-    *libmain.a:esp_tee_crypto_*(.literal .text .literal.* .text.*)
+    *libtee_crypto.a:*(.literal .text .literal.* .text.*)
     *libmain.a:printf.*(.literal .text .literal.* .text.*)
     /* Mbedtls for TEE */
     *libmbedcrypto.a:*(.literal .text .literal.* .text.*)
