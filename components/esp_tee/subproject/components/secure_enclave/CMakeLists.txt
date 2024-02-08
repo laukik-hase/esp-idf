@@ -1,14 +1,16 @@
 idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
 
 set(srcs)
+set(priv_requires efuse mbedtls spi_flash)
 
 if(esp_tee_build)
     list(APPEND srcs "secure_enclave.c")
+    list(APPEND priv_requires tee_flash_mgr)
 else()
     list(APPEND srcs "secure_enclave_wrapper.c")
 endif()
 
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS include
-                       PRIV_REQUIRES main efuse spi_flash mbedtls
+                       PRIV_REQUIRES ${priv_requires}
                        )

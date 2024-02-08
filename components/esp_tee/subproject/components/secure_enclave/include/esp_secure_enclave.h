@@ -25,7 +25,7 @@ extern "C" {
 typedef struct {
     uint8_t pub_x[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< X component */
     uint8_t pub_y[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< Y component */
-} esp_tee_sec_enc_pubkey_t;
+} __attribute__((__packed__)) esp_tee_sec_enc_pubkey_t;
 
 /**
  * @brief Structure holding the R and S components
@@ -35,7 +35,7 @@ typedef struct {
 typedef struct {
     uint8_t sign_r[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< R component */
     uint8_t sign_s[MAX_ECDSA_SUPPORTED_KEY_LEN];    /*!< S component */
-} esp_tee_sec_enc_sign_t;
+} __attribute__((__packed__)) esp_tee_sec_enc_sign_t;
 
 /**
  * @brief Initialize the TEE secure enclave partition
