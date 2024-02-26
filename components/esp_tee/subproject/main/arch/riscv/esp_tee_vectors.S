@@ -15,12 +15,21 @@
     .equ CONTEXT_SIZE, (SAVE_REGS * 4)
     .equ panic_from_exception, tee_panic_handler
     .equ panic_from_isr, panicHandler
+    .equ MAGIC, 0xC0DE
 
      .section .data
      .align 4
      .global rtn_flag
  rtn_flag:
      .word 0
+
+    .section .data
+    .align 4
+    .global _s_sp
+_s_sp:
+    .word 0
+
+    .global ns_sp
 
 /* Macro which first allocates space on the stack to save general
  * purpose registers, and then save them. GP register is excluded.
@@ -75,8 +84,8 @@
     lw   t2, RV_STK_T2(sp)
     lw   s0, RV_STK_S0(sp)
     lw   s1, RV_STK_S1(sp)
-/*  skip to preserve return value from secure service.
-    lw   a0, RV_STK_A0(sp)*/
+/*  skip to preserve return value from secure service */
+    lw   a0, RV_STK_A0(sp)
     lw   a1, RV_STK_A1(sp)
     lw   a2, RV_STK_A2(sp)
     lw   a3, RV_STK_A3(sp)
@@ -106,6 +115,38 @@
     csrw    mepc, t0
 .endm
 
+.macro store_magic_gen_regs
+    lui ra, MAGIC
+    lui tp, MAGIC
+    lui t0, MAGIC
+    lui t1, MAGIC
+    lui t2, MAGIC
+    lui s0, MAGIC
+    lui s1, MAGIC
+    lui a0, MAGIC
+    lui a1, MAGIC
+    lui a2, MAGIC
+    lui a3, MAGIC
+    lui a4, MAGIC
+    lui a5, MAGIC
+    lui a6, MAGIC
+    lui a7, MAGIC
+    lui s2, MAGIC
+    lui s3, MAGIC
+    lui s4, MAGIC
+    lui s5, MAGIC
+    lui s6, MAGIC
+    lui s7, MAGIC
+    lui s8, MAGIC
+    lui s9, MAGIC
+    lui s10, MAGIC
+    lui s11, MAGIC
+    lui t3, MAGIC
+    lui t4, MAGIC
+    lui t5, MAGIC
+    lui t6, MAGIC
+.endm
+
     .global esp_tee_global_interrupt_handler
 
     .section .exception_vectors.text
@@ -127,7 +168,7 @@ _vector_table:
     .option norvc
     j _panic_handler			/* exception handler, entry 0 */
     .rept (ETS_INT_WDT_INUM - 1)
-    j _interrupt_handler		/* 24 identical entries, all pointing to the interrupt handler */
+    j _interrupt_handler_tee		/* 24 identical entries, all pointing to the interrupt handler */
     .endr
     j _panic_handler			/* Call panic handler for ETS_INT_WDT_INUM interrupt (soc-level panic)*/
     j _panic_handler			/* Call panic handler for ETS_CACHEERR_INUM interrupt (soc-level panic)*/
@@ -137,7 +178,7 @@ _vector_table:
     #else
     .rept (ETS_MAX_INUM - ETS_CACHEERR_INUM)
     #endif //CONFIG_ESP_SYSTEM_MEMPROT_FEATURE
-    j _interrupt_handler		/* 6 identical entries, all pointing to the interrupt handler */
+    j _interrupt_handler_tee		/* 6 identical entries, all pointing to the interrupt handler */
     .endr
 
     .option pop
@@ -152,8 +193,11 @@ _panic_handler:
 	bne t0, t1, _user_ecall
 
 _machine_ecall:
-    beqz a1, _restore_skip
+    li t0, 0xfedefede
+    beq a1, t0, _restore_skip
+    csrw mscratch, a0
     restore_general_regs RV_STK_FRMSZ
+    csrr a0, mscratch
 _restore_skip:
 	csrw mepc, ra
 	li t3, 0x1800
@@ -255,9 +299,9 @@ _return_from_exception:
      * re-enables the interrupts,
      * then jumps to the C dispatcher in interrupt.c.
      */
-    .global _interrupt_handler
-    .type _interrupt_handler, @function
-_interrupt_handler:
+    .global _interrupt_handler_tee
+    .type _interrupt_handler_tee, @function
+_interrupt_handler_tee:
     /* Start by saving the general purpose registers and the PC value before
      * the interrupt happened. */
     save_general_regs
@@ -274,6 +318,68 @@ _interrupt_handler:
     /* Save SP */
     sw    t0, RV_STK_SP(sp)
 
+    # Identify that it is User interrupt.
+    csrr    t0, mcause
+    li      t1, 0x7fffffff
+    and     t0, t0, t1
+
+    li      t1, 14
+    beq     t0, t1, _sec_interrupt
+
+_ns_interrupt:
+    #Disable User global interrupt.
+    li      t0, 0x1
+    csrrc   t0, ustatus, t0
+
+    #Pass the interrupt ID to User mode.
+    csrr    t0, mcause
+    csrw    ucause, t0
+
+    #Set uepc so that retrun to M mode after handling U interrupt.
+    la     t0, esp_tee_app_config
+    lw     t1, ESP_TEE_CONFIG_OFFS_NS_ENTRY_ADDR(t0)
+    csrw   uepc, t1
+
+    /* It's a non-secure interrupt. We use mret to switch to User mode.
+     * Perform these steps to before switching to non-secure mode:
+     * 1. Set mepc to non-secure mode interrupt handler at "specific point".
+     * 2. Clear mstatus MPP filed so that mret cause privilege level switch to User mode.
+     * 3. Set a flag to identify when return form User mode that its return after handling
+     *    non-secure interrupt.
+     * 4. Save current secure sp into _s_sp and switch sp to non-secure interrupt stack.
+     * 5. Enable U mode interrupt delegation.
+     * 6. Switch to U mode by executing mret.
+     */
+    #1.
+    lw     t1, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1(t0)
+    csrw   mepc, t1
+
+    #2.
+    li     t1, 0x1800
+    csrc   mstatus, t1
+
+    #3.
+    la     t1, rtn_flag
+    la     t2, _rtn_from_ns_int
+    sw     t2, 0(t1)
+
+    #4.
+    la     t1, _s_sp
+    sw     sp, 0(t1)
+    la     t1, ns_sp
+    lw     sp, 0(t1)
+
+    #5.
+    lui     t0, 0xffffc
+    addi    t0, t0, -1
+    csrw    mideleg, t0
+
+    store_magic_gen_regs
+
+    #6.
+    mret
+
+_sec_interrupt:
     /* Before doing anythig preserve the stack pointer */
     /* It will be saved in current TCB, if needed */
     mv      a0, sp
@@ -325,64 +431,8 @@ _interrupt_handler:
     li	    t0, 0x7fffffff
     and     a1, a1, t0
 
-    li      t0, 14
-    bne     t0, a1, _ns_interrupt
-
     jal     esp_tee_global_interrupt_handler
-    j       _sec_interrupt
 
-_ns_interrupt:
-    /* It's a non-secure interrupt. We use mret to switch to User mode.
-     * Perform these steps to before switching to non-secure mode:
-     * 1. Set mepc to non-secure mode global interrupt handler.
-     * 2. Clear mstatus MPP filed so that mret cause privilege level switch to User mode.
-     * 3. Set ra register to user mode ecall handler, which facilitate control to return
-     *    to Machine mode through User ecall handler.
-     * 4. Set a flag to identify when return form User mode that its return after handling
-     *    non-secure interrupt.
-     * 5. Save current sp into S1 and switch sp to non-secure interrupt stack.
-     */
-    #1.
-    la     t0, esp_tee_app_config
-    lw     t1, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1(t0)
-    csrw   mepc, t1
-
-    #2.
-    li     t1, 0x1800
-    csrc   mstatus, t1
-
-    #3.
-    lw     ra, ESP_TEE_CONFIG_OFFS_NS_ENTRY_ADDR(t0)
-
-    #4.
-    la t1, rtn_flag
-    la t2, _rtn_from_ns_int
-    sw t2, 0(t1)
-
-    #5.
-    lw t1, ESP_TEE_CONFIG_OFFS_NS_INT_STACK(t0)
-    lw a0, 0(t1)
-
-    mv s1, sp
-    mv sp, a0
-
-    mret
-
-_rtn_from_ns_int:
-    /* Control is return from non-secure world after handling non-secure interrupt. */
-    /* Set the mstatus MPP field. */
-    li     t0, 0x1800
-    csrs   mstatus, t0
-
-    /* Restore the secure stack pointer. */
-    mv sp, s1
-
-    /* Clear the flag. */
-    la t0, rtn_flag
-    li t1, 0x0
-    sw t1, 0(t0)
-
-_sec_interrupt:
     /* After dispatch c handler, disable interrupt to make freertos make context switch */
 
 #    li      t0, 0x8
@@ -405,9 +455,40 @@ _sec_interrupt:
     /* restore the rest of the registers */
     csrw    mcause, s1
     csrw    mstatus, s2
+
+    restore_mepc
+    restore_general_regs
+    /* exit, this will also re-enable the interrupts */
+    mret
+
+_rtn_from_ns_int:
+    /* Control is return from non-secure world after handling non-secure interrupt. */
+
+    #Disable U mode interrupt delegation.
+    csrwi   mideleg, 0
+
+    /* Restore the secure stack pointer. */
+    la t0, _s_sp
+    lw sp, 0(t0)
+
+    /* Clear the flag. */
+    la t0, rtn_flag
+    li t1, 0x0
+    sw t1, 0(t0)
+
+    /* Set the mstatus MPP field. */
+    li      t0, 0x1800
+    csrs    mstatus, t0
+
+    /* Re-enable the secure interrupt.
+     * TBD: Should it be re-enable before switching to U mode?
+     */
+    li      t0, 0x8
+    csrrs   t0, mstatus, t0
+
     restore_mepc
     restore_general_regs
 
     /* exit, this will also re-enable the interrupts */
     mret
-    .size  _interrupt_handler, .-_interrupt_handler
+    .size  _interrupt_handler_tee, .-_interrupt_handler_tee

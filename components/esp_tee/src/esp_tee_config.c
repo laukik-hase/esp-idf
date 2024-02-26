@@ -9,7 +9,7 @@
 #if CONFIG_IDF_TARGET_ESP32S3
 extern int _tee_xt_lowint1(void);
 #elif CONFIG_IDF_TARGET_ESP32C6
-extern void _global_interrupt_handler(intptr_t sp, int mcause);
+extern int _tee_interrupt_handler(void);
 extern uint32_t _u2m_switch(int argc, va_list ap);
 extern uint32_t xIsrStackTop;
 #endif
@@ -29,7 +29,7 @@ esp_tee_config_t esp_tee_app_config __attribute__((section(".tee_config"))) = {
 #if CONFIG_IDF_TARGET_ESP32S3
     .ns_int_handler = &_tee_xt_lowint1,
 #elif CONFIG_IDF_TARGET_ESP32C6
-    .ns_int_handler = &_global_interrupt_handler,
+    .ns_int_handler = &_tee_interrupt_handler,
     .ns_entry_addr = &_u2m_switch,
     .ns_int_stack = &xIsrStackTop,
 #endif

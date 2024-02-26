@@ -85,5 +85,5 @@ void panic_print_exccause(const void *f, int core)
     const void *addr = (void *) regs->mepc;
 
     tee_panic_print("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
-    tee_panic_print("Fault addr: %p\n", addr);
+    tee_panic_print("Fault addr: %p | mscratch: 0x%08x\n", addr, RV_READ_CSR(mscratch));
 }

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2017-2021 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2017-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -116,6 +116,7 @@
     .global rtos_int_enter
     .global rtos_int_exit
     .global _global_interrupt_handler
+    .global _tee_interrupt_handler
 
     .section .exception_vectors.text
     /* This is the vector table. MTVEC points here.
@@ -251,6 +252,7 @@ _return_from_exception:
     .global _interrupt_handler
     .type _interrupt_handler, @function
 _interrupt_handler:
+_tee_interrupt_handler:
     /* Start by saving the general purpose registers and the PC value before
      * the interrupt happened. */
     save_general_regs
@@ -271,6 +273,7 @@ _interrupt_handler:
     /* Save SP */
     sw    t0, RV_STK_SP(sp)
 
+# _tee_interrupt_handler:
     /* Before doing anythig preserve the stack pointer */
     /* It will be saved in current TCB, if needed */
     mv      a0, sp
@@ -301,10 +304,11 @@ _interrupt_handler:
     sw      t2, 0(t0)        /* INTERRUPT_CORE0_CPU_INT_THRESH_REG = t2 */
     fence
 
-    li      t0, 0x8
 #if CONFIG_SECURE_ENABLE_TEE
+    li      t0, 0x1
     csrrs   t0, ustatus, t0
 #else
+    li      t0, 0x8
     csrrs   t0, mstatus, t0
 #endif
     /* MIE set. Nested interrupts can now occur */
@@ -335,10 +339,11 @@ _interrupt_handler:
 
     /* After dispatch c handler, disable interrupt to make freertos make context switch */
 
-    li      t0, 0x8
 #if CONFIG_SECURE_ENABLE_TEE
+    li      t0, 0x1
     csrrc   t0, ustatus, t0
 #else
+    li      t0, 0x8
     csrrc   t0, mstatus, t0
 #endif
     /* MIE cleared. Nested interrupts are disabled */

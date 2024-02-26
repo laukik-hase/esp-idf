@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  *
- * SPDX-FileContributor: 2016-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileContributor: 2016-2024 Espressif Systems (Shanghai) CO LTD
  */
 /*
  * FreeRTOS Kernel V10.4.3
@@ -92,12 +92,23 @@ BaseType_t xPortStartScheduler(void)
     uxCriticalNesting = 0;
     uxSchedulerRunning = 0;
 
+#ifndef CONFIG_SECURE_ENABLE_TEE
     /* Setup the hardware to generate the tick. */
     vPortSetupTimer();
 
     esprv_intc_int_set_threshold(1); /* set global INTC masking level */
 
     esprv_intc_int_global_enable();
+#else
+    /* NOTE: Flipping the order of enabling the global interrupts
+     * and setting up the TICK interrupt with ESP-TEE enabled
+     */
+    esprv_intc_int_set_threshold(1);
+
+    esprv_intc_int_global_enable();
+
+    vPortSetupTimer();
+#endif
 
     vPortYield();
 
@@ -343,20 +354,20 @@ void vPortExitCritical(void)
 
 int vPortSetInterruptMask(void)
 {
-    unsigned old_mstatus;
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
-        old_mstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+    unsigned old_xstatus;
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        old_xstatus = RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
     } else {
-        old_mstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
+        old_xstatus = RV_CLEAR_CSR(ustatus, USTATUS_UIE);
     }
 
     int ret = REG_READ(INTERRUPT_CORE0_CPU_INT_THRESH_REG);
     REG_WRITE(INTERRUPT_CORE0_CPU_INT_THRESH_REG, RVHAL_EXCM_LEVEL);
 
-    if (RV_READ_CSR(CSR_HPMCNTR16)) {
-        RV_SET_CSR(mstatus, old_mstatus & MSTATUS_MIE);
+    if (rv_utils_get_curr_priv_level() == PRV_M) {
+        RV_SET_CSR(mstatus, old_xstatus & MSTATUS_MIE);
     } else {
-        RV_SET_CSR(ustatus, old_mstatus & USTATUS_UIE);
+        RV_SET_CSR(ustatus, old_xstatus & USTATUS_UIE);
     }
     /**
      * In theory, this function should not return immediately as there is a
