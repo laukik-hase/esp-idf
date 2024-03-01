@@ -9,6 +9,10 @@
 #include "secure_service_num.h"
 #include "esp_tee_test.h"
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "sdkconfig.h"
+
 static void test_op(int sec_srv_num, uint32_t a, uint32_t b)
 {
     esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
@@ -65,4 +69,27 @@ TEST_CASE("Test multiple calls to sample app (basic services)", "[basic]")
 TEST_CASE("Custom secure service call", "[basic]")
 {
     dummy_secure_service();
+}
+
+void test_task(void *pvParameters)
+{
+    for (int i = 0; i < 8; i++) {
+        esp_rom_printf("[mode: %x] test_task - %d\n", esp_cpu_get_priv_mode(), i);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    vTaskDelete(NULL);
+}
+
+TEST_CASE("Task switching during secure service calls", "[basic]")
+{
+    esp_cpu_priv_mode_t world = esp_cpu_get_priv_mode();
+    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
+
+    xTaskCreate(test_task, "test_task", 4096, NULL, CONFIG_UNITY_FREERTOS_PRIORITY + 3, NULL);
+
+    const uint32_t a = 100, b = 200, iter = 8;
+    TEST_ASSERT_EQUAL_UINT32(a + b * iter, esp_tee_service_call(4, SS_ADD_IN_LOOP, a, b, iter));
+
+    world = esp_cpu_get_priv_mode();
+    TEST_ASSERT_MESSAGE((world == ESP_CPU_NS_MODE), "Current world is not NS");
 }

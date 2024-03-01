@@ -35,6 +35,8 @@ int esp_tee_test_instr_fetch_prohibited(uint32_t type);
 
 void dummy_secure_service(void);
 
+uint32_t add_in_loop(uint32_t a, uint32_t b, uint32_t iter);
+
 #ifdef __cplusplus
 }
 #endif
