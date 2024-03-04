@@ -223,7 +223,7 @@ _user_ecall:
     save_general_regs RV_STK_FRMSZ
     save_mepc
     la     t2, esp_tee_app_config
-    lw     t2, ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR(t2)
+    lw     t2, ESP_TEE_CFG_OFFS_S_ENTRY_ADDR(t2)
     csrw   mepc, t2
     li     t3, 0x1800
     csrs   mstatus, t3
@@ -337,7 +337,7 @@ _ns_interrupt:
 
     #Set uepc so that retrun to M mode after handling U interrupt.
     la     t0, esp_tee_app_config
-    lw     t1, ESP_TEE_CONFIG_OFFS_NS_ENTRY_ADDR(t0)
+    lw     t1, ESP_TEE_CFG_OFFS_NS_ENTRY_ADDR(t0)
     csrw   uepc, t1
 
     /* It's a non-secure interrupt. We use mret to switch to User mode.
@@ -351,7 +351,7 @@ _ns_interrupt:
      * 6. Switch to U mode by executing mret.
      */
     #1.
-    lw     t1, ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1(t0)
+    lw     t1, ESP_TEE_CFG_OFFS_NS_INTR_HANDLER(t0)
     csrw   mepc, t1
 
     #2.

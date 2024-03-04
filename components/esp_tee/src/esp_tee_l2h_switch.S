@@ -64,7 +64,7 @@ save_stk_ptr:
 sec_entry:
     isync
     movi a9, esp_tee_app_config
-    l32i a9, a9, ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR
+    l32i a9, a9, ESP_TEE_CFG_OFFS_S_ENTRY_ADDR
 
 # Keep all the interrupt silent during context switch process
     rsr  a0, PS

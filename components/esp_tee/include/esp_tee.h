@@ -49,6 +49,7 @@ typedef enum {
 
    Note: as this structure is in IRAM, all access must be via 32-bit aligned operations.
 */
+
 typedef struct {
     uint32_t magic_word;
     uint32_t api_major_version;
@@ -56,15 +57,14 @@ typedef struct {
 
     /* These values are addresses inside the TEE binary, set by the TEE binary before booting the app */
     void *s_entry_addr;
-    void *s_secure_int;
+    void *s_int_handler;
 
     /* These values are addresses inside the app, used by the TEE binary to call back into
-       the app at World1 privilege */
-    void *ns_int_handler;
-    void *ns_call_start_cpu1;
-    void *ns_iram_end;
+       the app at the non-secure privilege */
     void *ns_entry_addr;
-    void *ns_int_stack;
+    void *ns_int_handler;
+    void *ns_iram_end;
+    void *ns_call_start_cpu1;
 } esp_tee_config_t;
 
 extern esp_tee_config_t esp_tee_app_config;
@@ -110,19 +110,17 @@ FORCE_INLINE_ATTR __attribute__((always_inline)) esp_cpu_priv_mode_t esp_cpu_get
 #endif
 
 /* Offsets of some values in esp_tee_config_t that are used by assembly code */
-#define ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR 0x0C
-#define ESP_TEE_CONFIG_OFFS_WORLD0_SECURE_INT 0x10
-#define ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1 0x14
-#define ESP_TEE_CONFIG_OFFS_NS_ENTRY_ADDR     0x20
-#define ESP_TEE_CONFIG_OFFS_NS_INT_STACK      0x24
+#define ESP_TEE_CFG_OFFS_S_ENTRY_ADDR      0x0C
+#define ESP_TEE_CFG_OFFS_S_INTR_HANDLER    0x10
+#define ESP_TEE_CFG_OFFS_NS_ENTRY_ADDR     0x14
+#define ESP_TEE_CFG_OFFS_NS_INTR_HANDLER   0x18
 
 #ifndef __ASSEMBLER__
 /* Check the offsets are correct using the C compiler */
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, s_entry_addr) == ESP_TEE_CONFIG_OFFS_WORLD0_ENTRY_ADDR, "offset macro is wrong");
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, s_secure_int) == ESP_TEE_CONFIG_OFFS_WORLD0_SECURE_INT, "offset macro is wrong");
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, ns_int_handler) == ESP_TEE_CONFIG_OFFS_WORLD1_XT_LOWINT1, "offset macro is wrong");
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, ns_entry_addr) == ESP_TEE_CONFIG_OFFS_NS_ENTRY_ADDR, "offset macro is wrong");
-ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, ns_int_stack) == ESP_TEE_CONFIG_OFFS_NS_INT_STACK, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, s_entry_addr) == ESP_TEE_CFG_OFFS_S_ENTRY_ADDR, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, s_int_handler) == ESP_TEE_CFG_OFFS_S_INTR_HANDLER, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, ns_entry_addr) == ESP_TEE_CFG_OFFS_NS_ENTRY_ADDR, "offset macro is wrong");
+ESP_STATIC_ASSERT(offsetof(esp_tee_config_t, ns_int_handler) == ESP_TEE_CFG_OFFS_NS_INTR_HANDLER, "offset macro is wrong");
 #endif // ifndef __ASSEMBLER__
 
 #ifdef __cplusplus

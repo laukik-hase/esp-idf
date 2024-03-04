@@ -11,7 +11,6 @@ extern int _tee_xt_lowint1(void);
 #elif CONFIG_IDF_TARGET_ESP32C6
 extern int _tee_interrupt_handler(void);
 extern uint32_t _u2m_switch(int argc, va_list ap);
-extern uint32_t xIsrStackTop;
 #endif
 
 extern uint32_t _iram_end;
@@ -31,7 +30,6 @@ esp_tee_config_t esp_tee_app_config __attribute__((section(".tee_config"))) = {
 #elif CONFIG_IDF_TARGET_ESP32C6
     .ns_int_handler = &_tee_interrupt_handler,
     .ns_entry_addr = &_u2m_switch,
-    .ns_int_stack = &xIsrStackTop,
 #endif
     .ns_iram_end = &_iram_end,
 #ifndef CONFIG_ESP_SYSTEM_SINGLE_CORE_MODE

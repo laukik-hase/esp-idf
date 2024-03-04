@@ -27,7 +27,7 @@
 _xt_nmi:
     /* call0 esp_tee_app_config.s_secure_int */
     movi a0, esp_tee_app_config
-    l32i a0, a0, ESP_TEE_CONFIG_OFFS_WORLD0_SECURE_INT
+    l32i a0, a0, ESP_TEE_CFG_OFFS_S_INTR_HANDLER
     beqz a0, .L_xt_nmi_exit /* if not initialized yet, don't load it! */
     callx0 a0
     /* doesn't return, callx0 used as jump here */

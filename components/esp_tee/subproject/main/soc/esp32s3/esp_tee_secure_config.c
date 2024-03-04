@@ -529,7 +529,7 @@ IRAM_ATTR void esp_tee_chip_app_init()
 {
     /* Set the TEE binary addresses that the app will use to interface with TEE */
     esp_tee_app_config.s_entry_addr = &_world0_entry;
-    esp_tee_app_config.s_secure_int = &_W0_NMIExceptionVector;
+    esp_tee_app_config.s_int_handler = &_W0_NMIExceptionVector;
 }
 
 IRAM_ATTR void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
