@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -21,6 +21,8 @@ extern "C" {
 #endif
 #define configNUM_CORES    (portNUM_PROCESSORS)
 #define TEE_SECURE_INUM    (14)
+
+#define ESP_TEE_M2U_SWITCH_MAGIC  0xfedef
 
 #ifndef __ASSEMBLER__
 #include <stdbool.h>
@@ -89,15 +91,6 @@ void esp_tee_ns_app_entry(uint32_t ns_entry_addr);
  * @return return value from secure service API.
  */
 int esp_tee_service_dispatcher(int argc, va_list ap);
-
-/**
- * @brief Timer Group secure timer init/deinit function.
- *
- * @param enable, flag to pass init/deinit request.
- *
- * @return return value from secure service API.
- */
-uint32_t tee_timer_init(uint32_t enable);
 
 #endif // ifndef __ASSEMBLER__
 

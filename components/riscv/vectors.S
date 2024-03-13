@@ -53,17 +53,36 @@
     sw   t6, RV_STK_T6(sp)
 .endm
 
-#if CONFIG_SECURE_ENABLE_TEE
-.macro save_uepc
+/* Macro for saving special registers depending on the active execution
+ * environment - REE - U-mode / TEE - M-mode */
+
+/* Save the XEPC register  */
+.macro save_xepc
+    #if CONFIG_SECURE_ENABLE_TEE
     csrr t0, uepc
-    sw   t0, RV_STK_MEPC(sp)
-.endm
-#else
-.macro save_mepc
+    #else
     csrr t0, mepc
+    #endif
     sw   t0, RV_STK_MEPC(sp)
 .endm
-#endif
+
+/* Save the required CSRs */
+.macro save_xcsr
+    #if CONFIG_SECURE_ENABLE_TEE
+    csrr  t0, ustatus
+    csrr  t1, utvec
+    csrr  t2, utval
+    #else
+    csrr  t0, mstatus
+    csrr  t1, mtvec
+    csrr  t2, mtval
+    csrr  t3, mhartid
+    sw    t3, RV_STK_MHARTID(sp)
+    #endif
+    sw    t0, RV_STK_MSTATUS(sp)
+    sw    t1, RV_STK_MTVEC(sp)
+    sw    t2, RV_STK_MTVAL(sp)
+.endm
 
 /* Restore the general purpose registers (excluding gp) from the context on
  * the stack. The context is then deallocated. The default size is CONTEXT_SIZE
@@ -101,22 +120,53 @@
     addi sp,sp, \cxt_size
 .endm
 
-#if CONFIG_SECURE_ENABLE_TEE
-.macro restore_uepc
+/* Macro for restoring special registers depending on the active execution
+ * environment - REE - U-mode / TEE - M-mode */
+
+/* Restore the XEPC register depending on the active execution
+ * environment - REE - U-mode / TEE - M-mode */
+.macro restore_xepc
     lw      t0, RV_STK_MEPC(sp)
+    #if CONFIG_SECURE_ENABLE_TEE
     csrw    uepc, t0
-.endm
-#else
-.macro restore_mepc
-    lw      t0, RV_STK_MEPC(sp)
+    #else
     csrw    mepc, t0
+    #endif
 .endm
-#endif
+
+/* Macros for enabling/disabling the global interrupts based on the
+ * active execution environment - REE - U-mode / TEE - M-mode */
+.macro enable_intr
+    #if CONFIG_SECURE_ENABLE_TEE
+    li      t0, 0x1
+    csrs    ustatus, t0
+    #else
+    li      t0, 0x8
+    csrs    mstatus, t0
+    #endif
+.endm
+
+.macro disable_intr
+    #if CONFIG_SECURE_ENABLE_TEE
+    li      t0, 0x1
+    csrc    ustatus, t0
+    #else
+    li      t0, 0x8
+    csrc    mstatus, t0
+    #endif
+.endm
+
+.macro xret
+    #if CONFIG_SECURE_ENABLE_TEE
+    uret
+    #else
+    mret
+    #endif
+.endm
 
     .global rtos_int_enter
     .global rtos_int_exit
     .global _global_interrupt_handler
-    .global _tee_interrupt_handler
 
     .section .exception_vectors.text
     /* This is the vector table. MTVEC points here.
@@ -165,17 +215,10 @@ _panic_handler:
     /* Same goes for the SP value before trapping */
     addi  t0, sp, RV_STK_FRMSZ /* restore sp with the value when trap happened */
 
-#if CONFIG_SECURE_ENABLE_TEE
     /* Save CSRs */
     sw    t0, RV_STK_SP(sp)
-    csrr  t0, uepc
-    sw    t0, RV_STK_MEPC(sp)
-    csrr  t0, ustatus
-    sw    t0, RV_STK_MSTATUS(sp)
-    csrr  t0, utvec
-    sw    t0, RV_STK_MTVEC(sp)
-    csrr  t0, utval
-    sw    t0, RV_STK_MTVAL(sp)
+    save_xepc
+    save_xcsr
 
     /* Call panic_from_exception(sp) or panic_from_isr(sp)
      * depending on whether we have a pseudo excause or not.
@@ -183,29 +226,11 @@ _panic_handler:
      * so we have a pseudo excause. Else, it is due to a exception, we don't
      * have an pseudo excause */
     mv    a0, sp
+    #if CONFIG_SECURE_ENABLE_TEE
     csrr  a1, ucause
-#else
-    /* Save CSRs */
-    sw    t0, RV_STK_SP(sp)
-    csrr  t0, mepc
-    sw    t0, RV_STK_MEPC(sp)
-    csrr  t0, mstatus
-    sw    t0, RV_STK_MSTATUS(sp)
-    csrr  t0, mtvec
-    sw    t0, RV_STK_MTVEC(sp)
-    csrr  t0, mtval
-    sw    t0, RV_STK_MTVAL(sp)
-    csrr  t0, mhartid
-    sw    t0, RV_STK_MHARTID(sp)
-
-    /* Call panic_from_exception(sp) or panic_from_isr(sp)
-     * depending on whether we have a pseudo excause or not.
-     * If mcause's highest bit is 1, then an interrupt called this routine,
-     * so we have a pseudo excause. Else, it is due to a exception, we don't
-     * have an pseudo excause */
-    mv    a0, sp
+    #else
     csrr  a1, mcause
-#endif
+    #endif
 
     /* Branches instructions don't accept immediates values, so use t1 to
      * store our comparator */
@@ -230,11 +255,7 @@ _call_panic_handler:
      * Restore the registers and return from the exception.
      */
 _return_from_exception:
-#if CONFIG_SECURE_ENABLE_TEE
-    restore_uepc
-#else
-    restore_mepc
-#endif
+    restore_xepc
     /* MTVEC and SP are assumed to be unmodified.
      * MSTATUS, MHARTID, MTVAL are read-only and not restored.
      */
@@ -250,17 +271,14 @@ _return_from_exception:
      * then jumps to the C dispatcher in interrupt.c.
      */
     .global _interrupt_handler
+    .global _tee_interrupt_handler
     .type _interrupt_handler, @function
 _interrupt_handler:
 _tee_interrupt_handler:
     /* Start by saving the general purpose registers and the PC value before
      * the interrupt happened. */
     save_general_regs
-#if CONFIG_SECURE_ENABLE_TEE
-    save_uepc
-#else
-    save_mepc
-#endif
+    save_xepc
 
     /* Though it is not necessary we save GP and SP here.
      * SP is necessary to help GDB to properly unwind
@@ -273,7 +291,6 @@ _tee_interrupt_handler:
     /* Save SP */
     sw    t0, RV_STK_SP(sp)
 
-# _tee_interrupt_handler:
     /* Before doing anythig preserve the stack pointer */
     /* It will be saved in current TCB, if needed */
     mv      a0, sp
@@ -281,13 +298,13 @@ _tee_interrupt_handler:
     /* If this is a non-nested interrupt, SP now points to the interrupt stack */
 
     /* Before dispatch c handler, restore interrupt to enable nested intr */
-#if CONFIG_SECURE_ENABLE_TEE
+    #if CONFIG_SECURE_ENABLE_TEE
     csrr    s1, ucause
     csrr    s2, ustatus
-#else
+    #else
     csrr    s1, mcause
     csrr    s2, mstatus
-#endif
+    #endif
 
     /* Save the interrupt threshold level */
     li      t0, INTERRUPT_CORE0_CPU_INT_THRESH_REG
@@ -304,13 +321,7 @@ _tee_interrupt_handler:
     sw      t2, 0(t0)        /* INTERRUPT_CORE0_CPU_INT_THRESH_REG = t2 */
     fence
 
-#if CONFIG_SECURE_ENABLE_TEE
-    li      t0, 0x1
-    csrrs   t0, ustatus, t0
-#else
-    li      t0, 0x8
-    csrrs   t0, mstatus, t0
-#endif
+    enable_intr
     /* MIE set. Nested interrupts can now occur */
 
     #ifdef CONFIG_PM_TRACE
@@ -339,13 +350,7 @@ _tee_interrupt_handler:
 
     /* After dispatch c handler, disable interrupt to make freertos make context switch */
 
-#if CONFIG_SECURE_ENABLE_TEE
-    li      t0, 0x1
-    csrrc   t0, ustatus, t0
-#else
-    li      t0, 0x8
-    csrrc   t0, mstatus, t0
-#endif
+    disable_intr
     /* MIE cleared. Nested interrupts are disabled */
 
     /* restore the interrupt threshold level */
@@ -362,21 +367,17 @@ _tee_interrupt_handler:
     mv      sp, a0
 
     /* restore the rest of the registers */
-#if CONFIG_SECURE_ENABLE_TEE
+    #if CONFIG_SECURE_ENABLE_TEE
     csrw    ucause, s1
     csrw    ustatus, s2
-    restore_uepc
-#else
+    #else
     csrw    mcause, s1
     csrw    mstatus, s2
-    restore_mepc
-#endif
+    #endif
+
+    restore_xepc
     restore_general_regs
 
     /* exit, this will also re-enable the interrupts */
-#if CONFIG_SECURE_ENABLE_TEE
-    uret
-#else
-    mret
-#endif
+    xret
     .size  _interrupt_handler, .-_interrupt_handler

@@ -12,9 +12,7 @@
 #include "esp_cpu.h"
 
 #define INTR_SET_SIZE            (32)
-
 #define INTR_DISABLED_INUM       (6)
-#define INTR_SYSTIMER_TICK_INUM  (11)  /* TODO: Only for testing purposes */
 
 static const char *TAG = "esp_tee_intr";
 
@@ -75,15 +73,6 @@ void tee_intr_matrix_set(int cpu_no, uint32_t model_num, uint32_t intr_num)
     }
 
 #if CONFIG_IDF_TARGET_ESP32C6
-    /* TODO: Handling of U-mode interrupts in M-mode is still pending
-     *
-     * 1. Switch to U-mode: Enable delegation of all interrupts to U-mode
-     *    (except the TEE secure interrupt)
-     * 2. Switch to M-mode: Revoke delegation of all interrupts to U-mode
-     * 3. [WIP] If an user interrupt occurs in M-mode, find the source and
-     *    switch to U-mode for servicing it. Do so while not manipulating
-     *    the U-mode configuration (registers, stack, etc.)
-     */
     if (intr_num != ETS_INVALID_INUM) {
         if (intr_num == INTR_DISABLED_INUM) {
             esp_tee_intc_int_disable(BIT(intr_num));
@@ -191,7 +180,7 @@ void esp_tee_global_interrupt_handler(intptr_t sp, int mcause)
             break;
         }
 
-        ESP_LOGW(TAG, "Found intr src: %d", source);
+        ESP_LOGV(TAG, "Found intr src: %d", source);
 
         tee_handler_table_entry ih = tee_interrupt_table[source];
 

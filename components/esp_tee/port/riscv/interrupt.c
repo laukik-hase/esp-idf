@@ -14,8 +14,10 @@
 #include "soc/plic_reg.h"
 #include "soc/soc.h"
 
+#include "esp_tee.h"
+
 /* Check if the current privilege mode is M-mode (MACHINE) during execution */
-#define IS_PRV_M_MODE()  (RV_READ_CSR(CSR_HPMCNTR16) == PRV_M)
+#define IS_PRV_M_MODE()  (esp_cpu_get_priv_mode() == ESP_CPU_S_MODE)
 
 /*************************** ESP-RV Interrupt Controller ***************************/
 

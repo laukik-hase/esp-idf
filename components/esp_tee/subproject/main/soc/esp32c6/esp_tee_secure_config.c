@@ -119,5 +119,5 @@ IRAM_ATTR inline void esp_tee_ns_app_entry(uint32_t ns_entry_addr)
     /* 2nd argument is used as magic value to detect very first M2U switch */
     /* TBD: clean this up and use proper temporary register instead of a1 */
     /* Switch to non-secure world and launch App. */
-    _m2u_switch(ns_entry_addr, 0xfedefede);
+    _m2u_switch(ns_entry_addr, ESP_TEE_M2U_SWITCH_MAGIC << 12);
 }
