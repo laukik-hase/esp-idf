@@ -11,6 +11,7 @@
 #include "esp_err.h"
 #include "esp_hmac.h"
 #include "esp_efuse.h"
+#include "esp_random.h"
 #include "soc/soc_caps.h"
 
 typedef struct {
@@ -173,15 +174,24 @@ esp_err_t __wrap_esp_tee_hmac_calculate(hmac_key_id_t key_id,
                                 (uint32_t)hmac);
 }
 
+int __real_esp_random(void);
+void __real_esp_fill_random(void *buf, size_t len);
+
+/* TODO: Service calls for fetching random numbers add
+ * unnecessary privilege-level switches as the RNG peripheral
+ * is yet to be protected for both ESP32-S3 and ESP32-C6.
+ */
 uint32_t __wrap_esp_random(void)
 {
-    return esp_tee_service_call(1, SS_ESP_RANDOM);
+    // return esp_tee_service_call(1, SS_ESP_RANDOM);
+    return __real_esp_random();
 }
 
 void __wrap_esp_fill_random(void *buf, size_t len)
 {
-    esp_tee_service_call(3, SS_ESP_FILL_RANDOM, (uint32_t)buf,
-                         (uint32_t)len);
+    // esp_tee_service_call(3, SS_ESP_FILL_RANDOM, (uint32_t)buf,
+    //                      (uint32_t)len);
+    __real_esp_fill_random(buf, len);
 }
 
 esp_err_t esp_tee_hmac_calculate(hmac_key_id_t key_id,

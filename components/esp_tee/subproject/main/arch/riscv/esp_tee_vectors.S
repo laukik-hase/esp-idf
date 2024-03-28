@@ -18,7 +18,11 @@
     .equ MAGIC, 0x1f
     .equ RTNVAL, 0xc0de
 
-    .global ns_sp
+    .section .data
+    .align 4
+    .global _ns_sp
+_ns_sp:
+    .word 0
 
     .section .data
     .align 4
@@ -191,6 +195,12 @@ _machine_ecall:
     /* Check whether this is the first M-mode ecall (see essp_tee_init) and skip context restoration */
     lui     t0, ESP_TEE_M2U_SWITCH_MAGIC
     beq     a1, t0, _skip_ctx_restore
+
+    /* Switching back to the save REE stack */
+    la      t0, _ns_sp
+    lw      sp, 0(t0)
+    fence
+
     /* Backup the A0 register
      * This point is reached after an ecall is triggered after executing the secure service.
      * The A0 register contains the return value of the corresponding service.
@@ -227,6 +237,14 @@ _user_ecall:
     /* Save register context and the mepc */
     save_general_regs RV_STK_FRMSZ
     save_mepc
+
+    /* Saving the U-mode (i.e. REE) stack pointer */
+    la      t0, _ns_sp
+    sw      sp, 0(t0)
+
+    /* Switching to the M-mode (i.e. TEE) stack */
+    la      sp, _tee_stack
+
     /* Load the TEE entry point (see sec_world_entry) in the mepc */
     la      t2, esp_tee_app_config
     lw      t2, ESP_TEE_CFG_OFFS_S_ENTRY_ADDR(t2)
@@ -383,7 +401,7 @@ _non_secure_intr:
      * saved while entering the secure service call routine (see `sec_world_entry`) */
     la     t0, _s_sp
     sw     sp, 0(t0)
-    la     t1, ns_sp
+    la     t1, _ns_sp
     lw     sp, 0(t1)
 
     /* Set a flag to identify the next U2M switch would be after handling a U-mode interrupt */

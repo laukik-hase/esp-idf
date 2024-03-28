@@ -28,11 +28,13 @@ list(APPEND srcs "${mbedtls_test_srcs_dir}/test_aes.c"
 # SHA
 list(APPEND srcs "${mbedtls_test_srcs_dir}/test_mbedtls_sha.c"
                  "${mbedtls_test_srcs_dir}/test_sha.c")
-# TODO: With TEE enabled, the SHA performance drops below the expected level
-# list(APPEND srcs "${mbedtls_test_srcs_dir}/test_sha_perf.c")
+# TODO: With TEE enabled, the SHA performance drops below the expected level for ESP32-S3
+if(CONFIG_IDF_TARGET_ESP32C6)
+    list(APPEND srcs "${mbedtls_test_srcs_dir}/test_sha_perf.c")
+endif()
 # Mixed
 # TODO: With TEE enabled, the AES-SHA multithreading test fails
-# list(APPEND srcs "${mbedtls_test_srcs_dir}/test_aes_sha_parallel.c")
+list(APPEND srcs "${mbedtls_test_srcs_dir}/test_aes_sha_parallel.c")
 # Utility
 list(APPEND srcs "${mbedtls_test_srcs_dir}/test_apb_dport_access.c"
                  "${mbedtls_test_srcs_dir}/test_mbedtls_utils.c")
