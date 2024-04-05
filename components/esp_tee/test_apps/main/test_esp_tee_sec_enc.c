@@ -107,10 +107,15 @@ TEST_CASE("Test TEE Secure Enclave - Corruption from non-secure world", "[secure
     const esp_partition_t *tee_sec_enc = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL);
     TEST_ASSERT_NOT_NULL(tee_sec_enc);
 
-    uint8_t buf[128];
-    memset(buf, 0xA5, sizeof(buf));
+    uint8_t buf_w[128];
+    memset(buf_w, 0xA5, sizeof(buf_w));
+    TEST_ESP_OK(esp_partition_write(tee_sec_enc, 0x00, buf_w, sizeof(buf_w)));
 
-    TEST_ESP_OK(esp_partition_write(tee_sec_enc, 0x00, buf, sizeof(buf)));
+    uint8_t buf_r[128];
+    memset(buf_r, 0x00, sizeof(buf_r));
+    TEST_ESP_OK(esp_partition_read(tee_sec_enc, 0x00, buf_r, sizeof(buf_r)));
+    ESP_LOG_BUFFER_HEXDUMP(TAG, buf_r, sizeof(buf_r), ESP_LOG_INFO);
+
     TEST_FAIL_MESSAGE("Permission violation interrupt should have been generated");
 }
 #endif

@@ -268,7 +268,11 @@ def test_esp_tee_secure_enclave(dut: IdfDut) -> None:
 @pytest.mark.esp32s3
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_secure_enclave_exc(dut: IdfDut) -> None:
+    # Flash image and erase the secure_enclave partition
+    dut.serial.flash_with_empty_secure_enclave()
+
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[secure_enclave_neg]')
     dut.expect(r'Non-secure exception occurred on Core ([01])')
