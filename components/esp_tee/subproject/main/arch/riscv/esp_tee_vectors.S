@@ -165,8 +165,12 @@ _vector_table:
     .option push
     .option norvc
     j _panic_handler			/* exception handler, entry 0 */
-    .rept (ETS_INT_WDT_INUM - 1)
-    j _tee_intr_handler		/* 24 identical entries, all pointing to the interrupt handler */
+    .rept (TEE_SECURE_INUM - 1)
+    j _tee_ns_intr_handler		/* 13 identical entries, all pointing to the interrupt handler */
+    .endr
+    j _tee_s_intr_handler       /* TEE secure interrupt handler, entry 14 */
+    .rept (ETS_INT_WDT_INUM - TEE_SECURE_INUM - 1)
+    j _tee_ns_intr_handler		/* 9 identical entries, all pointing to the interrupt handler */
     .endr
     j _panic_handler			/* Call panic handler for ETS_INT_WDT_INUM interrupt (soc-level panic)*/
     j _panic_handler			/* Call panic handler for ETS_CACHEERR_INUM interrupt (soc-level panic)*/
@@ -176,7 +180,7 @@ _vector_table:
     #else
     .rept (ETS_MAX_INUM - ETS_CACHEERR_INUM)
     #endif //CONFIG_ESP_SYSTEM_MEMPROT_FEATURE
-    j _tee_intr_handler		/* 6 identical entries, all pointing to the interrupt handler */
+    j _tee_ns_intr_handler		/* 6 identical entries, all pointing to the interrupt handler */
     .endr
 
     .option pop
@@ -345,12 +349,12 @@ _return_from_exception:
 
     .size  _panic_handler, .-_panic_handler
 
-    /* This is the interrupt handler.
-     * It saves the registers on the stack, prepares for interrupt nesting,
-     * re-enables the interrupts, then jumps to the C dispatcher in esp_tee_int.c. */
-    .global _tee_intr_handler
-    .type _tee_intr_handler, @function
-_tee_intr_handler:
+    /* This is the interrupt handler for the U-mode interrupts.
+     * It saves the registers on the stack, re-enables the interrupt delegation,
+     * then jumps to the U-mode global interrupt handler, */
+    .global _tee_ns_intr_handler
+    .type _tee_ns_intr_handler, @function
+_tee_ns_intr_handler:
     /* Start by saving the general purpose registers and the PC value before
      * the interrupt happened. */
     save_general_regs
@@ -367,14 +371,6 @@ _tee_intr_handler:
     /* Save SP */
     sw      t0, RV_STK_SP(sp)
 
-    /* Check whether the triggered interrupt is the M-mode specific (TEE secure) interrupt */
-    csrr    t0, mcause
-    li      t1, 0x7fffffff
-    and     t0, t0, t1
-    li      t1, TEE_SECURE_INUM
-    beq     t0, t1, _secure_intr
-
-_non_secure_intr:
     /* For U-mode interrupts, we use mret to switch to U-mode after executing the below steps - */
     /* Disable the U-mode global interrupts */
     csrci    ustatus, 0x1
@@ -417,7 +413,30 @@ _non_secure_intr:
 
     mret
 
-_secure_intr:
+    .size  _tee_ns_intr_handler, .-_tee_ns_intr_handler
+
+    /* This is the interrupt handler for the M-mode interrupts.
+     * It saves the registers on the stack, prepares for interrupt nesting,
+     * re-enables the interrupts, then jumps to the C dispatcher in esp_tee_int.c. */
+    .global _tee_s_intr_handler
+    .type _tee_s_intr_handler, @function
+_tee_s_intr_handler:
+    /* Start by saving the general purpose registers and the PC value before
+     * the interrupt happened. */
+    save_general_regs
+    save_mepc
+
+    /* Though it is not necessary we save GP and SP here.
+     * SP is necessary to help GDB to properly unwind
+     * the backtrace of threads preempted by interrupts (OS tick etc.).
+     * GP is saved just to have its proper value in GDB. */
+    /* As gp register is not saved by the macro, save it here */
+    sw      gp, RV_STK_GP(sp)
+    /* Same goes for the SP value before trapping */
+    addi    t0, sp, CONTEXT_SIZE /* restore sp with the value when interrupt happened */
+    /* Save SP */
+    sw      t0, RV_STK_SP(sp)
+
     /* Before doing anything preserve the stack pointer */
     mv      s11, sp
     /* Switching to the TEE interrupt stack */
@@ -491,4 +510,4 @@ _secure_intr:
     /* exit, this will also re-enable the interrupts */
     mret
 
-    .size  _tee_intr_handler, .-_tee_intr_handler
+    .size  _tee_s_intr_handler, .-_tee_s_intr_handler
