@@ -6,6 +6,7 @@
 
 #include "soc/soc.h"
 #include "soc/interrupt_reg.h"
+#include "riscv/encoding.h"
 #include "riscv/rvruntime-frames.h"
 #include "soc/soc_caps.h"
 #include "sdkconfig.h"
@@ -189,104 +190,14 @@ _vector_table:
     /* Exception handler. */
     .type _panic_handler, @function
 _panic_handler:
-    /* Check whether the exception is an M-ecall */
+    /* Check whether the exception is an ecall */
     csrr    t0, mcause
-    li      t1, 0xb
-    bne     t0, t1, _user_ecall
-
-    /* M-mode ecall handler */
-_machine_ecall:
-    /* Check whether this is the first M-mode ecall (see essp_tee_init) and skip context restoration */
-    lui     t0, ESP_TEE_M2U_SWITCH_MAGIC
-    beq     a1, t0, _skip_ctx_restore
-
-    /* Switching back to the save REE stack */
-    la      t0, _ns_sp
-    lw      sp, 0(t0)
-    fence
-
-    /* Backup the A0 register
-     * This point is reached after an ecall is triggered after executing the secure service.
-     * The A0 register contains the return value of the corresponding service.
-     * After restoring the entire register context, we assign A0 the value back to the return value. */
-    csrw    mscratch, a0
-    restore_general_regs RV_STK_FRMSZ
-    csrr    a0, mscratch
-    /* Clearing the scratch register */
-    csrwi   mscratch, 0
-
-    /* This point is reached only after the first M-mode ecall, never again (see esp_tee_init) */
-_skip_ctx_restore:
-    /* Copy the ra register to mepc which contains the user app entry point (i.e. call_start_cpu0) */
-    csrw    mepc, ra
-    /* Set the privilege mode to transition to after mret to U-mode  */
-    li      t3, 0x1800
-    csrc    mstatus, t3
-    /* Jump to the REE */
-    mret
-
-    /* U-mode ecall handler */
-_user_ecall:
-    /* Check whether the exception is an U-ecall */
     li      t1, 0x8
-    bne     t0, t1, normal
+    beq     t0, t1, _user_ecall
+    li      t2, 0xb
+    beq     t0, t2, _machine_ecall
 
-    /* Check whether we are returning after servicing an U-mode interrupt */
-    lui     t0, RTNVAL
-    csrr    t1, mscratch
-    beq     t0, t1, _rtn_from_ns_int
-    csrwi   mscratch, 0
-
-    /* This point is reached after a secure service call is issued from the REE */
-    /* Save register context and the mepc */
-    save_general_regs RV_STK_FRMSZ
-    save_mepc
-
-    /* Saving the U-mode (i.e. REE) stack pointer */
-    la      t0, _ns_sp
-    sw      sp, 0(t0)
-
-    /* Switching to the M-mode (i.e. TEE) stack */
-    la      sp, _tee_stack
-
-    /* Load the TEE entry point (see sec_world_entry) in the mepc */
-    la      t2, esp_tee_app_config
-    lw      t2, ESP_TEE_CFG_OFFS_S_ENTRY_ADDR(t2)
-    csrw    mepc, t2
-    /* Set the privilege mode to transition to after mret to M-mode  */
-    li      t3, 0x1800
-    csrs    mstatus, t3
-    mret
-
-    /* This point is reached after servicing a U-mode interrupt occured
-     * while executing a secure service */
-_rtn_from_ns_int:
-    /* Disable the U-mode interupt delegation */
-    csrwi    mideleg, 0
-
-    /* Restore the secure stack pointer */
-    la t0, _s_sp
-    lw sp, 0(t0)
-
-    /* Clear the flag set marking the completion of interrupt service */
-    csrwi    mscratch, 0
-
-    /* Set the privilege mode to transition to after mret to M-mode */
-    li      t0, 0x1800
-    csrs    mstatus, t0
-
-    /* MIE set - interrupts enabled */
-    csrsi   mstatus, 0x8
-
-    /* Restore register context and resume the secure service */
-    restore_mepc
-    restore_general_regs
-
-    mret
-
-    /* Not an exception raised by the ecall instruction */
-normal:
-
+    /* Not an ecall, proceed to the panic handler */
     /* Allocate space on the stack and store general purpose registers */
     save_general_regs RV_STK_FRMSZ
 
@@ -349,6 +260,102 @@ _return_from_exception:
 
     .size  _panic_handler, .-_panic_handler
 
+    /* ECALL handler. */
+    .type _ecall_handler, @function
+_ecall_handler:
+    /* M-mode ecall handler */
+_machine_ecall:
+    /* Check whether this is the first M-mode ecall (see esp_tee_init) and skip context restoration */
+    lui     t0, ESP_TEE_M2U_SWITCH_MAGIC
+    beq     a1, t0, _skip_ctx_restore
+
+    /* Switching back to the save REE stack */
+    la      t0, _ns_sp
+    lw      sp, 0(t0)
+    fence
+
+    /* Backup the A0 register
+     * This point is reached after an ecall is triggered after executing the secure service.
+     * The A0 register contains the return value of the corresponding service.
+     * After restoring the entire register context, we assign A0 the value back to the return value. */
+    csrw    mscratch, a0
+    restore_general_regs RV_STK_FRMSZ
+    csrr    a0, mscratch
+
+    /* Clearing the scratch register */
+    csrwi   mscratch, 0
+
+    /* This point is reached only after the first M-mode ecall, never again (see esp_tee_init) */
+_skip_ctx_restore:
+    /* Copy the ra register to mepc which contains the user app entry point (i.e. call_start_cpu0) */
+    csrw    mepc, ra
+
+    /* Set the privilege mode to transition to after mret to U-mode  */
+    li      t3, MSTATUS_MPP
+    csrc    mstatus, t3
+
+    /* Jump to the REE */
+    mret
+
+    /* U-mode ecall handler */
+_user_ecall:
+    /* Check whether we are returning after servicing an U-mode interrupt */
+    lui     t0, RTNVAL
+    csrr    t1, mscratch
+    beq     t0, t1, _rtn_from_ns_int
+    csrwi   mscratch, 0
+
+    /* This point is reached after a secure service call is issued from the REE */
+    /* Save register context and the mepc */
+    save_general_regs RV_STK_FRMSZ
+    save_mepc
+
+    /* Saving the U-mode (i.e. REE) stack pointer */
+    la      t0, _ns_sp
+    sw      sp, 0(t0)
+
+    /* Switching to the M-mode (i.e. TEE) stack */
+    la      sp, _tee_stack
+
+    /* Load the TEE entry point (see sec_world_entry) in the mepc */
+    la      t2, esp_tee_app_config
+    lw      t2, ESP_TEE_CFG_OFFS_S_ENTRY_ADDR(t2)
+    csrw    mepc, t2
+
+    /* Set the privilege mode to transition to after mret to M-mode  */
+    li      t3, MSTATUS_MPP
+    csrs    mstatus, t3
+
+    mret
+
+    /* This point is reached after servicing a U-mode interrupt occured
+     * while executing a secure service */
+_rtn_from_ns_int:
+    /* Disable the U-mode interupt delegation */
+    csrwi    mideleg, 0
+
+    /* Restore the secure stack pointer */
+    la t0, _s_sp
+    lw sp, 0(t0)
+
+    /* Clear the flag set marking the completion of interrupt service */
+    csrwi    mscratch, 0
+
+    /* Set the privilege mode to transition to after mret to M-mode */
+    li      t0, MSTATUS_MPP
+    csrs    mstatus, t0
+
+    /* MIE set - interrupts enabled */
+    csrsi   mstatus, MSTATUS_MIE
+
+    /* Restore register context and resume the secure service */
+    restore_mepc
+    restore_general_regs
+
+    mret
+
+    .size  _ecall_handler, .-_ecall_handler
+
     /* This is the interrupt handler for the U-mode interrupts.
      * It saves the registers on the stack, re-enables the interrupt delegation,
      * then jumps to the U-mode global interrupt handler, */
@@ -373,7 +380,7 @@ _tee_ns_intr_handler:
 
     /* For U-mode interrupts, we use mret to switch to U-mode after executing the below steps - */
     /* Disable the U-mode global interrupts */
-    csrci    ustatus, 0x1
+    csrci    ustatus, USTATUS_UIE
 
     /* Pass the interrupt ID to be serviced to U-mode */
     csrr    t0, mcause
@@ -390,7 +397,7 @@ _tee_ns_intr_handler:
     csrw    mepc, t1
 
     /* Set the privilege mode to transition to after mret to U-mode */
-    li      t1, 0x1800
+    li      t1, MSTATUS_MPP
     csrc    mstatus, t1
 
     /* Save the current secure stack pointer and switch to the U-mode interrupt stack
@@ -462,7 +469,7 @@ _tee_s_intr_handler:
     sw      t2, 0(t0)        /* INTERRUPT_CORE0_CPU_INT_THRESH_REG = t2 */
     fence
 
-    csrsi   mstatus, 0x8
+    csrsi   mstatus, MSTATUS_MIE
     /* MIE set. Nested interrupts can now occur */
 
     #ifdef CONFIG_PM_TRACE
@@ -490,7 +497,7 @@ _tee_s_intr_handler:
 
     jal     esp_tee_global_interrupt_handler
 
-    # csrci   mstatus, 0x8
+    # csrci   mstatus, MSTATUS_MIE
     /* TBD: MIE cleared. Nested interrupts are disabled */
 
     /* restore the interrupt threshold level */
