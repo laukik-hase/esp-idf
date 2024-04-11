@@ -1,6 +1,6 @@
 idf_build_get_property(esp_tee_build ESP_TEE_BUILD)
 
-if(esp_tee_build OR NOT (IDF_TARGET STREQUAL "esp32s3"))
+if(esp_tee_build)
     return()
 endif()
 

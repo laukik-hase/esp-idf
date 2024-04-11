@@ -24,10 +24,7 @@
 #include "esp_tee_flash.h"
 #include "esp_secure_enclave.h"
 #include "esp_tee_ota_ops.h"
-
-#if CONFIG_IDF_TARGET_ESP32S3
 #include "esp_attestation.h"
-#endif
 
 #if CONFIG_IDF_TARGET_ARCH_XTENSA
 #if CONFIG_IDF_TARGET_ESP32S3
@@ -278,13 +275,11 @@ int _ss_esp_tee_ota_end(void)
     return esp_tee_ota_end();
 }
 
-#if CONFIG_IDF_TARGET_ESP32S3
 esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
                                          uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
 {
     return esp_att_generate_token(nonce, client_id, psa_cert_ref, token_buf, token_buf_size, token_len);
 }
-#endif
 
 #if CONFIG_IDF_TARGET_ESP32C6
 
