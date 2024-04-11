@@ -12,11 +12,11 @@ list(APPEND srcs "test_esp_tee_ctx_switch.c"
                  "test_esp_tee_hmac.c"
                  "test_esp_tee_interrupt.c"
                  "test_esp_tee_panic.c"
-                 "test_esp_tee_sec_enc.c")
+                 "test_esp_tee_sec_enc.c"
+                 "test_esp_tee_ota.c")
 
 if(CONFIG_IDF_TARGET_ESP32S3)
-    list(APPEND srcs "test_esp_tee_ota.c"
-                     "test_esp_tee_att.c")
+    list(APPEND srcs "test_esp_tee_att.c")
 endif()
 
 set(mbedtls_test_srcs_dir "${idf_path}/components/mbedtls/test_apps/main")
