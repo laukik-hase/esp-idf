@@ -40,9 +40,7 @@ elseif(CONFIG_IDF_TARGET_ARCH_RISCV)
 endif()
 
 # Included for `esp_app_desc` configuration structure
-if(NOT IDF_TARGET STREQUAL "esp32c6")
-    list(APPEND common_req esp_app_format)
-endif()
+list(APPEND common_req esp_app_format)
 
 idf_build_set_property(__COMPONENT_REQUIRES_COMMON "${common_req}")
 idf_build_set_property(__OUTPUT_SDKCONFIG 0)
