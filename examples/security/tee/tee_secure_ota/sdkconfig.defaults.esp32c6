@@ -1,0 +1,2 @@
+# TBD: Remove when RSA accelerator is protected with ESP-TEE
+CONFIG_MBEDTLS_MPI_USE_INTERRUPT=n

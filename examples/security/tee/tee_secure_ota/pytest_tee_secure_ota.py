@@ -54,6 +54,7 @@ def start_https_server(ota_image_dir: str, server_ip: str, server_port: int) -> 
 
 
 @pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.ethernet_ota
 def test_examples_tee_secure_ota_example(dut: Dut) -> None:
     """
