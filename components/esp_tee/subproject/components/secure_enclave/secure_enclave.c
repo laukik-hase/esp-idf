@@ -20,8 +20,10 @@
 #include "esp_efuse.h"
 #include "soc/efuse_reg.h"
 
-#include "esp_secure_enclave.h"
+#include "esp_tee_random.h"
 #include "esp_tee_flash.h"
+#include "esp_secure_enclave.h"
+
 #include "secure_service_num.h"
 #include "esp_rom_sys.h"
 #include "esp_log.h"
