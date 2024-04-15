@@ -47,6 +47,7 @@ def verify_att_token_signature(att_tk: str) -> Any:
 
 
 @pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.generic
 def test_example_tee_attestation(dut: Dut) -> None:
     binary_file = os.path.join(dut.app.binary_path, 'tee_attestation.bin')
