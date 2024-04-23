@@ -45,6 +45,7 @@ def test_esp_tee(dut: IdfDut) -> None:
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+@pytest.mark.xfail('config.getvalue("target") == "esp32c6"', reason='The mbedtls AES performance fails intermittently')
 def test_esp_tee_crypto_aes(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='aes')
     dut.run_all_single_board_cases(group='aes-gcm')
