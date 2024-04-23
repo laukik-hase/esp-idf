@@ -94,6 +94,7 @@ SECTIONS
   {
     _rodata_start = ABSOLUTE(.);
     *libtee_flash_mgr.a:*(.rodata .srodata .rodata.* .srodata.*)
+    *libmain.a:panic_helper_riscv.*(.rodata .srodata .rodata.* .srodata.*)
     _rodata_end = ABSOLUTE(.);
     _tee_dram_end = ABSOLUTE(.);
   } > dram_tee_seg

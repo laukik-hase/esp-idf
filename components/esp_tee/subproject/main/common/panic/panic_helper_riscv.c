@@ -1,11 +1,13 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "esp_tee.h"
 #include "esp_attr.h"
+#include "esp_private/panic_reason.h"
 #include "riscv/csr.h"
+#include "riscv/encoding.h"
 #include "riscv/rvruntime-frames.h"
 
 #define tee_panic_print(format, ...) esp_rom_printf(DRAM_STR(format), ##__VA_ARGS__)
@@ -13,7 +15,7 @@
 void panic_print_backtrace(const void *f, int depth)
 {
     // Basic backtrace
-    tee_printf("\r\nStack memory\r\n");
+    tee_panic_print("\r\nStack memory\r\n");
     uint32_t sp = (uint32_t)((RvExcFrame *)f)->sp;
     const int per_line = 8;
     for (int x = 0; x < depth; x += per_line * sizeof(uint32_t)) {
@@ -83,7 +85,57 @@ void panic_print_exccause(const void *f, int core)
 
     const char *desc = "Exception was unhandled.";
     const void *addr = (void *) regs->mepc;
-
     tee_panic_print("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
-    tee_panic_print("Fault addr: %p | mscratch: 0x%08x\n", addr, RV_READ_CSR(mscratch));
+
+    const char *exc_origin = "U-mode";
+    if (regs->mstatus & MSTATUS_MPP) {
+        exc_origin = "M-mode";
+    }
+    tee_panic_print("Fault addr: %p | Exception origin: %s\n", addr, exc_origin);
+}
+
+void panic_print_isrcause(const void *f, int core)
+{
+    RvExcFrame *regs = (RvExcFrame *) f;
+
+    /* Please keep in sync with PANIC_RSN_* defines */
+    static const char *pseudo_reason[PANIC_RSN_COUNT] = {
+        "Unknown reason",
+        "Interrupt wdt timeout on CPU0",
+#if SOC_CPU_NUM > 1
+        "Interrupt wdt timeout on CPU1",
+#endif
+        "Cache error",
+    };
+
+    const void *addr = (void *) regs->mepc;
+    const char *rsn = pseudo_reason[0];
+
+    /* The mcause has been set by the CPU when the panic occured.
+     * All SoC-level panic will call this function, thus, this register
+     * lets us know which error was triggered. */
+    if (regs->mcause == ETS_CACHEERR_INUM) {
+        /* Panic due to a cache error, multiple cache error are possible,
+         * assign function print_cache_err_details to our structure's
+         * details field. As its name states, it will give more details
+         * about why the error happened. */
+        rsn = pseudo_reason[PANIC_RSN_CACHEERR];
+    } else if (regs->mcause == ETS_INT_WDT_INUM) {
+        /* Watchdog interrupt occured, get the core on which it happened
+         * and update the reason/message accordingly. */
+#if SOC_CPU_NUM > 1
+        _Static_assert(PANIC_RSN_INTWDT_CPU0 + 1 == PANIC_RSN_INTWDT_CPU1,
+                       "PANIC_RSN_INTWDT_CPU1 must be equal to PANIC_RSN_INTWDT_CPU0 + 1");
+#endif
+        rsn = pseudo_reason[PANIC_RSN_INTWDT_CPU0 + core];
+    }
+
+    const char *desc = "Exception was unhandled.";
+    tee_panic_print("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
+
+    const char *exc_origin = "U-mode";
+    if (regs->mstatus & MSTATUS_MPP) {
+        exc_origin = "M-mode";
+    }
+    tee_panic_print("Fault addr: %p | Exception origin: %s\n", addr, exc_origin);
 }

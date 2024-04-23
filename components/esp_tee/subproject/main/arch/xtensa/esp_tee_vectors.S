@@ -945,7 +945,7 @@ _w0_lowint1_exit:
 
      //Call panic handler
      mov     a6,sp
-     call4 tee_panic_handler
+     call4 tee_panic_from_exc
 
      ret
 

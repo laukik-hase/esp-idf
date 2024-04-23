@@ -1,11 +1,12 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
 
 #include "esp_tee.h"
+#include "esp_private/panic_reason.h"
 
 #include "esp_attr.h"
 #include "esp_cpu.h"
@@ -131,6 +132,34 @@ void panic_print_exccause(const void *f, int core)
         rsn = (reason[frame->exccause]);
     } else {
         rsn = "Unknown";
+    }
+
+    const char *desc = "Exception was unhandled.";
+    const void *addr = ((void *) ((XtExcFrame *) frame)->pc);
+
+    tee_panic_print("Guru Meditation Error: Core %d panic'ed (%s). %s\n", core, rsn, desc);
+    tee_panic_print("Fault addr: %p\n", addr);
+}
+
+void panic_print_isrcause(const void *f, int core)
+{
+    XtExcFrame *frame = (XtExcFrame *) f;
+
+    //Please keep in sync with PANIC_RSN_* defines
+    static const char *pseudo_reason[] = {
+        "Unknown reason",
+        "Unhandled debug exception",
+        "Double exception",
+        "Unhandled kernel exception",
+        "Coprocessor exception",
+        "Interrupt wdt timeout on CPU0",
+        "Interrupt wdt timeout on CPU1",
+        "Cache disabled but cached memory region accessed",
+    };
+
+    const char *rsn = pseudo_reason[0];
+    if (frame->exccause <= PANIC_RSN_MAX) {
+        rsn = pseudo_reason[frame->exccause];
     }
 
     const char *desc = "Exception was unhandled.";

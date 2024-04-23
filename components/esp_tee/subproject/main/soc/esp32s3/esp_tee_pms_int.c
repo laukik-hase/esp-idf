@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -13,7 +13,7 @@
 #include "hal/cpu_ll.h"
 #include "permc_ll.h"
 
-extern void esp_tee_isr(void *args);
+extern void tee_pms_violation_isr(void *args);
 
 IRAM_ATTR const char *esp_tee_int_type_to_str(esp_tee_int_t int_type)
 {
@@ -136,7 +136,7 @@ IRAM_ATTR void esp_tee_pms_sram_int_enable(int core)
     struct vector_desc_t iram_vd = { 0, NULL, NULL, NULL};
 
     iram_vd.source = permc_ll_iram_get_int_source_num(core);
-    iram_vd.isr = esp_tee_isr;
+    iram_vd.isr = tee_pms_violation_isr;
 
     permc_ll_iram_enable_int(core);
     esp_tee_int_register((void *)&iram_vd);
@@ -144,7 +144,7 @@ IRAM_ATTR void esp_tee_pms_sram_int_enable(int core)
     struct vector_desc_t dram_vd = { 0, NULL, NULL, NULL};
 
     dram_vd.source = permc_ll_dram_get_int_source_num(core);
-    dram_vd.isr = esp_tee_isr;
+    dram_vd.isr = tee_pms_violation_isr;
 
     permc_ll_dram_enable_int(core);
     esp_tee_int_register((void *)&dram_vd);
@@ -155,7 +155,7 @@ IRAM_ATTR void esp_tee_pms_pif_int_enable(int core)
     struct vector_desc_t pif_vd = { 0, NULL, NULL, NULL};
 
     pif_vd.source = permc_ll_pif_get_int_source_num(core);
-    pif_vd.isr = esp_tee_isr;
+    pif_vd.isr = tee_pms_violation_isr;
 
     permc_ll_pif_enable_int(core);
     esp_tee_int_register((void *)&pif_vd);
@@ -166,7 +166,7 @@ IRAM_ATTR void esp_tee_pms_flash_int_enable(int core)
     struct vector_desc_t flash_cache_vd = { 0, NULL, NULL, NULL };
 
     flash_cache_vd.source = permc_ll_flash_cache_get_int_source_num(core);
-    flash_cache_vd.isr = esp_tee_isr;
+    flash_cache_vd.isr = tee_pms_violation_isr;
 
     permc_ll_flash_icache_enable_int(core);
     permc_ll_flash_dcache_enable_int(core);
@@ -175,7 +175,7 @@ IRAM_ATTR void esp_tee_pms_flash_int_enable(int core)
 
     struct vector_desc_t flash_spi1_vd = { 0, NULL, NULL, NULL };
     flash_spi1_vd.source = ETS_SPI_MEM_REJECT_CACHE_INTR_SOURCE;
-    flash_spi1_vd.isr = esp_tee_isr;
+    flash_spi1_vd.isr = tee_pms_violation_isr;
 
     esp_tee_int_register((void *)&flash_spi1_vd);
 

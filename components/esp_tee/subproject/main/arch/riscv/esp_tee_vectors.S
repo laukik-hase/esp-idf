@@ -14,8 +14,8 @@
 
     .equ SAVE_REGS, 32
     .equ CONTEXT_SIZE, (SAVE_REGS * 4)
-    .equ panic_from_exception, tee_panic_handler
-    .equ panic_from_isr, panicHandler
+    .equ panic_from_exception, tee_panic_from_exc
+    .equ panic_from_isr, tee_panic_from_isr
     .equ MAGIC, 0x1f
     .equ RTNVAL, 0xc0de
 
@@ -243,8 +243,7 @@ _call_panic_handler:
     not     t0, t0
     and     a1, a1, t0
     sw      a1, RV_STK_MCAUSE(sp)
-    /* TODO: Reroute panic handler for TEE */
-    /* jal panic_from_isr */
+    jal panic_from_isr
 
     /* We arrive here if the exception handler has returned. This means that
      * the exception was handled, and the execution flow should resume.
