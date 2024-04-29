@@ -6,6 +6,7 @@
 #include "esp_tee.h"
 #include "esp_tee_int.h"
 #include "hal/apm_hal.h"
+#include "soc/spi_mem_reg.h"
 #include "soc/soc.h"
 #include "soc/efuse_reg.h"
 
@@ -20,6 +21,7 @@ static const char *TAG = "esp_tee_apm";
 
 /* HP APM Range and Filter configuration. */
 apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
+#if 0
     /* Region0: I-ROM region access. (RX)*/
     {
         .regn_num = 0,
@@ -52,12 +54,21 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
         .regn_pms        = 0x4,
         .filter_enable   = 1,
     },
+#endif
     /* Region4: LP memory region access. (RWX)*/
     {
-        .regn_num = 4,
+        .regn_num = 3,
         .regn_start_addr = SOC_RTC_IRAM_LOW,
         .regn_end_addr   = SOC_RTC_IRAM_HIGH,
         .regn_pms        = 0x7,
+        .filter_enable   = 1,
+    },
+    /* Next entry for MMU peripheral protection. */
+    {
+        .regn_num = 4,
+        .regn_start_addr = SOC_PERIPHERAL_LOW,
+        .regn_end_addr   = (SPI_MEM_MMU_ITEM_CONTENT_REG(0) - 0x4),
+        .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
     /* Region5: Peripherals region access. (RW)*/
@@ -66,7 +77,7 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
      */
     {
         .regn_num = 5,
-        .regn_start_addr = SOC_PERIPHERAL_LOW,
+        .regn_start_addr = SPI_MEM_MMU_POWER_CTRL_REG(0),
         .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
