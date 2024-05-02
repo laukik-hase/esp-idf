@@ -37,3 +37,7 @@
 35          custom      esp_tee_att_generate_token                 6
 36          IDF         efuse_hal_get_mac                          1
 37          IDF         efuse_hal_get_chip_ver_pkg                 1
+38          IDF         mmu_hal_map_region                         6
+39          IDF         mmu_hal_unmap_region                       3
+40          IDF         mmu_hal_vaddr_to_paddr                     5
+41          IDF         mmu_hal_paddr_to_vaddr                     6

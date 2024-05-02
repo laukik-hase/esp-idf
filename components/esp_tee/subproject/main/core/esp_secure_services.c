@@ -37,6 +37,10 @@
 #include "xtensa/xtruntime.h"
 #endif
 
+#if CONFIG_IDF_TARGET_ESP32C6
+#include "hal/mmu_hal.h"
+#endif
+
 #define ESP_TEE_MAX_INPUT_ARG 10
 
 static const char *TAG = "esp_tee_sec_srv";
@@ -52,6 +56,7 @@ typedef void (*secure_service_t)(void);
 extern const secure_service_t tee_secure_service_table[];
 
 #if CONFIG_IDF_TARGET_ESP32C6
+
 /* TODO: Move to a dedicated header */
 extern void esp_tee_intc_int_global_enable(void);
 extern void esp_tee_intc_int_enable(uint32_t intr_mask);
@@ -345,6 +350,27 @@ void _ss_esprv_intc_int_edge_ack(int intr_num)
     esp_tee_intc_int_edge_ack(intr_num);
 }
 
+/* MMU APIs */
+void _ss_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vaddr,
+                                   uint32_t paddr, uint32_t len, uint32_t *out_len)
+{
+    mmu_hal_map_region(mmu_id, mem_type, vaddr, paddr, len, out_len);
+}
+
+void _ss_mmu_hal_unmap_region(uint32_t mmu_id, uint32_t vaddr, uint32_t len)
+{
+    mmu_hal_unmap_region(mmu_id, vaddr, len);
+}
+
+bool _ss_mmu_hal_vaddr_to_paddr(uint32_t mmu_id, uint32_t vaddr, uint32_t *out_paddr, mmu_target_t *out_target)
+{
+    return mmu_hal_vaddr_to_paddr(mmu_id, vaddr, out_paddr, out_target);
+}
+
+bool _ss_mmu_hal_paddr_to_vaddr(uint32_t mmu_id, uint32_t paddr, mmu_target_t target, mmu_vaddr_t type, uint32_t *out_vaddr)
+{
+    return mmu_hal_paddr_to_vaddr(mmu_id, paddr, target, type, out_vaddr);
+}
 #endif
 
 /**

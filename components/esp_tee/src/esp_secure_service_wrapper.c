@@ -7,6 +7,7 @@
 #include "secure_service_num.h"
 #include "hal/sha_types.h"
 #include "hal/sha_hal.h"
+#include "hal/mmu_types.h"
 #include "esp_tee.h"
 #include "esp_err.h"
 #include "esp_hmac.h"
@@ -305,4 +306,24 @@ void __wrap_esprv_intc_int_edge_ack(int intr_num)
     esp_tee_service_call(2, SS_ESPRV_INTC_INT_EDGE_ACK, intr_num);
 }
 
+/* MMU APIs */
+IRAM_ATTR void __wrap_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vaddr, uint32_t paddr, uint32_t len, uint32_t *out_len)
+{
+    esp_tee_service_call(7, SS_MMU_HAL_MAP_REGION, mmu_id, mem_type, vaddr, paddr, len, out_len);
+}
+
+IRAM_ATTR void __wrap_mmu_hal_unmap_region(uint32_t mmu_id, uint32_t vaddr, uint32_t len)
+{
+    esp_tee_service_call(4, SS_MMU_HAL_UNMAP_REGION, mmu_id, vaddr, len);
+}
+
+IRAM_ATTR bool __wrap_mmu_hal_vaddr_to_paddr(uint32_t mmu_id, uint32_t vaddr, uint32_t *out_paddr, mmu_target_t *out_target)
+{
+    return esp_tee_service_call(5, SS_MMU_HAL_VADDR_TO_PADDR, mmu_id, vaddr, out_paddr, out_target);
+}
+
+IRAM_ATTR bool __wrap_mmu_hal_paddr_to_vaddr(uint32_t mmu_id, uint32_t paddr, mmu_target_t target, mmu_vaddr_t type, uint32_t *out_vaddr)
+{
+    return esp_tee_service_call(6, SS_MMU_HAL_PADDR_TO_VADDR, mmu_id, paddr, target, type, out_vaddr);
+}
 #endif //CONFIG_IDF_TARGET_ESP32C6

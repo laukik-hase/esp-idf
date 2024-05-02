@@ -18,7 +18,7 @@
 static SemaphoreHandle_t s_tee_mutex = NULL;
 static StaticSemaphore_t s_tee_mutex_buf;
 
-static void init_mutex(void)
+IRAM_ATTR static void init_mutex(void)
 {
     static bool is_first_call = true;
     if (is_first_call) {
@@ -27,7 +27,7 @@ static void init_mutex(void)
     }
 }
 
-static uint32_t ree_to_tee_switch(int argc, va_list ap)
+IRAM_ATTR static uint32_t ree_to_tee_switch(int argc, va_list ap)
 {
     uint32_t val = UINT32_MAX;
 #if CONFIG_IDF_TARGET_ESP32S3
@@ -42,7 +42,7 @@ static uint32_t ree_to_tee_switch(int argc, va_list ap)
  * TEE interface API used by untrusted side application
  * to call secure service in trusted side
  */
-uint32_t esp_tee_service_call(int argc, ...)
+IRAM_ATTR uint32_t esp_tee_service_call(int argc, ...)
 {
     init_mutex();
 
