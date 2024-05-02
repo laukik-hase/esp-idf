@@ -39,6 +39,8 @@
 
 #if CONFIG_IDF_TARGET_ESP32C6
 #include "hal/mmu_hal.h"
+#include "esp_flash.h"
+#include "memspi_host_driver.h"
 #endif
 
 #define ESP_TEE_MAX_INPUT_ARG 10
@@ -370,6 +372,32 @@ bool _ss_mmu_hal_vaddr_to_paddr(uint32_t mmu_id, uint32_t vaddr, uint32_t *out_p
 bool _ss_mmu_hal_paddr_to_vaddr(uint32_t mmu_id, uint32_t paddr, mmu_target_t target, mmu_vaddr_t type, uint32_t *out_vaddr)
 {
     return mmu_hal_paddr_to_vaddr(mmu_id, paddr, target, type, out_vaddr);
+}
+
+/* Flash APIs */
+esp_err_t _ss_spi_flash_hal_read(spi_flash_host_inst_t *host, void *buffer, uint32_t address, uint32_t read_len)
+{
+    return spi_flash_hal_read(host, buffer, address, read_len);
+}
+
+void _ss_spi_flash_hal_program_page(spi_flash_host_inst_t *host, const void *buffer, uint32_t address, uint32_t length)
+{
+    spi_flash_hal_program_page(host, buffer, address, length);
+}
+
+esp_err_t _ss_spi_flash_hal_common_command(spi_flash_host_inst_t *host, spi_flash_trans_t *trans)
+{
+    return spi_flash_hal_common_command(host, trans);
+}
+
+void _ss_spi_flash_hal_erase_sector(spi_flash_host_inst_t *host, uint32_t start_address)
+{
+    spi_flash_hal_erase_sector(host, start_address);
+}
+
+void _ss_spi_flash_hal_erase_block(spi_flash_host_inst_t *host, uint32_t start_address)
+{
+    spi_flash_hal_erase_block(host, start_address);
 }
 #endif
 
