@@ -31,6 +31,12 @@
 #include "esp_tee_aes.h"
 #include "esp_tee_crypto_shared_gdma.h"
 
+// TODO: Temporarily disabling AES interrupt
+// #if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+// #define AES_OP_USE_INTR    (1)
+// #else
+#define AES_OP_USE_INTR    (0)
+// #endif
 
 /* Max size of each chunk to process when output buffer is in unaligned external ram
  * must be a multiple of block size
@@ -71,9 +77,9 @@ static inline void esp_aes_wait_dma_done(lldesc_t *output)
     }
 }
 
-#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
-volatile uint32_t intr_flag = 0;
-static void esp_aes_complete_tee_isr(void *arg)
+#if AES_OP_USE_INTR
+static volatile uint32_t intr_flag = 0;
+static IRAM_ATTR void esp_aes_complete_tee_isr(void *arg)
 {
     aes_hal_interrupt_clear();
     intr_flag = 0;
@@ -98,7 +104,7 @@ static void esp_aes_isr_initialise(void)
 static void esp_aes_dma_wait_complete(bool use_intr, lldesc_t *output_desc)
 {
     if (use_intr) {
-#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+#if AES_OP_USE_INTR
         while (intr_flag);
 #endif
     }
@@ -289,7 +295,7 @@ static esp_err_t esp_aes_process_dma(esp_aes_context *ctx, const unsigned char *
     in_desc_head =  (block_bytes > 0) ? block_in_desc : &s_stream_in_desc;
     out_desc_head = (block_bytes > 0) ? block_out_desc : &s_stream_out_desc;
 
-#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+#if AES_OP_USE_INTR
     /* Only use interrupt for long AES operations */
     if (len > AES_DMA_INTR_TRIG_LEN) {
         use_intr = true;
