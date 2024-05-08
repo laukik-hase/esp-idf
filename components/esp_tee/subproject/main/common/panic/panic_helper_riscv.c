@@ -50,6 +50,14 @@ void panic_print_registers(const void *f, int core)
             }
         }
     }
+
+    tee_panic_print("MIE     : 0x%08x  ", RV_READ_CSR(mie));
+    tee_panic_print("UEPC    : 0x%08x  ", RV_READ_CSR(uepc));
+    tee_panic_print("USTATUS : 0x%08x  ", RV_READ_CSR(ustatus));
+    tee_panic_print("\nUTVEC   : 0x%08x  ", RV_READ_CSR(utvec));
+    tee_panic_print("UCAUSE  : 0x%08x  ", RV_READ_CSR(ucause));
+    tee_panic_print("UTVAL   : 0x%08x  ", RV_READ_CSR(utval));
+    tee_panic_print("UIE     : 0x%08x\n", RV_READ_CSR(uie));
 }
 
 void panic_print_exccause(const void *f, int core)
