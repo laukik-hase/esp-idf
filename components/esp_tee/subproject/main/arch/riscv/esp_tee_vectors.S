@@ -496,8 +496,8 @@ _tee_s_intr_handler:
 
     jal     esp_tee_global_interrupt_handler
 
-    # csrci   mstatus, MSTATUS_MIE
-    /* TBD: MIE cleared. Nested interrupts are disabled */
+    csrci   mstatus, MSTATUS_MIE
+    /* MIE cleared. Nested interrupts are disabled */
 
     /* restore the interrupt threshold level */
     li      t0, PLIC_MXINT_THRESH_REG /*INTERRUPT_CORE0_CPU_INT_THRESH_REG*/

@@ -12,6 +12,8 @@
 #include "hal/apm_hal.h"
 #include "esp_tee.h"
 
+#include "esp_intr_alloc.h"
+
 #define _m2u_switch(arg0, arg1)           \
   ({                                                           \
     register uintptr_t ra asm("ra") = (uintptr_t)(arg0);       \
@@ -83,9 +85,10 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
      * to be investigated further
      */
 #ifdef SOC_CPU_HAS_FLEXIBLE_INTC
-    esprv_intc_int_set_priority(TEE_SECURE_INUM, 1);
+    /* TODO: Currently, we do not allow interrupts to be set up with a priority greater than 7, see intr_alloc.c */
+    esprv_intc_int_set_priority(TEE_SECURE_INUM, 7);
     esprv_intc_int_set_type(TEE_SECURE_INUM, ESP_CPU_INTR_TYPE_LEVEL);
-    esprv_intc_int_set_threshold(1);
+    esprv_intc_int_set_threshold(ESP_INTR_FLAG_LEVEL1);
 #endif
 
     RV_CLEAR_CSR(ustatus, USTATUS_UIE);
