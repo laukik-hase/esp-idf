@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2015-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2015-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -21,13 +21,20 @@ DRAM_ATTR static const spi_flash_host_driver_t esp_flash_default_host = ESP_FLAS
 
 #if SOC_MEMSPI_IS_INDEPENDENT
 extern void spi_flash_hal_gpspi_poll_cmd_done(spi_flash_host_inst_t *host);
-extern esp_err_t spi_flash_hal_gpspi_device_config(spi_flash_host_inst_t *host);
+esp_err_t spi_flash_hal_gpspi_device_config(spi_flash_host_inst_t *host)
+{
+    return ESP_OK;
+}
 esp_err_t spi_flash_hal_gpspi_configure_host_io_mode(
     spi_flash_host_inst_t *host,
     uint32_t command,
     uint32_t addr_bitlen,
     int dummy_cyclelen_base,
-    esp_flash_io_mode_t io_mode);
+    esp_flash_io_mode_t io_mode)
+{
+    return ESP_OK;
+}
+
 extern esp_err_t spi_flash_hal_gpspi_common_command(spi_flash_host_inst_t *host, spi_flash_trans_t *trans);
 extern esp_err_t spi_flash_hal_gpspi_read(spi_flash_host_inst_t *host, void *buffer, uint32_t address, uint32_t read_len);
 extern uint32_t spi_flash_hal_gpspi_check_status(spi_flash_host_inst_t *host);

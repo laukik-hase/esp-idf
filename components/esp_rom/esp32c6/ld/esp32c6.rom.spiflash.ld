@@ -140,7 +140,6 @@ memspi_host_write_data_slicer = 0x4000032c;
 /* Functions */
 spi_flash_hal_poll_cmd_done = 0x40000330;
 spi_flash_hal_device_config = 0x40000334;
-spi_flash_hal_configure_host_io_mode = 0x40000338;
 spi_flash_hal_common_command = 0x4000033c;
 spi_flash_hal_read = 0x40000340;
 spi_flash_hal_erase_chip = 0x40000344;
