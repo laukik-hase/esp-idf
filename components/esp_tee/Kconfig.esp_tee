@@ -14,6 +14,11 @@ config SECURE_TEE_DEBUG_MODE
     help
         This configuration enables the logging from the TEE module.
 
+config SECURE_TEE_TEST_MODE
+    bool "TEE: Enable Test Mode"
+    depends on SECURE_ENABLE_TEE
+    help
+        This configuration sets up the TEE framework as required for executing the test suite.
 
 choice SECURE_TEE_LOG_LEVEL
     bool "Log verbosity"
