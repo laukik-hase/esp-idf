@@ -62,6 +62,7 @@ typedef void (*secure_service_t)(void);
 extern const secure_service_t tee_secure_service_table[];
 
 #if CONFIG_IDF_TARGET_ESP32C6
+extern uint32_t _esp_tee_flash_reg_start;
 
 /* TODO: Move to a dedicated header */
 extern void esp_tee_intc_int_global_enable(void);
@@ -357,14 +358,24 @@ void _ss_esprv_intc_int_edge_ack(int intr_num)
 }
 
 /* MMU APIs */
+/*TODO: Make Flash vaddr and paddr configurable. */
 void _ss_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vaddr,
                                    uint32_t paddr, uint32_t len, uint32_t *out_len)
 {
+    if(((vaddr >= (uint32_t)&_esp_tee_flash_reg_start) && (vaddr <= (uint32_t)&_esp_tee_flash_reg_start+0x400000)) ||
+       ((paddr >= 0x10000) && (paddr<=0x40000))
+      ) {
+        return;
+    }
     mmu_hal_map_region(mmu_id, mem_type, vaddr, paddr, len, out_len);
 }
 
 void _ss_mmu_hal_unmap_region(uint32_t mmu_id, uint32_t vaddr, uint32_t len)
 {
+    if(((vaddr >= (uint32_t)&_esp_tee_flash_reg_start) && (vaddr <= (uint32_t)&_esp_tee_flash_reg_start+0x400000))
+      ) {
+        return;
+    }
     mmu_hal_unmap_region(mmu_id, vaddr, len);
 }
 
@@ -386,11 +397,17 @@ esp_err_t _ss_spi_flash_hal_device_config(spi_flash_host_inst_t *host)
 
 esp_err_t _ss_spi_flash_hal_read(spi_flash_host_inst_t *host, void *buffer, uint32_t address, uint32_t read_len)
 {
+    if((address >= 0x10000) && (address <= 0x40000)) {
+        return ESP_FAIL;
+    }
     return spi_flash_hal_read(host, buffer, address, read_len);
 }
 
 void _ss_spi_flash_hal_program_page(spi_flash_host_inst_t *host, const void *buffer, uint32_t address, uint32_t length)
 {
+    if((address >= 0x10000) && (address <= 0x40000)) {
+        return;
+    }
     spi_flash_hal_program_page(host, buffer, address, length);
 }
 
@@ -401,11 +418,17 @@ esp_err_t _ss_spi_flash_hal_common_command(spi_flash_host_inst_t *host, spi_flas
 
 void _ss_spi_flash_hal_erase_sector(spi_flash_host_inst_t *host, uint32_t start_address)
 {
+    if((start_address >= 0x10000) && (start_address <= 0x40000)) {
+        return;
+    }
     spi_flash_hal_erase_sector(host, start_address);
 }
 
 void _ss_spi_flash_hal_erase_block(spi_flash_host_inst_t *host, uint32_t start_address)
 {
+    if((start_address >= 0x10000) && (start_address <= 0x40000)) {
+        return;
+    }
     spi_flash_hal_erase_block(host, start_address);
 }
 

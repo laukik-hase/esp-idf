@@ -127,6 +127,7 @@ SECTIONS
 
   .flash.rodata :
   {
+    _esp_tee_flash_reg_start   = ORIGIN(flash_text_seg);
     _tee_xip_data_start = ABSOLUTE(.);
     *(.rodata_desc .rodata_desc.*)                /* Should be the first. TEE App version info. DO NOT PUT ANYTHING BEFORE IT! */
     *(.rodata .rodata.*)
@@ -159,6 +160,7 @@ SECTIONS
     *libtest_sec_srv.a:*(.literal .text .literal.* .text.*)
     _tee_xip_text_end = ABSOLUTE(.);
     _tee_xip_end = ABSOLUTE(.);
+    _esp_tee_flash_reg_end   = LENGTH(flash_text_seg);
    } > flash_text_seg
 
   .iram.tee.text :
