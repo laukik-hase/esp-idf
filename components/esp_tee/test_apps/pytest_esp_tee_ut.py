@@ -45,7 +45,6 @@ def test_esp_tee(dut: IdfDut) -> None:
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
-@pytest.mark.xfail('config.getvalue("target") == "esp32c6"', reason='The mbedtls AES performance fails intermittently')
 def test_esp_tee_crypto_aes(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='aes')
     dut.run_all_single_board_cases(group='aes-gcm')
@@ -57,6 +56,21 @@ def test_esp_tee_crypto_sha(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='mbedtls')
     dut.run_all_single_board_cases(group='hw_crypto')
     dut.run_all_single_board_cases(group='hmac')
+
+
+# NOTE: Stress testing the AES performance test on ESP32-C6
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['default'], indirect=True)
+def test_esp_tee_aes_perf(dut: IdfDut) -> None:
+    # start test
+    for i in range(24):
+        if not i:
+            dut.expect_exact('Press ENTER to see the list of tests')
+        else:
+            dut.expect_exact("Enter next test, or 'enter' to see menu")
+        dut.write('"mbedtls AES performance"')
+        dut.expect_unity_test_output(timeout=60)
 
 
 @pytest.mark.esp32s3

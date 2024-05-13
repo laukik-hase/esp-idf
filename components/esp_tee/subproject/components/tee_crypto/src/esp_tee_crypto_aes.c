@@ -31,12 +31,11 @@
 #include "esp_tee_aes.h"
 #include "esp_tee_crypto_shared_gdma.h"
 
-// TODO: Temporarily disabling AES interrupt
-// #if CONFIG_MBEDTLS_AES_USE_INTERRUPT
-// #define AES_OP_USE_INTR    (1)
-// #else
+#if CONFIG_MBEDTLS_AES_USE_INTERRUPT
+#define AES_OP_USE_INTR    (1)
+#else
 #define AES_OP_USE_INTR    (0)
-// #endif
+#endif
 
 /* Max size of each chunk to process when output buffer is in unaligned external ram
  * must be a multiple of block size

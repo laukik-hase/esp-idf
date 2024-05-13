@@ -344,9 +344,6 @@ _rtn_from_ns_int:
     li      t0, MSTATUS_MPP
     csrs    mstatus, t0
 
-    /* MIE set - interrupts enabled */
-    csrsi   mstatus, MSTATUS_MIE
-
     /* Restore register context and resume the secure service */
     restore_mepc
     restore_general_regs
