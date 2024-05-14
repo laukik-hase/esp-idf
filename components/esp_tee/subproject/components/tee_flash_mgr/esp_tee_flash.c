@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -63,10 +63,10 @@ static __attribute__((unused)) const char *TAG = "esp_tee_flash";
 
 // Structure containing the valid flash address range for flash operations through TEE
 typedef struct {
-#ifdef CONFIG_IDF_TARGET_ESP32S3
-    uint32_t flash_pms_a1_start_paddr;
     uint32_t tee_active_start_paddr;
     uint32_t tee_active_end_paddr;
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+    uint32_t flash_pms_a1_start_paddr;
     uint32_t flash_pms_a1_end_paddr;
 #else
     uint32_t reserved;
@@ -169,6 +169,10 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
         permc_ll_flash_cache_get_split_line(PERMC_SPLIT_LINE_1, &tee_prot_ctx.flash_pms_a1_start_paddr, &flash_pms_a1_size);
         tee_prot_ctx.flash_pms_a1_end_paddr = tee_prot_ctx.flash_pms_a1_start_paddr + (flash_pms_a1_size * FLASH_BLOCK_SIZE);
 
+#else
+    // To-be-implemented for C6
+    tee_prot_ctx.reserved = UINT32_MAX;
+#endif
         /* TEE active partition boundaries */
         esp_partition_info_t tee_active_info = {};
         if (esp_tee_flash_find_partition(PART_TYPE_TEE, tee_boot_part, NULL, &tee_active_info) != 0) {
@@ -178,11 +182,8 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
 
         tee_prot_ctx.tee_active_start_paddr = tee_active_info.pos.offset;
         tee_prot_ctx.tee_active_end_paddr = tee_active_info.pos.offset + tee_active_info.pos.size;
-#else
-    // To-be-implemented for C6
-    tee_prot_ctx.reserved = UINT32_MAX;
-#endif
-        is_first_call = false;
+
+	is_first_call = false;
     }
 
     return ESP_OK;
@@ -412,15 +413,21 @@ static int rom_spiflash_read_workaround(void)
 }
 #endif
 
-static bool tee_addr_in_allowed_range(size_t dest_addr)
+bool tee_addr_in_allowed_prange(size_t dest_addr)
 {
 #if CONFIG_IDF_TARGET_ESP32S3
     /* NOTE: Address lies in the flash PMS area 1 region but not in the active TEE partition */
     return ((dest_addr >= tee_prot_ctx.flash_pms_a1_start_paddr) && (dest_addr < tee_prot_ctx.flash_pms_a1_end_paddr)) &&
            ((dest_addr < tee_prot_ctx.tee_active_start_paddr) || dest_addr >= (tee_prot_ctx.tee_active_end_paddr));
 #else
-    return true;
+    return ((dest_addr >= tee_prot_ctx.tee_active_start_paddr) && (dest_addr <= tee_prot_ctx.tee_active_end_paddr));
 #endif
+}
+
+bool tee_addr_in_allowed_vrange(size_t dest_addr)
+{
+    return ((dest_addr >= CONFIG_SECURE_TEE_IROM_START) &&
+            (dest_addr <= (CONFIG_SECURE_TEE_IROM_START + CONFIG_SECURE_TEE_IROM_SIZE)));
 }
 
 static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t size)
@@ -477,7 +484,7 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
         return -1;
     }
 
-    if (!tee_addr_in_allowed_range(dest_addr)) {
+    if (!tee_addr_in_allowed_prange(dest_addr)) {
         ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
         return -1;
     }
@@ -507,7 +514,7 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size)
         return -1;
     }
 
-    if (!tee_addr_in_allowed_range(start_addr)) {
+    if (!tee_addr_in_allowed_prange(start_addr)) {
         ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
         return -1;
     }
