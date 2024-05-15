@@ -72,7 +72,7 @@ SUBTYPES = {
         'spiffs': 0x82,
         'littlefs': 0x83,
         'tee_ota': 0x90,
-        'tee_sec_enc': 0x91,
+        'tee_sec_stg': 0x91,
     },
     TEE_TYPE: {
         'tee_0': 0x00,

@@ -1,8 +1,8 @@
 # ESP-IDF Partition Table
 # Name,         Type,  SubType,     Offset, Size, Flags
 tee,            tee,   tee_0,       , 128K,
-# secure_enclave partition contains encrypted private keys
-secure_enclave, data,  tee_sec_enc, , 64K,
+# secure_storage partition contains encrypted private keys
+secure_storage, data,  tee_sec_stg, , 64K,
 nvs,            data,  nvs,         , 24K,
 phy_init,       data,  phy,         , 4K,
 factory,        app,   factory,     , 1M,

@@ -435,8 +435,8 @@ static int get_tee_region_info(uint32_t *start_addr, uint32_t *size)
     if (ret == 0) {
         *start_addr = part_info.pos.offset;
 
-        // Searching PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE partition
-        ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL, &part_info);
+        // Searching PART_SUBTYPE_DATA_TEE_SEC_STORAGE partition
+        ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_SEC_STORAGE, NULL, &part_info);
 
         // Searching PART_SUBTYPE_DATA_TEE_OTA partition
         // Assuming TEE 1 and TEE OTA data are co-dependent, no further checks required

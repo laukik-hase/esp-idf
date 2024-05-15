@@ -4,10 +4,10 @@ set(srcs)
 set(priv_requires efuse mbedtls spi_flash)
 
 if(esp_tee_build)
-    list(APPEND srcs "secure_enclave.c")
+    list(APPEND srcs "tee_sec_storage.c")
     list(APPEND priv_requires tee_crypto tee_flash_mgr)
 else()
-    list(APPEND srcs "secure_enclave_wrapper.c")
+    list(APPEND srcs "tee_sec_storage_wrapper.c")
 endif()
 
 idf_component_register(SRCS ${srcs}

@@ -82,7 +82,7 @@ Secure Memory
 
     - **Flash**
 
-      A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code XIP execution, secure enclave, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
+      A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code XIP execution, secure storage, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
 
     .. figure:: ../../_static/esp_tee/esp_tee_flash.png
         :align: center
@@ -157,7 +157,7 @@ TEE Firmware composed of following components:
 
 .. _Custom Secure Service:
 
- - **Custom Secure Service**: These are the optional secure services which are added as part of some configurable TEE value added features, e.g., Secure Enclave, Secure OTA.
+ - **Custom Secure Service**: These are the optional secure services which are added as part of some configurable TEE value added features, e.g., Secure Storage, Secure OTA.
 
 * **Cryptographic support**: TEE supports HAL and hardware specific implementations for all crypto and secure peripherals for all the supported SoCs as listed in `Secure Peripherals`_. HAL layer could be used by TEE firmware or Secure Service. Some of these HAL layer APIs are also exposed as :ref:`Basic Secure Service <IDF Secure Service>` to REE. TEE also supports mbed TLS cryptographic operations. If enable, all the cryptographic operation initiated by mbed TLS library will invoke TEE secure service.
 
@@ -292,14 +292,14 @@ How To Enable TEE In IDF
 TEE: Secure Services
 ====================
 
-Secure Enclave
+Secure Storage
 --------------
 
-- The TEE Secure Enclave service offers a persistent storage for securely holding sensitive data, such as cryptographic keys, cloud credentials or any other general-purpose information. It utilizes a dedicated flash partition of type ``data`` and subtype ``tee_sec_enc``. The confidentiality and integrity of the data is ensured by the TEE.
-- For enhanced security, data stored in the secure enclave could be encrypted using a device-specific encryption key with AES-256-GCM algorithm. Additionally, secure enclave provides the interface to securely sign messages in the TEE using the key material present in the secure enclave.
-- Each data object within the TEE secure enclave is encapsulated in a structured format, comprising the metadata and actual data. Metadata is represented by the :cpp:type:`sec_enc_metadata_t` structure, which contains details related to the data stored in a specific slot of the enclave. These details include information such as the owner, slot ID, data length, encryption parameters, etc.
+- The TEE Secure Storage service offers a persistent storage for securely holding sensitive data, such as cryptographic keys, cloud credentials or any other general-purpose information. It utilizes a dedicated flash partition of type ``data`` and subtype ``tee_sec_stg``. The confidentiality and integrity of the data is ensured by the TEE.
+- For enhanced security, data stored in the secure storage could be encrypted using a device-specific encryption key with AES-256-GCM algorithm. Additionally, secure storage provides the interface to securely sign messages in the TEE using the key material present in the secure storage.
+- Each data object within the TEE secure storage is encapsulated in a structured format, comprising the metadata and actual data. Metadata is represented by the :cpp:type:`sec_stg_metadata_t` structure, which contains details related to the data stored in a specific slot of the storage. These details include information such as the owner, slot ID, data length, encryption parameters, etc.
 
-Secure Enclave: Metadata format
+Secure Storage: Metadata format
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: c
@@ -320,11 +320,11 @@ Secure Enclave: Metadata format
       uint8_t tag[TAG_LEN];
       /* Data length */
       uint16_t data_len;
-    } sec_enc_metadata_t;
+    } sec_stg_metadata_t;
 
 .. note::
 
-  - Currently, the TEE secure enclave only supports the storage of ``ecdsa_secp256r1`` curve key-pairs (structure given below) and the ``ecdsa_secp256r1_sha256`` signing algorithm. Support for other key material and general-purpose data would be added in the future.
+  - Currently, the TEE secure storage only supports the storage of ``ecdsa_secp256r1`` curve key-pairs (structure given below) and the ``ecdsa_secp256r1_sha256`` signing algorithm. Support for other key material and general-purpose data would be added in the future.
 
   .. code-block:: c
 
@@ -598,7 +598,7 @@ The table below describes the code examples available in the directory :example:
      - Description
    * - :example:`tee_basic <security/tee/tee_basic>`
      - Perform data encryption and decryption within a secure environment using the AES-256-CBC algorithm
-   * - :example:`tee_secure_enclave <security/tee/tee_secure_enclave>`
+   * - :example:`tee_secure_storage <security/tee/tee_secure_storage>`
      - Generate ECDSA key pairs in a secure storage and use them for signing messages
    * -  :example:`tee_secure_ota <security/tee/tee_secure_ota>`
      - Demonstrate the Over-the-Air update process for the TEE image
@@ -638,10 +638,10 @@ Limitations
 API Reference
 =============
 
-Secure Enclave
+Secure Storage
 --------------
 
-.. include-build-file:: inc/esp_secure_enclave.inc
+.. include-build-file:: inc/esp_tee_sec_storage.inc
 
 .. only:: esp32s3
 

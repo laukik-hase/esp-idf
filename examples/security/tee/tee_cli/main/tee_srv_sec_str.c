@@ -18,7 +18,7 @@
 #include "mbedtls/ecdsa.h"
 #include "mbedtls/sha256.h"
 
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 #include "example_tee_srv.h"
 
 #define SHA256_DIGEST_SZ         (32)
@@ -76,7 +76,7 @@ static esp_err_t hexbuf_to_hexstr(const void *hexbuf, size_t hexbuf_sz, char *he
     return ESP_OK;
 }
 
-static esp_err_t verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_enc_pubkey_t *pubkey, const esp_tee_sec_enc_sign_t *sign)
+static esp_err_t verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_storage_pubkey_t *pubkey, const esp_tee_sec_storage_sign_t *sign)
 {
     if (pubkey == NULL || digest == NULL || sign == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -220,16 +220,16 @@ static int tee_sec_stg_sign_verify(int argc, char **argv)
     esp_err_t err = ESP_FAIL;
     uint16_t slot_id = (uint16_t)tee_sec_stg_args.slot_id->ival[0];
 
-    esp_secure_enclave_init();
+    esp_tee_sec_storage_init();
 
-    int ret = esp_secure_enclave_gen_key(slot_id);
+    int ret = esp_tee_sec_storage_gen_key(slot_id);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to generate keypair!");
         goto exit;
     }
 
-    esp_tee_sec_enc_sign_t sign = {};
-    ret = esp_secure_enclave_get_signature(slot_id, digest, sizeof(digest), &sign);
+    esp_tee_sec_storage_sign_t sign = {};
+    ret = esp_tee_sec_storage_get_signature(slot_id, digest, sizeof(digest), &sign);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to generate signature!");
         goto exit;
@@ -246,8 +246,8 @@ static int tee_sec_stg_sign_verify(int argc, char **argv)
     ESP_LOGI(TAG, "Generated signature -\n%s", sign_hexstr);
     free(sign_hexstr);
 
-    esp_tee_sec_enc_pubkey_t pubkey = {};
-    ret = esp_secure_enclave_get_pubkey(slot_id, &pubkey);
+    esp_tee_sec_storage_pubkey_t pubkey = {};
+    ret = esp_tee_sec_storage_get_pubkey(slot_id, &pubkey);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to fetch public-key!");
         goto exit;

@@ -12,7 +12,7 @@
       - Digest (SHA256)
   - Public key corresponding to the private key used for signing (in compressed format)
   - Signature (`r` and `s` components)
-- The token is signed using the ECDSA key stored in the designated slot ID of the TEE's Secure Enclave. Subsequently, the resulting token is handed back to the REE in the output buffer specified in the secure service call.
+- The token is signed using the ECDSA key stored in the designated slot ID of the TEE's Secure Storage. Subsequently, the resulting token is handed back to the REE in the output buffer specified in the secure service call.
 
 <details>
   <summary><b>Attestation: Sample Token</b></summary>
@@ -108,7 +108,7 @@ Before the project configuration and build, be sure to set the correct chip targ
 
 Open the project configuration menu (`idf.py menuconfig`).
 
-- Configure the secure enclave slot ID for generating/fetching the ECDSA keypair for attestation token signing at `(Top) → Security features → TEE: Secure Enclave slot ID for EAT signing`.
+- Configure the secure storage slot ID for generating/fetching the ECDSA keypair for attestation token signing at `(Top) → Security features → TEE: Secure Storage slot ID for EAT signing`.
 
 ### Build and Flash
 

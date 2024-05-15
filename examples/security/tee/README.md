@@ -20,10 +20,10 @@ A Trusted Execution Environment (TEE) serves as a isolated processing environmen
 - In this example, the REE raises a request for AES operation in TEE through the secure service call interface. The TEE performs encrypts/decrypts the given buffer with the AES-256-CBC mode using the key protected by TEE.
 - The result of the AES operation is returned in the output buffer provided in the secure service call by the REE. It also demonstrates how to create and add a custom service call to the ESP-TEE framework.
 
-### `tee_secure_enclave`
+### `tee_secure_storage`
 
-- This example demonstrates the ESP-TEE framework's Secure Enclave - following is the workflow:
-    - Create and securely store a ECDSA `secp256r1` keypair in a protected memory space i.e. the secure enclave partition
+- This example demonstrates the ESP-TEE framework's Secure Storage - following is the workflow:
+    - Create and securely store a ECDSA `secp256r1` keypair in a protected memory space i.e. the secure storage partition
     - Sign a given message in the TEE using the ECDSA keypair stored in the given slot ID
     - Retrieve the ECDSA public key associated with the private key for the given slot ID
     - Verify the generated signature in the REE
@@ -35,4 +35,4 @@ This example illustrates a secure Over-The-Air (OTA) update for the TEE app with
 ### `tee_attestation`
 
 - In this example, the REE initiates a request to generate an entity attestation token in the TEE through the secure service call interface. The TEE creates the token, including information like image and ESP-IDF versions, along with SHA256 digests of the bootloader, active TEE, and app images.
-- The token is signed using the ECDSA key stored in the designated slot ID of the TEE's Secure Enclave. Subsequently, the resulting token is handed back to the REE within the output buffer specified in the secure service call.
+- The token is signed using the ECDSA key stored in the designated slot ID of the TEE's Secure Storage. Subsequently, the resulting token is handed back to the REE within the output buffer specified in the secure service call.

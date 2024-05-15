@@ -1,2 +1,2 @@
 INPUT += \
-         $(PROJECT_PATH)/components/esp_tee/subproject/components/secure_enclave/include/esp_secure_enclave.h \
+         $(PROJECT_PATH)/components/esp_tee/subproject/components/tee_sec_storage/include/esp_tee_sec_storage.h \

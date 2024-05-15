@@ -20,7 +20,7 @@ list(APPEND EXTRA_COMPONENT_DIRS ${CUSTOM_SECURE_SERVICE_COMPONENT_DIR})
 set(ESP_TEE_BUILD 1)
 
 # TEE-specific components
-list(APPEND COMPONENTS tee_crypto tee_flash_mgr tee_hal tee_heap tee_ota_ops secure_enclave attestation)
+list(APPEND COMPONENTS tee_crypto tee_flash_mgr tee_hal tee_heap tee_ota_ops tee_sec_storage attestation)
 
 # Include sdkconfig.h derived from the parent build.
 include_directories(${CONFIG_DIR})

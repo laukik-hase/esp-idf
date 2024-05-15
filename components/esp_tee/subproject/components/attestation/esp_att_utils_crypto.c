@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -12,7 +12,7 @@
 
 #if ESP_TEE_BUILD
 #include "bootloader_sha.h"
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 #endif
 
 #include "esp_random.h"
@@ -43,18 +43,18 @@ static esp_err_t gen_ecdsa_keypair_secp256r1(esp_att_ecdsa_keypair_t *keypair)
     memset(keypair, 0x00, sizeof(esp_att_ecdsa_keypair_t));
 
     uint16_t slot_id = ESP_ATT_TK_KEY_ID;
-    esp_tee_sec_enc_pubkey_t pubkey = {0};
+    esp_tee_sec_storage_pubkey_t pubkey = {0};
 
-    esp_secure_enclave_init();
+    esp_tee_sec_storage_init();
 
-    if (esp_secure_enclave_is_slot_empty(slot_id) == 0) {
-        ret = esp_secure_enclave_gen_key(slot_id);
+    if (esp_tee_sec_storage_is_slot_empty(slot_id) == 0) {
+        ret = esp_tee_sec_storage_gen_key(slot_id);
         if (ret != 0) {
             goto exit;
         }
     }
 
-    ret = esp_secure_enclave_get_pubkey(slot_id, &pubkey);
+    ret = esp_tee_sec_storage_get_pubkey(slot_id, &pubkey);
     if (ret != 0) {
         goto exit;
     }
@@ -78,8 +78,8 @@ static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair
         return ESP_ERR_INVALID_SIZE;
     }
 
-    esp_tee_sec_enc_sign_t sign = {};
-    int ret = esp_secure_enclave_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, &sign);
+    esp_tee_sec_storage_sign_t sign = {};
+    int ret = esp_tee_sec_storage_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, &sign);
     if (ret != 0) {
         return ESP_FAIL;
     }

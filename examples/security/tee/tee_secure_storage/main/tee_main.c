@@ -1,7 +1,7 @@
 /*
- * TEE Secure Enclave example
+ * TEE Secure Storage example
  *
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Unlicense OR CC0-1.0
  */
@@ -20,18 +20,18 @@
 #include "mbedtls/sha256.h"
 
 #include "esp_tee.h"
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 #include "secure_service_num.h"
 
 #define SHA256_DIGEST_SZ         (32)
 #define ECDSA_SECP256R1_KEY_LEN  (32)
-#define KEY_SLOT_ID              (CONFIG_EXAMPLE_TEE_SEC_ENC_SLOT_ID)
+#define KEY_SLOT_ID              (CONFIG_EXAMPLE_TEE_SEC_STG_SLOT_ID)
 
 static const char *message = "Lorem ipsum dolor sit amet, consectetur adipiscing elit.";
 
 static const char *TAG = "example";
 
-static esp_err_t verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_enc_pubkey_t *pubkey, const esp_tee_sec_enc_sign_t *sign)
+static esp_err_t verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_storage_pubkey_t *pubkey, const esp_tee_sec_storage_sign_t *sign)
 {
     if (pubkey == NULL || digest == NULL || sign == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -97,7 +97,7 @@ exit:
     return err;
 }
 
-static void example_tee_sec_enc_sign_verify(void *pvParameter)
+static void example_tee_sec_stg_sign_verify(void *pvParameter)
 {
     char *msg = (char *)pvParameter;
     ESP_LOGI(TAG, "Message-to-be-signed: %s", msg);
@@ -109,16 +109,16 @@ static void example_tee_sec_enc_sign_verify(void *pvParameter)
         goto exit;
     }
 
-    esp_secure_enclave_init();
+    esp_tee_sec_storage_init();
 
-    ret = esp_secure_enclave_gen_key(KEY_SLOT_ID);
+    ret = esp_tee_sec_storage_gen_key(KEY_SLOT_ID);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to generate keypair!");
         goto exit;
     }
 
-    esp_tee_sec_enc_sign_t sign = {};
-    ret = esp_secure_enclave_get_signature(KEY_SLOT_ID, msg_digest, sizeof(msg_digest), &sign);
+    esp_tee_sec_storage_sign_t sign = {};
+    ret = esp_tee_sec_storage_get_signature(KEY_SLOT_ID, msg_digest, sizeof(msg_digest), &sign);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to generate signature!");
         goto exit;
@@ -127,8 +127,8 @@ static void example_tee_sec_enc_sign_verify(void *pvParameter)
     ESP_LOGI(TAG, "Generated signature -");
     ESP_LOG_BUFFER_HEX(TAG, &sign, sizeof(sign));
 
-    esp_tee_sec_enc_pubkey_t pubkey = {};
-    ret = esp_secure_enclave_get_pubkey(KEY_SLOT_ID, &pubkey);
+    esp_tee_sec_storage_pubkey_t pubkey = {};
+    ret = esp_tee_sec_storage_get_pubkey(KEY_SLOT_ID, &pubkey);
     if (ret != 0) {
         ESP_LOGE(TAG, "Failed to fetch public-key!");
         goto exit;
@@ -148,7 +148,7 @@ exit:
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "TEE Secure Enclave");
+    ESP_LOGI(TAG, "TEE Secure Storage");
 
-    xTaskCreate(example_tee_sec_enc_sign_verify, "tee_sec_enc_sign_verify", 4096, (void *)message, 5, NULL);
+    xTaskCreate(example_tee_sec_stg_sign_verify, "tee_sec_stg_sign_verify", 4096, (void *)message, 5, NULL);
 }

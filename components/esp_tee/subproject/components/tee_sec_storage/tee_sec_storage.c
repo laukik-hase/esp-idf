@@ -22,7 +22,7 @@
 
 #include "esp_tee_random.h"
 #include "esp_tee_flash.h"
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 
 #include "secure_service_num.h"
 #include "esp_rom_sys.h"
@@ -48,7 +48,7 @@ typedef struct {
     uint8_t iv[IV_LEN];
     uint8_t tag[TAG_LEN];
     uint16_t data_len;
-} __attribute__((aligned(4))) __attribute__((__packed__)) sec_enc_metadata_t;
+} __attribute__((aligned(4))) __attribute__((__packed__)) sec_stg_metadata_t;
 
 typedef struct {
     uint32_t curve;
@@ -56,7 +56,7 @@ typedef struct {
     uint8_t pub_key[2 * MAX_ECDSA_SUPPORTED_KEY_LEN];
 } __attribute__((aligned(4))) __attribute__((__packed__)) sec_enc_key_t;
 
-_Static_assert(sizeof(sec_enc_metadata_t) == 36, "Incorrect sec_enc_metadata_t size");
+_Static_assert(sizeof(sec_stg_metadata_t) == 36, "Incorrect sec_stg_metadata_t size");
 _Static_assert(sizeof(sec_enc_key_t) == 100, "Incorrect sec_enc_key_t size");
 
 // Need this buffer to read the flash data and then modify and write it back
@@ -67,10 +67,10 @@ static uint8_t tmp_buf[SECURE_ENCLAVE_SIZE];
 // AAD buffer
 static uint8_t aad_buf[AAD_BUF_LEN];
 
-// Partition for the secure enclave partition
+// Partition for the secure storage partition
 static esp_partition_pos_t part_pos;
 
-static const char *TAG = "secure_enclave";
+static const char *TAG = "secure_storage";
 
 extern int esp_fill_random(void *buf, size_t len);
 
@@ -117,7 +117,7 @@ static void manage_other_core_state(bool stall)
 #endif
 }
 
-static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
+static int _secure_storage_write(uint16_t slot_id, uint8_t *data, size_t len)
 {
     int ret = -1;
     uint8_t iv[IV_LEN];
@@ -149,14 +149,14 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
     ESP_LOG_BUFFER_HEX_LEVEL("TAG data", tag, sizeof(tag), ESP_LOG_DEBUG);
 
     // Currently keeping the owner ID as 0
-    sec_enc_metadata_t metadata;
+    sec_stg_metadata_t metadata;
     metadata.owner_id = 0;
     metadata.slot_id = slot_id;
     memcpy(metadata.iv, iv, IV_LEN);
     memcpy(metadata.tag, tag, TAG_LEN);
     metadata.data_len = len;
 
-    uint32_t slot_offset = (sizeof(sec_enc_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
 
     manage_other_core_state(true);
 
@@ -175,8 +175,8 @@ static int _secure_enclave_write(uint16_t slot_id, uint8_t *data, size_t len)
         goto exit;
     }
 
-    memcpy(&tmp_buf[slot_offset], &metadata, sizeof(sec_enc_metadata_t));
-    memcpy(&tmp_buf[slot_offset + sizeof(sec_enc_metadata_t)], out_data, len);
+    memcpy(&tmp_buf[slot_offset], &metadata, sizeof(sec_stg_metadata_t));
+    memcpy(&tmp_buf[slot_offset + sizeof(sec_stg_metadata_t)], out_data, len);
 
     ret = esp_tee_flash_erase_range(part_pos.offset, ALIGN_UP(SECURE_ENCLAVE_SIZE, FLASH_SECTOR_SIZE));
     ret |= esp_tee_flash_write(part_pos.offset, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE, false);
@@ -191,17 +191,17 @@ exit:
     return ret;
 }
 
-static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
+static int _secure_storage_read(uint16_t slot_id, uint8_t *data, size_t len)
 {
-    sec_enc_metadata_t metadata;
-    uint32_t slot_offset = (sizeof(sec_enc_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+    sec_stg_metadata_t metadata;
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
 
     uint8_t key[GCM_KEY_SIZE_BITS / 8];
     uint8_t flash_data[256] = {0};
 
     manage_other_core_state(true);
 
-    int ret = esp_tee_flash_read(part_pos.offset + slot_offset, (uint32_t *)&metadata, sizeof(sec_enc_metadata_t), false);
+    int ret = esp_tee_flash_read(part_pos.offset + slot_offset, (uint32_t *)&metadata, sizeof(sec_stg_metadata_t), false);
     if (ret != 0) {
         ESP_LOGE(TAG, "Error reading metadata: %d", ret);
         goto exit;
@@ -213,7 +213,7 @@ static int _secure_enclave_read(uint16_t slot_id, uint8_t *data, size_t len)
         goto exit;
     }
 
-    ret = esp_tee_flash_read(part_pos.offset + slot_offset + sizeof(sec_enc_metadata_t), (uint32_t *)flash_data, metadata.data_len, false);
+    ret = esp_tee_flash_read(part_pos.offset + slot_offset + sizeof(sec_stg_metadata_t), (uint32_t *)flash_data, metadata.data_len, false);
     if (ret != 0) {
         ESP_LOGE(TAG, "Error reading data: %d", ret);
         goto exit;
@@ -252,16 +252,16 @@ exit:
 
 /* ---------------------------------------------- Interface APIs ------------------------------------------------- */
 
-int esp_secure_enclave_init(void)
+int esp_tee_sec_storage_init(void)
 {
     /* Currently, no checks done here.
-     * Ideally we should check for "secure_enclave" partition in partition table and do some integrity check
+     * Ideally we should check for "secure_storage" partition in partition table and do some integrity check
      */
-   ESP_LOGI(TAG, "Initializing secure enclave...");
+   ESP_LOGI(TAG, "Initializing secure storage...");
    esp_partition_info_t part_info = {};
-   int ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL, &part_info);
+   int ret = esp_tee_flash_find_partition(PART_TYPE_DATA, PART_SUBTYPE_DATA_TEE_SEC_STORAGE, NULL, &part_info);
    if (ret != 0) {
-       ESP_LOGE(TAG, "No secure enclave partition found (%d)", ret);
+       ESP_LOGE(TAG, "No secure storage partition found (%d)", ret);
    } else {
        // Take backup of the partition for future usage
        part_pos = part_info.pos;
@@ -270,7 +270,7 @@ int esp_secure_enclave_init(void)
    return ret;
 }
 
-int esp_secure_enclave_gen_key(uint16_t slot_id)
+int esp_tee_sec_storage_gen_key(uint16_t slot_id)
 {
     if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
@@ -305,7 +305,7 @@ int esp_secure_enclave_gen_key(uint16_t slot_id)
 
     keyctx.curve = 0;
 
-    ret = _secure_enclave_write(slot_id, (uint8_t *)&keyctx, sizeof(keyctx));
+    ret = _secure_storage_write(slot_id, (uint8_t *)&keyctx, sizeof(keyctx));
     if (ret != 0) {
         goto exit;
     }
@@ -317,7 +317,7 @@ exit:
     return ret;
 }
 
-int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *out_sign)
+int esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_storage_sign_t *out_sign)
 {
     if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
@@ -329,7 +329,7 @@ int esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hle
     }
 
     sec_enc_key_t keyctx;
-    int ret = _secure_enclave_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_enc_key_t));
+    int ret = _secure_storage_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_enc_key_t));
     if (ret != 0) {
         ESP_LOGE(TAG, "Invalid key");
         return ret;
@@ -382,7 +382,7 @@ exit:
     return ret;
 }
 
-int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pubkey)
+int esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_t *pubkey)
 {
     int ret = -1;
     sec_enc_key_t keyctx;
@@ -392,7 +392,7 @@ int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pu
         return ret;
     }
 
-    ret = _secure_enclave_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_enc_key_t));
+    ret = _secure_storage_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_enc_key_t));
     if (ret != 0) {
         ESP_LOGE(TAG, "Invalid key");
         return ret;
@@ -404,26 +404,26 @@ int esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pu
     return ret;
 }
 
-int esp_secure_enclave_is_slot_empty(uint16_t slot_id)
+int esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
 {
     if (slot_id > MAX_SEC_ENC_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
 
-    sec_enc_metadata_t metadata, blank_metadata;
-    memset(&blank_metadata, 0xFF, sizeof(sec_enc_metadata_t));
+    sec_stg_metadata_t metadata, blank_metadata;
+    memset(&blank_metadata, 0xFF, sizeof(sec_stg_metadata_t));
 
-    uint32_t slot_offset = (sizeof(sec_enc_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
 
     manage_other_core_state(true);
 
-    int ret = esp_tee_flash_read(part_pos.offset + slot_offset, (uint32_t *)&metadata, sizeof(sec_enc_metadata_t), false);
+    int ret = esp_tee_flash_read(part_pos.offset + slot_offset, (uint32_t *)&metadata, sizeof(sec_stg_metadata_t), false);
     if (ret != 0) {
         goto exit;
     }
 
-    if (memcmp(&metadata, &blank_metadata, sizeof(sec_enc_metadata_t)) && metadata.slot_id == slot_id) {
+    if (memcmp(&metadata, &blank_metadata, sizeof(sec_stg_metadata_t)) && metadata.slot_id == slot_id) {
         ret = -1;
         goto exit;
     }

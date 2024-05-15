@@ -106,7 +106,7 @@ typedef enum {
     ESP_PARTITION_SUBTYPE_TEE_0 = ESP_PARTITION_SUBTYPE_TEE_MIN + 0,          //!< TEE partition 0
     ESP_PARTITION_SUBTYPE_TEE_1 = ESP_PARTITION_SUBTYPE_TEE_MIN + 1,          //!< TEE partition 1
     ESP_PARTITION_SUBTYPE_DATA_TEE_OTA = 0x90,                                //!< TEE selection partition
-    ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_ENCLAVE= 0x91,                         //!< TEE secure enclave partition
+    ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_STORAGE= 0x91,                         //!< TEE secure storage partition
 
 #if __has_include("extra_partition_subtypes.inc")
     #include "extra_partition_subtypes.inc"

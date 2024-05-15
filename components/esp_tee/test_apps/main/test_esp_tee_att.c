@@ -16,7 +16,7 @@
 #include "esp_tee_attestation.h"
 #include "secure_service_num.h"
 
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 
 #include "cJSON.h"
 #include "unity.h"
@@ -33,7 +33,7 @@
 
 static const char *TAG = "test_esp_tee_att";
 
-extern int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_enc_pubkey_t *pubkey, const esp_tee_sec_enc_sign_t *sign);
+extern int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_storage_pubkey_t *pubkey, const esp_tee_sec_storage_sign_t *sign);
 
 static uint8_t hexchar_to_byte(char hex)
 {
@@ -69,7 +69,7 @@ static void hexstr_to_bytes(const char *hex_str, uint8_t **hex_buf, size_t *buf_
     }
 }
 
-static int decompress_ecdsa_pubkey(const mbedtls_ecp_group *grp, const unsigned char *input, size_t ilen, esp_tee_sec_enc_pubkey_t *pubkey)
+static int decompress_ecdsa_pubkey(const mbedtls_ecp_group *grp, const unsigned char *input, size_t ilen, esp_tee_sec_storage_pubkey_t *pubkey)
 {
     int ret = -1;
     mbedtls_mpi r, x, n;
@@ -183,7 +183,7 @@ static void prehash_token_data(const char *token_json, uint8_t *digest, size_t l
     cJSON_Delete(root);
 }
 
-static void fetch_pubkey(const char *token_json, esp_tee_sec_enc_pubkey_t *pubkey_ctx)
+static void fetch_pubkey(const char *token_json, esp_tee_sec_storage_pubkey_t *pubkey_ctx)
 {
     TEST_ASSERT_NOT_NULL(token_json);
     TEST_ASSERT_NOT_NULL(pubkey_ctx);
@@ -215,7 +215,7 @@ static void fetch_pubkey(const char *token_json, esp_tee_sec_enc_pubkey_t *pubke
     cJSON_Delete(root);
 }
 
-static void fetch_signature(const char *token_json, esp_tee_sec_enc_sign_t *sign_ctx)
+static void fetch_signature(const char *token_json, esp_tee_sec_storage_sign_t *sign_ctx)
 {
     TEST_ASSERT_NOT_NULL(token_json);
     TEST_ASSERT_NOT_NULL(sign_ctx);
@@ -264,11 +264,11 @@ TEST_CASE("Test TEE Attestation - Generate and verify the EAT", "[attestation]")
     prehash_token_data((const char *)token_buf, digest, sizeof(digest));
 
     // Fetching and decompressing the public key
-    esp_tee_sec_enc_pubkey_t pubkey_ctx = {};
+    esp_tee_sec_storage_pubkey_t pubkey_ctx = {};
     fetch_pubkey((const char *)token_buf, &pubkey_ctx);
 
     // Fetching the signature components
-    esp_tee_sec_enc_sign_t sign_ctx = {};
+    esp_tee_sec_storage_sign_t sign_ctx = {};
     fetch_signature((const char *)token_buf, &sign_ctx);
 
     ESP_LOGI(TAG, "Verifying the generated EAT...");

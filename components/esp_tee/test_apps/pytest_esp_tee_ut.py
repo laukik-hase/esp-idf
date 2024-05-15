@@ -274,15 +274,15 @@ def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
     # erasing TEE otadata
     dut.serial.erase_partition('tee_otadata')
 
-# ---------------- TEE Secure Enclave tests ----------------
+# ---------------- TEE Secure Storage tests ----------------
 
 
 @pytest.mark.esp32s3
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
-def test_esp_tee_secure_enclave(dut: IdfDut) -> None:
-    dut.run_all_single_board_cases(group='secure_enclave')
+def test_esp_tee_secure_storage(dut: IdfDut) -> None:
+    dut.run_all_single_board_cases(group='secure_storage')
 
 
 # TODO: Flash PMS violations reset the CPU before printing the debug information
@@ -290,12 +290,12 @@ def test_esp_tee_secure_enclave(dut: IdfDut) -> None:
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
-def test_esp_tee_secure_enclave_exc(dut: IdfDut) -> None:
-    # Flash image and erase the secure_enclave partition
-    dut.serial.flash_with_empty_secure_enclave()
+def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
+    # Flash image and erase the secure_storage partition
+    dut.serial.flash_with_empty_secure_storage()
 
     dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[secure_enclave_neg]')
+    dut.write('[secure_storage_neg]')
     dut.expect(r'Non-secure exception occurred on Core ([01])')
 
 # ---------------- TEE Attestation tests ----------------
@@ -306,8 +306,8 @@ def test_esp_tee_secure_enclave_exc(dut: IdfDut) -> None:
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_attestation(dut: IdfDut) -> None:
-    # Flash image and erase the secure_enclave partition
-    dut.serial.flash_with_empty_secure_enclave()
+    # Flash image and erase the secure_storage partition
+    dut.serial.flash_with_empty_secure_storage()
 
     # start test
     dut.run_all_single_board_cases(group='attestation')

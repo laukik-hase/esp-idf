@@ -19,7 +19,7 @@ extern "C" {
  *   - Project and ESP-IDF version
  *   - Digest (SHA256)
  * - Public key corresponding to the private key used for signing (in compressed format)
- * - Signature generated using the ECDSA key stored in the configured slot of the TEE's Secure Enclave (`r` and `s` components)
+ * - Signature generated using the ECDSA key stored in the configured slot of the TEE's Secure Storage (`r` and `s` components)
  *
  * @param[in]   nonce           Attestation request identification
  * @param[in]   client_id       Relying Party identification

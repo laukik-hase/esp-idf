@@ -254,8 +254,8 @@ bool bootloader_utility_load_partition_table(bootloader_state_t *bs)
                 bs->tee_ota_info = partition->pos;
                 partition_usage = "TEE OTA data";
                 break;
-            case PART_SUBTYPE_DATA_TEE_SEC_ENCLAVE: /* TEE secure enclave */
-                partition_usage = "TEE Secure enclave";
+            case PART_SUBTYPE_DATA_TEE_SEC_STORAGE: /* TEE secure storage */
+                partition_usage = "TEE secure storage";
                 break;
 #endif
             default:

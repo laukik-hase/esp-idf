@@ -22,7 +22,7 @@
 #include "esp_tee_hmac.h"
 #include "esp_tee_random.h"
 #include "esp_tee_flash.h"
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 #include "esp_tee_ota_ops.h"
 #include "esp_attestation.h"
 
@@ -235,29 +235,29 @@ bool _ss_esp_flash_encryption_enabled(void)
     return enabled;
 }
 
-int _ss_esp_secure_enclave_init(void)
+int _ss_esp_tee_sec_storage_init(void)
 {
-    return esp_secure_enclave_init();
+    return esp_tee_sec_storage_init();
 }
 
-int _ss_esp_secure_enclave_gen_key(uint16_t slot_id)
+int _ss_esp_tee_sec_storage_gen_key(uint16_t slot_id)
 {
-    return esp_secure_enclave_gen_key(slot_id);
+    return esp_tee_sec_storage_gen_key(slot_id);
 }
 
-int _ss_esp_secure_enclave_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_enc_sign_t *out_sign)
+int _ss_esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_storage_sign_t *out_sign)
 {
-    return esp_secure_enclave_get_signature(slot_id, hash, hlen, out_sign);
+    return esp_tee_sec_storage_get_signature(slot_id, hash, hlen, out_sign);
 }
 
-int _ss_esp_secure_enclave_get_pubkey(uint16_t slot_id, esp_tee_sec_enc_pubkey_t *pubkey)
+int _ss_esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_t *pubkey)
 {
-    return esp_secure_enclave_get_pubkey(slot_id, pubkey);
+    return esp_tee_sec_storage_get_pubkey(slot_id, pubkey);
 }
 
-int _ss_esp_secure_enclave_is_slot_empty(uint16_t slot_id)
+int _ss_esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
 {
-    return esp_secure_enclave_is_slot_empty(slot_id);
+    return esp_tee_sec_storage_is_slot_empty(slot_id);
 }
 
 int _ss_esp_tee_ota_begin(void)

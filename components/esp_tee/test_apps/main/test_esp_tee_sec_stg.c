@@ -14,7 +14,7 @@
 #include "mbedtls/sha256.h"
 
 #include "esp_tee.h"
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 #include "secure_service_num.h"
 
 #include "esp_random.h"
@@ -28,9 +28,9 @@
 #define SHA256_DIGEST_SZ         (32)
 #define ECDSA_SECP256R1_KEY_LEN  (32)
 
-static const char *TAG = "test_esp_tee_sec_enc";
+static const char *TAG = "test_esp_tee_sec_storage";
 
-int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_enc_pubkey_t *pubkey, const esp_tee_sec_enc_sign_t *sign)
+int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee_sec_storage_pubkey_t *pubkey, const esp_tee_sec_storage_sign_t *sign)
 {
     TEST_ASSERT_NOT_NULL(pubkey);
     TEST_ASSERT_NOT_NULL(digest);
@@ -61,7 +61,7 @@ int verify_ecdsa_secp256r1_sign(const uint8_t *digest, size_t len, const esp_tee
     return 0;
 }
 
-TEST_CASE("Test TEE Secure Enclave - Sign and Verify with all key-slot IDs", "[secure_enclave]")
+TEST_CASE("Test TEE Secure Storage - Sign and Verify with all key-slot IDs", "[secure_storage]")
 {
     const size_t buf_sz = 16 * 1024 + 6;  // NOTE: Not an exact multiple of SHA block size
     unsigned char *message = heap_caps_malloc(buf_sz, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
@@ -73,47 +73,47 @@ TEST_CASE("Test TEE Secure Enclave - Sign and Verify with all key-slot IDs", "[s
     TEST_ASSERT_MBEDTLS_OK(mbedtls_sha256(message, buf_sz, msg_digest, false));
     free(message);
 
-    TEST_ASSERT_EQUAL(0, esp_secure_enclave_init());
+    TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_init());
 
     for (uint16_t slot_id = 0; slot_id <= MAX_SEC_ENC_SLOT_ID; slot_id++) {
         ESP_LOGI(TAG, "Slot ID: %u", slot_id);
-        TEST_ASSERT_EQUAL(0, esp_secure_enclave_gen_key(slot_id));
+        TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 
-        esp_tee_sec_enc_sign_t sign = {};
-        TEST_ASSERT_EQUAL(0, esp_secure_enclave_get_signature(slot_id, msg_digest, sizeof(msg_digest), &sign));
+        esp_tee_sec_storage_sign_t sign = {};
+        TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_get_signature(slot_id, msg_digest, sizeof(msg_digest), &sign));
 
-        esp_tee_sec_enc_pubkey_t pubkey = {};
-        TEST_ASSERT_EQUAL(0, esp_secure_enclave_get_pubkey(slot_id, &pubkey));
+        esp_tee_sec_storage_pubkey_t pubkey = {};
+        TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_get_pubkey(slot_id, &pubkey));
 
         ESP_LOGI(TAG, "Verifying generated signature...");
         TEST_ASSERT_EQUAL(0, verify_ecdsa_secp256r1_sign(msg_digest, sizeof(msg_digest), &pubkey, &sign));
     }
 }
 
-TEST_CASE("Test TEE Secure Enclave - Invalid key-slot IDs", "[secure_enclave]")
+TEST_CASE("Test TEE Secure Storage - Invalid key-slot IDs", "[secure_storage]")
 {
-    TEST_ASSERT_EQUAL(0, esp_secure_enclave_init());
+    TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_init());
 
     uint16_t slot_id = MAX_SEC_ENC_SLOT_ID + 1;
-    TEST_ASSERT_NOT_EQUAL(0, esp_secure_enclave_gen_key(slot_id));
+    TEST_ASSERT_NOT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 
     slot_id = MIN_SEC_ENC_SLOT_ID - 1;
-    TEST_ASSERT_NOT_EQUAL(0, esp_secure_enclave_gen_key(slot_id));
+    TEST_ASSERT_NOT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 }
 
 #if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)
-TEST_CASE("Test TEE Secure Enclave - Corruption from non-secure world", "[secure_enclave_neg]")
+TEST_CASE("Test TEE Secure Storage - Corruption from non-secure world", "[secure_storage_neg]")
 {
-    const esp_partition_t *tee_sec_enc = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_ENCLAVE, NULL);
-    TEST_ASSERT_NOT_NULL(tee_sec_enc);
+    const esp_partition_t *tee_sec_stg = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_STORAGE, NULL);
+    TEST_ASSERT_NOT_NULL(tee_sec_stg);
 
     uint8_t buf_w[128];
     memset(buf_w, 0xA5, sizeof(buf_w));
-    TEST_ESP_OK(esp_partition_write(tee_sec_enc, 0x00, buf_w, sizeof(buf_w)));
+    TEST_ESP_OK(esp_partition_write(tee_sec_stg, 0x00, buf_w, sizeof(buf_w)));
 
     uint8_t buf_r[128];
     memset(buf_r, 0x00, sizeof(buf_r));
-    TEST_ESP_OK(esp_partition_read(tee_sec_enc, 0x00, buf_r, sizeof(buf_r)));
+    TEST_ESP_OK(esp_partition_read(tee_sec_stg, 0x00, buf_r, sizeof(buf_r)));
     ESP_LOG_BUFFER_HEXDUMP(TAG, buf_r, sizeof(buf_r), ESP_LOG_INFO);
 
     TEST_FAIL_MESSAGE("Permission violation interrupt should have been generated");

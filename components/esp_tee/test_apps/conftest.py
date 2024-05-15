@@ -69,7 +69,7 @@ class TEESerial(IdfSerial):
         self.app.flash_files = prev_flash_files
 
     @EspSerial.use_esptool(hard_reset_after=False)
-    def flash_with_empty_secure_enclave(self) -> None:
+    def flash_with_empty_secure_storage(self) -> None:
         # Setting up the serial port
         self.esp_port = os.getenv('ESPPORT')
         if self.esp_port is None:
@@ -80,7 +80,7 @@ class TEESerial(IdfSerial):
         self.flash()
 
         # Erase the passive partition
-        self.erase_partition('secure_enclave')
+        self.erase_partition('secure_storage')
 
 
 @pytest.fixture(scope='module')

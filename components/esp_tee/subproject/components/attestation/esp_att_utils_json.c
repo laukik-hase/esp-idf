@@ -12,7 +12,7 @@
 
 #if ESP_TEE_BUILD
 #include "bootloader_sha.h"
-#include "esp_secure_enclave.h"
+#include "esp_tee_sec_storage.h"
 #endif
 
 #include "esp_random.h"

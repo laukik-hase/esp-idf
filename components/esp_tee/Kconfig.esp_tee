@@ -86,10 +86,10 @@ menu "TEE: Memory Configuration"
 endmenu
 
 config SECURE_TEE_ATT_KEY_SLOT_ID
-    int "TEE: Secure Enclave slot ID for EAT signing"
+    int "TEE: Secure Storage slot ID for EAT signing"
     default 0
     range 0 14
     help
-        This configuration sets the slot ID from the TEE secure enclave
+        This configuration sets the slot ID from the TEE secure storage
         storing the ECDSA keypair for executing sign/verify operations
         from the TEE side (E.g. Attestation)
