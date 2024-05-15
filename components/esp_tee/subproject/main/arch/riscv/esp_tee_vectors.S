@@ -450,23 +450,24 @@ _tee_s_intr_handler:
     csrr    s1, mcause
     csrr    s2, mstatus
 
-    /* Save the interrupt threshold level */
-    li      t0, PLIC_MXINT_THRESH_REG /*INTERRUPT_CORE0_CPU_INT_THRESH_REG*/
-    lw      s3, 0(t0)
+    /* TODO: [IDF-9972] Nested interrupts are not supported yet */
+    # /* Save the interrupt threshold level */
+    # li      t0, PLIC_MXINT_THRESH_REG /*INTERRUPT_CORE0_CPU_INT_THRESH_REG*/
+    # lw      s3, 0(t0)
 
-    /* Increase interrupt threshold level */
-    li      t2, 0x7fffffff
-    and     t1, s1, t2       /* t1 = mcause & mask */
-    slli    t1, t1, 2        /* t1 = mcause * 4 */
-    li      t2, PLIC_MXINT0_PRI_REG /*INTC_INT_PRIO_REG(0)*/
-    add     t1, t2, t1       /* t1 = INTC_INT_PRIO_REG + 4 * mcause */
-    lw      t2, 0(t1)        /* t2 = INTC_INT_PRIO_REG[mcause] */
-    addi    t2, t2, 1        /* t2 = t2 +1 */
-    sw      t2, 0(t0)        /* INTERRUPT_CORE0_CPU_INT_THRESH_REG = t2 */
-    fence
+    # /* Increase interrupt threshold level */
+    # li      t2, 0x7fffffff
+    # and     t1, s1, t2       /* t1 = mcause & mask */
+    # slli    t1, t1, 2        /* t1 = mcause * 4 */
+    # li      t2, PLIC_MXINT0_PRI_REG /*INTC_INT_PRIO_REG(0)*/
+    # add     t1, t2, t1       /* t1 = INTC_INT_PRIO_REG + 4 * mcause */
+    # lw      t2, 0(t1)        /* t2 = INTC_INT_PRIO_REG[mcause] */
+    # addi    t2, t2, 1        /* t2 = t2 +1 */
+    # sw      t2, 0(t0)        /* INTERRUPT_CORE0_CPU_INT_THRESH_REG = t2 */
+    # fence
 
-    csrsi   mstatus, MSTATUS_MIE
-    /* MIE set. Nested interrupts can now occur */
+    # csrsi   mstatus, MSTATUS_MIE
+    # /* MIE set. Nested interrupts can now occur */
 
     #ifdef CONFIG_PM_TRACE
     li      a0, 0       /* = ESP_PM_TRACE_IDLE */
@@ -493,13 +494,14 @@ _tee_s_intr_handler:
 
     jal     esp_tee_global_interrupt_handler
 
-    csrci   mstatus, MSTATUS_MIE
-    /* MIE cleared. Nested interrupts are disabled */
+    /* TODO: [IDF-9972] Nested interrupts are not supported yet */
+    # csrci   mstatus, MSTATUS_MIE
+    # /* MIE cleared. Nested interrupts are disabled */
 
-    /* restore the interrupt threshold level */
-    li      t0, PLIC_MXINT_THRESH_REG /*INTERRUPT_CORE0_CPU_INT_THRESH_REG*/
-    sw      s3, 0(t0)
-    fence
+    # /* restore the interrupt threshold level */
+    # li      t0, PLIC_MXINT_THRESH_REG /*INTERRUPT_CORE0_CPU_INT_THRESH_REG*/
+    # sw      s3, 0(t0)
+    # fence
 
     /* restore the rest of the registers */
     csrw    mcause, s1
