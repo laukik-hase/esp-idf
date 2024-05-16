@@ -30,11 +30,6 @@ class TEESerial(IdfSerial):
 
     @EspSerial.use_esptool(hard_reset_after=False)
     def flash_with_test_tee_img(self) -> None:
-        # Setting up the serial port
-        self.esp_port = os.getenv('ESPPORT')
-        if self.esp_port is None:
-            raise RuntimeError('ESPPORT not specified')
-
         # Backing up self.app.flash files original value
         prev_flash_files = self.app.flash_files
 
@@ -45,7 +40,7 @@ class TEESerial(IdfSerial):
         # Erase the passive partition
         self.erase_partition('ota_1')
 
-        target = ParttoolTarget(self.esp_port)
+        target = ParttoolTarget()
         ota_1 = PartitionType('app', 'ota_1')
         ota_1_info = target.get_partition_info(ota_1)
 
