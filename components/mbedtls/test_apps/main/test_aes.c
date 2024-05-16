@@ -836,8 +836,6 @@ TEST_CASE("mbedtls OFB, chained DMA descriptors", "[aes]")
     free(decryptedtext);
 }
 
-/* TODO: Test fails intermittently due to Watchdog timeout */
-#ifndef CONFIG_SECURE_ENABLE_TEE
 const uint8_t expected_cipher_ctr_end[] = {
     0x93, 0xca, 0xe0, 0x44, 0x96, 0x6d, 0xcb, 0xb2,
     0xcf, 0x8a, 0x8d, 0x73, 0x8c, 0x6b, 0xfa, 0x4d,
@@ -901,7 +899,6 @@ TEST_CASE("mbedtls AES internal mem alignment tests", "[aes]")
     uint32_t internal_dma_caps = MALLOC_CAP_DMA | MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL;
     aes_ctr_alignment_test(internal_dma_caps, internal_dma_caps);
 }
-#endif
 
 #ifdef CONFIG_SPIRAM_USE_MALLOC
 
@@ -1540,8 +1537,6 @@ static void __attribute__((unused)) aes_ctr_stream_test_task(void *pv)
     vTaskDelete(NULL);
 }
 
-/* TODO: Test fails intermittently */
-#ifndef CONFIG_SECURE_ENABLE_TEE
 #if CONFIG_ESP_SYSTEM_RTC_FAST_MEM_AS_HEAP_DEPCHECK
 
 TEST_CASE("mbedtls AES stack in RTC RAM", "[mbedtls]")
@@ -1564,7 +1559,6 @@ TEST_CASE("mbedtls AES stack in RTC RAM", "[mbedtls]")
 }
 
 #endif //CONFIG_ESP_SYSTEM_RTC_FAST_MEM_AS_HEAP_DEPCHECK
-#endif
 
 #if CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY && CONFIG_SPIRAM_USE_MALLOC
 
