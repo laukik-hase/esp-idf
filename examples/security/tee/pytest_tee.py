@@ -8,6 +8,7 @@ from pytest_embedded import Dut
 
 
 @pytest.mark.esp32s3
+@pytest.mark.generic
 def test_example_tee(dut: Dut) -> None:
     binary_file = os.path.join(dut.app.binary_path, 'tee_example.bin')
     bin_size = os.path.getsize(binary_file)
