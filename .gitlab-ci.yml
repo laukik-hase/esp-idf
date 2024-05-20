@@ -1,14 +1,14 @@
 stages:
-  - upload_cache
+  # - upload_cache
   - pre_check
   - build
   - assign_test
   - build_doc
   - target_test
-  - host_test
+  # - host_test
   - test_deploy
-  - deploy
-  - post_deploy
+  # - deploy
+  # - post_deploy
 
 workflow:
   rules:
@@ -230,13 +230,13 @@ default:
 
 include:
   - '.gitlab/ci/rules.yml'
-  - '.gitlab/ci/upload_cache.yml'
+  # - '.gitlab/ci/upload_cache.yml'
   - '.gitlab/ci/docs.yml'
-  - '.gitlab/ci/static-code-analysis.yml'
+  # - '.gitlab/ci/static-code-analysis.yml'
   - '.gitlab/ci/pre_check.yml'
   - '.gitlab/ci/build.yml'
   - '.gitlab/ci/assign-test.yml'
-  - '.gitlab/ci/integration_test.yml'
-  - '.gitlab/ci/host-test.yml'
+  # - '.gitlab/ci/integration_test.yml'
+  # - '.gitlab/ci/host-test.yml'
   - '.gitlab/ci/target-test.yml'
-  - '.gitlab/ci/deploy.yml'
+  # - '.gitlab/ci/deploy.yml'

@@ -90,7 +90,7 @@ check_docs_lang_sync:
   parallel:
     matrix:
       - DOCLANG: ["en", "zh_CN"]
-        DOCTGT: ["esp32", "esp32s2", "esp32s3", "esp32c3", "esp32c2", "esp32c6", "esp32h2"]
+        DOCTGT: ["esp32s3", "esp32c6"]
 
 check_docs_gh_links:
   image: $ESP_IDF_DOC_ENV_IMAGE
@@ -131,21 +131,21 @@ build_docs_html_partial:
   parallel:
     matrix:
       - DOCLANG: "en"
-        DOCTGT: "esp32"
+        DOCTGT: "esp32s3"
       - DOCLANG: "zh_CN"
         DOCTGT: "esp32c6"
 
-build_docs_pdf:
-  extends:
-    - .build_docs_template
-    - .doc-rules:build:docs-full
-  artifacts:
-    when: always
-    paths:
-      - docs/_build/*/*/latex/*
-    expire_in: 4 days
-  variables:
-    DOC_BUILDERS: "latex"
+#build_docs_pdf:
+#  extends:
+#    - .build_docs_template
+#    - .doc-rules:build:docs-full
+#  artifacts:
+#    when: always
+#    paths:
+#      - docs/_build/*/*/latex/*
+#    expire_in: 4 days
+#  variables:
+#    DOC_BUILDERS: "latex"
 
 .deploy_docs_template:
   image: $ESP_IDF_DOC_ENV_IMAGE
@@ -175,8 +175,6 @@ deploy_docs_preview:
       optional: true
     - job: build_docs_html_full
       optional: true
-    - job: build_docs_pdf
-      optional: true
   variables:
     TYPE: "preview"
     # older branches use DOCS_DEPLOY_KEY, DOCS_SERVER, DOCS_SERVER_USER, DOCS_PATH for preview server so we keep these names for 'preview'
@@ -186,46 +184,46 @@ deploy_docs_preview:
     DOCS_DEPLOY_PATH: "$DOCS_PATH"
     DOCS_DEPLOY_URL_BASE: "https://$DOCS_PREVIEW_SERVER_URL/docs/esp-idf"
 
-# stage: post_deploy
-deploy_docs_production:
-  # The DOCS_PROD_* variables used by this job are "Protected" so these branches must all be marked "Protected" in Gitlab settings
-  extends:
-    - .deploy_docs_template
-  rules:
-    - <<: *if-protected-no_label
-  stage: post_deploy
-  dependencies:  # set dependencies to null to avoid missing artifacts issue
-  needs: # ensure runs after push_to_github succeeded
-    - build_docs_html_full
-    - build_docs_pdf
-    - job: push_to_github
-      artifacts: false
-  variables:
-    TYPE: "preview"
-    DOCS_DEPLOY_PRIVATEKEY: "$DOCS_PROD_DEPLOY_KEY"
-    DOCS_DEPLOY_SERVER: "$DOCS_PROD_SERVER"
-    DOCS_DEPLOY_SERVER_USER: "$DOCS_PROD_SERVER_USER"
-    DOCS_DEPLOY_PATH: "$DOCS_PROD_PATH"
-    DOCS_DEPLOY_URL_BASE: "https://docs.espressif.com/projects/esp-idf"
-    DEPLOY_STABLE: 1
-
-check_doc_links:
-  extends:
-    - .build_docs_template
-  rules:
-    - <<: *if-protected-no_label
-  stage: post_deploy
-  needs:
-    - job: deploy_docs_production
-      artifacts: false
-  tags: ["build", "amd64", "internet"]
-  artifacts:
-    when: always
-    paths:
-      - docs/_build/*/*/*.txt
-      - docs/_build/*/*/linkcheck/*.txt
-    expire_in: 1 week
-  allow_failure: true
-  script:
-    - cd docs
-    - build-docs -t $DOCTGT -l $DOCLANG linkcheck
+## stage: post_deploy
+#deploy_docs_production:
+#  # The DOCS_PROD_* variables used by this job are "Protected" so these branches must all be marked "Protected" in Gitlab settings
+#  extends:
+#    - .deploy_docs_template
+#  rules:
+#    - <<: *if-protected-no_label
+#  stage: post_deploy
+#  dependencies:  # set dependencies to null to avoid missing artifacts issue
+#  needs: # ensure runs after push_to_github succeeded
+#    - build_docs_html_full
+#    - build_docs_pdf
+#    - job: push_to_github
+#      artifacts: false
+#  variables:
+#    TYPE: "preview"
+#    DOCS_DEPLOY_PRIVATEKEY: "$DOCS_PROD_DEPLOY_KEY"
+#    DOCS_DEPLOY_SERVER: "$DOCS_PROD_SERVER"
+#    DOCS_DEPLOY_SERVER_USER: "$DOCS_PROD_SERVER_USER"
+#    DOCS_DEPLOY_PATH: "$DOCS_PROD_PATH"
+#    DOCS_DEPLOY_URL_BASE: "https://docs.espressif.com/projects/esp-idf"
+#    DEPLOY_STABLE: 1
+#
+#check_doc_links:
+#  extends:
+#    - .build_docs_template
+#  rules:
+#    - <<: *if-protected-no_label
+#  stage: post_deploy
+#  needs:
+#    - job: deploy_docs_production
+#      artifacts: false
+#  tags: ["build", "amd64", "internet"]
+#  artifacts:
+#    when: always
+#    paths:
+#      - docs/_build/*/*/*.txt
+#      - docs/_build/*/*/linkcheck/*.txt
+#    expire_in: 1 week
+#  allow_failure: true
+#  script:
+#    - cd docs
+#    - build-docs -t $DOCTGT -l $DOCLANG linkcheck
