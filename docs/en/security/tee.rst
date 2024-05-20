@@ -1,6 +1,6 @@
-***************************************************
-Trusted Execution Environment (TEE) Getting Started
-***************************************************
+***********************************
+Trusted Execution Environment (TEE)
+***********************************
 
 {IDF_TARGET_SECURE_MODE:default="TEE mode", esp32s3="World0"}
 
@@ -10,10 +10,6 @@ Introduction
 Trusted Execution Environment (TEE) is a security framework designed to protect security sensitive information on a system from unauthorized access. It creates a parallel execution environment on the system using both Hardware and Software components. The parallel execution environment is known as the Trusted Execution Environment (TEE), while the rest of the system referred as Rich Execution Environment (REE). TEE is responsible for hosting and maintaining security-sensitive information and security services related to this information. The REE can access the functionality of security services through the TEE-provided interface without directly accessing the security-sensitive information.
 
 The ESP TEE framework is designed to run in parallel with FreeRTOS based IDF running as REE. Isolation between TEE and REE is rooted in hardware mechanisms provided by ESP SoC and implemented using software components.
-
-ESP TEE framework is supported on following ESP SoCs:
-
-- ESP32-S3
 
 
 Architecture
@@ -32,7 +28,6 @@ Architecture
 
     ESP TEE Architecture for {IDF_TARGET_NAME}
 
-
 After reset, chip will boot into {IDF_TARGET_SECURE_MODE}. As part of the regular boot sequence, second stage bootloader will fetch and load the TEE image from boot device and handover control to it. TEE image will perform all the secure configuration and perform the first switch to REE as part of the fetch and loading of the Application image. Application image will boot into REE.
 
     .. image:: ../../_static/esp_tee_boot_seq.PNG
@@ -41,7 +36,6 @@ After reset, chip will boot into {IDF_TARGET_SECURE_MODE}. As part of the regula
         :alt: ESP TEE Boot sequence for {IDF_TARGET_NAME}
 
     ESP TEE Boot sequence for {IDF_TARGET_NAME}
-
 
 TEE Components
 ==============
@@ -85,7 +79,6 @@ Secure Memory
         :alt: ESP TEE Memory Map for {IDF_TARGET_NAME}
 
     ESP TEE Memory Map for {IDF_TARGET_NAME}
-
 
     - **Flash**
 
@@ -156,11 +149,7 @@ TEE Firmware composed of following components:
 
  - **Custom Secure Service**: These are the optional secure services which are added as part of some configurable TEE value added features, e.g., Secure Enclave, Secure OTA. 
 
-* **Cryptographic support**: TEE supprots HAL and hardware specific implementations for all crypto and secure peripherals for all the supported SoCs as listed in `Secure Peripherals`_. HAL layer could be used by TEE firmware or Secure Service. Some of these HAL layer APIs are also exposed as :ref:`basic Secure Service <IDF Secure Service>` to REE. TEE also supports mbed TLS cryptographic operations. If enable, all the cryptographic operation initiated by mbed TLS library will invoke TEE secure service.
-
-* Logging mechanism based on the log level set.
-
-* Timer
+* **Cryptographic support**: TEE supprots HAL and hardware specific implementations for all crypto and secure peripherals for all the supported SoCs as listed in `Secure Peripherals`_. HAL layer could be used by TEE firmware or Secure Service. Some of these HAL layer APIs are also exposed as :ref:`Basic Secure Service <IDF Secure Service>` to REE. TEE also supports mbed TLS cryptographic operations. If enable, all the cryptographic operation initiated by mbed TLS library will invoke TEE secure service.
 
 -------------
 TEE Interface
@@ -177,12 +166,16 @@ There are two interface TEE provides to REE world:
 
     ESP TEE SS Call for {IDF_TARGET_NAME}
 
-
 API to call TA from REE application is defined as follows:
 
  ``uint32_t esp_tee_service_call(int argc, ...)``
 
-    API can except maximum ``ESP_TEE_MAX_INPUT_ARG`` number of arguments as described below:
+ API can except maximum ``ESP_TEE_MAX_INPUT_ARG`` number of arguments as described below:
+
+.. only:: esp32s3
+
+    .. note::
+       There is a safe variant of the ``uint32_t esp_tee_service_call(int argc, ...)`` also available as ``uint32_t esp_tee_service_call_with_noniram_intr_disabled(int argc, ...)``. Suspend the scheduler and disable all non-IRAM resident interrupts before switching to W0 from W1 - necessary when performing flash operations through the SPI1 bus.
 
 .. list-table:: Secure Service calling convention
          :widths: 20 20 40
@@ -234,7 +227,6 @@ Signing scheme and signing key will be same as for the Application image. For de
 
     ESP TEE Secure Boot for {IDF_TARGET_NAME}
 
-
 Adding Custome Secure Service to TEE
 ====================================
 
@@ -269,20 +261,137 @@ How To Enable TEE In IDF
   - TEE debug log verbosity could be selected from the option ``ESP-TEE log verbosity (Debug)``.
 
 
-TEE Security Functions
-======================
+TEE Security Services
+=====================
 
-* TEE Flash Manager
+.. _TEE Secure Enclave:
+
+Secure Enclave Serivce
+~~~~~~~~~~~~~~~~~~~~~~
+
+TEE Secure Enclave provides a persistent secure storage to hold the security sensitive data. Here data could be cryptographic keys or any other general purpose data. ESP-TEE uses a TEE flash partition to implement the Secure Enclave. Confidentiality and integrity of the data ensure by TEE. As an additional security measure data stored in Secure Enclave could be encrypted by device specific encryption key. Secure Enclave also makes available :ref:`custom secure services <Custom Secure Service>` for REE to access the secure and protected access to the data.
+ 
+------------------------
+Secure Enclave Interface
+------------------------
+
+REE applications will have protected and indirect access through these secure service APIs:
+
+* :cpp:func:`esp_secure_enclave_init` - Confirm the Secure Enclave presence in flash partition and perform integrity check if required.
+* :cpp:func:`esp_secure_enclave_gen_key` - Generate PKC key on behalf of calling REE application and store in the given slot of owner application.
+* :cpp:func:`esp_secure_enclave_get_signature` - Generate signature on the given message and signing key. Return the signature to the calling REE application.
+* :cpp:func:`esp_secure_enclave_get_pubkey` - Return the corresponding public key of the given slot. 
+
+These secure services internally will call TEE Flash Manager APIs to access the Secure Enclave maintain in external Flash.
+
+
+-----------------------------
+Secure Encalve Storage Object
+-----------------------------
+
+Secure Enclave store data which could be a cryptographic key or general purpose data. Data will be encapulated in a structured format object. Each data object will hold two type of information, actual data and metadata. Metadata will represent the information about data ownership and it location in the Secure Enclave.
+Actual data will be raw data of maximum size of ``MAX_SLOT_SIZE``.
+Metadata is described by :cpp:type:`sec_enc_metadata_t` structure which packed following details related to data stored in specific slot of the Secure Enclave.
+
+ * ``owner_id`` - Application ID which ownes this data.
+ * ``slot_id``  - Slot Id for corresponding Application ID.
+ * ``reserved`` - Reserved for future use.
+ * ``iv``       - IV in case data is encrypted also.
+ * ``tag``      - Tag generted on the data stored in slot.
+ * ``data_len`` - Data length in bytes.
+
+
+.. _TEE Attestation Service:
+
+Attestation Service
+~~~~~~~~~~~~~~~~~~~
+
+Attestation service is used by the device to report evidence about its credentials and running state to the Remote Relying Party. The information collected by the Attestation Service is packaged into the format referred as Entity Attestation Token (ETA) according to IETF specification. For security reasons, the Entity Attestation Token is protected cryptographically. Remote Relying Party can verify the ETA authenticity and then make decision about engagement with device based on the content of the ETA.
+
+----------------
+Attestation Flow
+----------------
+
+    .. image:: ../../_static/tee_attestation_flow.PNG
+        :align: center
+        :scale: 90%
+        :alt: ESP TEE Attestation Flow
+
+    ESP TEE Attestation Flow
+
+#. Relying Party sends Attestation Request (AR) to device REE Attestation service with some Challenge/Nonce (Usually random number).
+#. REE Attestation Service forwards the request to TEE Attestation Service by invoking secure service call.
+#. TEE Attestation Service generates the EAT by collecting all the claim information and packing it as EAT Claim evidence.
+#. TEE Attestation generates the signature on the EAT Claim data. It is called Evidence.
+#. Signed EAT data described as Evidence, send back to REE Attestation Service.
+#. REE Attestation Service replies to Relying Party with Evidence.
+#. Attestation Verifier, verify the Evidence. In some case the Relying Party itself can play the role of Attestation Verifier.
+#. On successful verification, EAT claims are compared with reference values available with Attestation Verifier.
+#. The Relying Party relies on the attestation result and a predefined policy to make decisions about the trustworthiness of the device.
+
+--------------
+Claim Evidence
+--------------
+
+In response to the Attestation request, device collect various claim information and package them together in JASON format. It is referred as Claim Evidence.
+
+    .. image:: ../../_static/tee_attestation_evidence.PNG
+        :align: center
+        :scale: 90%
+        :alt: ESP TEE Attestation Evidence
+
+    ESP TEE Attestation Evidence
+
+
+------------------------------
+Entity Attestation Token (EAT)
+------------------------------
+
+This section describes the claim to be used in EAT.
+
+.. list-table:: EAT Header
+    :header-rows: 1
+    :widths: 20 40
+    :align: center
+
+    * - **Claim**
+      - **Claim Description**
+    * - Magic number
+      - To identify the start of the Attestation Token.
+    * - Encryption Algorithm
+      - Encryption algorithm details if EAT is encrypted.
+    * - Signing Algorithm
+      - Signing algorithm details if EAT is signed.
+
+
+.. list-table:: EAT Claim list
+    :header-rows: 1
+    :widths: 20 40
+    :align: center
+
+    * - **Claim**
+      - **Claim Description**
+    * - Nonce
+      - This is the value used in EAT to protect from reply attack. If Attestation is initiated by Replying party, it could be provided by replying party as part of the attestation request.
+    * - Client ID
+      - Relying party identification.
+    * - Device Version
+      - Revision number of the device.
+    * - Device ID
+      - Uniquely identifying the device. May be serial number, ROM revision/HW revision/Chip revision.
+    * - Instance ID
+      - IAK ID, public key hash.
+    * - Certification Reference
+      - PSA certification number.
+    * - Device State
+      - Configure as Release/Dev mode.
+    * - Firmware metadata
+      - Firmware details,e.g., Firmware type, version and digest. For each firmware in the system, there would be one entry of this type in EAT.
+
 
 .. _TEE OTA update:
 
 * TEE OTA update
-
-.. _TEE Secure Enclave:
-
-* TEE Secure Enclave
-
-* Attestation
 
 		
 TEE Examples
