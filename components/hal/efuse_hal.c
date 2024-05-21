@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -46,6 +46,11 @@ IRAM_ATTR bool efuse_hal_flash_encryption_enabled(void)
     return enabled;
 }
 
+uint32_t efuse_hal_get_chip_ver_pkg(void)
+{
+    return efuse_ll_get_chip_ver_pkg();
+}
+
 #if SOC_ECDSA_SUPPORTED
 void efuse_hal_set_ecdsa_key(int efuse_blk)
 {
@@ -54,5 +59,12 @@ void efuse_hal_set_ecdsa_key(int efuse_blk)
     efuse_ll_rs_bypass_update();
 
     efuse_hal_read();
+}
+#endif
+
+#if SOC_SPI_MEM_SUPPORT_OPI_MODE
+uint32_t efuse_hal_get_flash_type(void)
+{
+    return efuse_ll_get_flash_type();
 }
 #endif

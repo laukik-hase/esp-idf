@@ -209,11 +209,38 @@ bool _ss_efuse_hal_get_disable_wafer_version_major(void)
     return efuse_hal_get_disable_wafer_version_major();
 }
 
-#if CONFIG_IDF_TARGET_ESP32S3
+void _ss_efuse_hal_get_mac(uint8_t *mac)
+{
+    efuse_hal_get_mac(mac);
+}
+
+uint32_t _ss_efuse_hal_get_chip_ver_pkg(void)
+{
+    return efuse_hal_get_chip_ver_pkg();
+}
+
 uint32_t _ss_esp_rom_efuse_get_flash_gpio_info(void)
 {
     return esp_rom_efuse_get_flash_gpio_info();
 }
+
+#if CONFIG_IDF_TARGET_ESP32S3
+
+uint32_t _ss_esp_rom_efuse_get_flash_wp_gpio(void)
+{
+    return esp_rom_efuse_get_flash_wp_gpio();
+}
+
+uint32_t _ss_esp_rom_efuse_get_opiconfig(void)
+{
+    return esp_rom_efuse_get_opiconfig();
+}
+
+uint32_t _ss_efuse_hal_get_flash_type(void)
+{
+    return efuse_ll_get_flash_type();
+}
+
 #endif
 
 bool _ss_esp_flash_encryption_enabled(void)

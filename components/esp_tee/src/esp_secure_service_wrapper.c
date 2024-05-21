@@ -225,13 +225,42 @@ bool __wrap_efuse_hal_get_disable_wafer_version_major(void)
     return esp_tee_service_call(1, SS_EFUSE_HAL_GET_DISABLE_WAFER_VERSION_MAJOR);
 }
 
+void __wrap_efuse_hal_get_mac(uint8_t *mac)
+{
+    esp_tee_service_call(2, SS_EFUSE_HAL_GET_MAC, mac);
+}
+
+uint32_t __wrap_efuse_hal_get_chip_ver_pkg(void)
+{
+    return esp_tee_service_call(1, SS_EFUSE_HAL_GET_CHIP_VER_PKG);
+}
+
+#if CONFIG_IDF_TARGET_ESP32S3
+
+uint32_t __wrap_esp_rom_efuse_get_flash_wp_gpio(void)
+{
+    return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_FLASH_WP_GPIO);
+}
+
+uint32_t __wrap_esp_rom_efuse_get_opiconfig(void)
+{
+    return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_OPICONFIG);
+}
+
+uint32_t __wrap_efuse_hal_get_flash_type(void)
+{
+    return esp_tee_service_call(1, SS_EFUSE_HAL_GET_FLASH_TYPE);
+}
+
+#endif
+
 uint32_t __wrap_esp_rom_efuse_get_flash_gpio_info(void)
 {
     // TODO: IDF-7588
     // This is ideally the first secure service but we cannot enable bootloader flash yet
     // as the troubling API is called after this is called. For now, we can return 0 as its the default
+    // return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_FLASH_GPIO_INFO);
     return 0;
-    //return esp_tee_service_call(1, SS_ESP_ROM_EFUSE_GET_FLASH_GPIO_INFO);
 }
 
 bool __wrap_esp_flash_encryption_enabled(void)
