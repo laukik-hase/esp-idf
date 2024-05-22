@@ -151,11 +151,16 @@ void apm_hal_apm_ctrl_master_sec_mode_config(apm_ctrl_secure_mode_config_t *sec_
 void apm_hal_apm_ctrl_reset_event_enable(bool enable);
 
 /**
- * @brief Returns APM Ctrl access path interrupt source number.
+ * @brief Fetch the APM Ctrl access path interrupt source number.
  *
  * @param apm_path   APM controller and access path to be configured
+ * @param src_num    APM controller interrupt source number destination
+ *
+ * @return
+ *      - ESP_OK: success
+ *      - ESP_ERR_INVALID_ARG: invalid arguments (APM control path, src num dest)
  */
-esp_err_t apm_hal_apm_ctrl_get_int_src_num(apm_ctrl_path_t *apm_path);
+esp_err_t apm_hal_apm_ctrl_get_int_src_num(apm_ctrl_path_t *apm_path, uint32_t *src_num);
 
 #endif
 

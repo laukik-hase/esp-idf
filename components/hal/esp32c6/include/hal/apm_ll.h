@@ -442,12 +442,13 @@ static inline void apm_ll_apm_ctrl_reset_event_enable(bool enable)
 }
 
 /**
- * @brief Return APM Ctrl interrupt source number.
+ * @brief Fetch the APM Ctrl interrupt source number.
  *
  * @param apm_ctrl   APM Ctrl (LP_APM0/HP_APM/LP_APM)
  * @param apm_m_path APM Ctrl access patch(M[0:n])
+ * @param src_num    APM Ctrl interrupt source number
  */
-static inline esp_err_t apm_ll_apm_ctrl_get_int_src_num(apm_ll_apm_ctrl_t apm_ctrl, apm_ll_ctrl_access_path_t apm_m_path)
+static inline esp_err_t apm_ll_apm_ctrl_get_int_src_num(apm_ll_apm_ctrl_t apm_ctrl, apm_ll_ctrl_access_path_t apm_m_path, uint32_t *src_num)
 {
     HAL_ASSERT(((apm_ctrl == LP_APM0_CTRL) && (apm_m_path < LP_APM0_MAX_ACCESS_PATH)) ||
                ((apm_ctrl == HP_APM_CTRL) && (apm_m_path < HP_APM_MAX_ACCESS_PATH)) ||
@@ -455,15 +456,20 @@ static inline esp_err_t apm_ll_apm_ctrl_get_int_src_num(apm_ll_apm_ctrl_t apm_ct
               );
 
     switch (apm_ctrl) {
-    case LP_APM0_CTRL :
-        return (ETS_LP_APM0_INTR_SOURCE);
-    case HP_APM_CTRL :
-        return (ETS_HP_APM_M0_INTR_SOURCE + apm_m_path);
-    case LP_APM_CTRL :
-        return (ETS_LP_APM_M0_INTR_SOURCE + apm_m_path);
+        case LP_APM0_CTRL :
+            *src_num = ETS_LP_APM0_INTR_SOURCE;
+            break;
+        case HP_APM_CTRL :
+            *src_num = ETS_HP_APM_M0_INTR_SOURCE + apm_m_path;
+            break;
+        case LP_APM_CTRL :
+            *src_num = ETS_LP_APM_M0_INTR_SOURCE + apm_m_path;
+            break;
+        default:
+            return ESP_ERR_INVALID_ARG;
     }
 
-    return -1;
+    return ESP_OK;
 }
 
 #ifdef __cplusplus

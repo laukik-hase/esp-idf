@@ -126,7 +126,11 @@ void apm_hal_apm_ctrl_reset_event_enable(bool enable)
     apm_ll_apm_ctrl_reset_event_enable(enable);
 }
 
-esp_err_t apm_hal_apm_ctrl_get_int_src_num(apm_ctrl_path_t *apm_path)
+esp_err_t apm_hal_apm_ctrl_get_int_src_num(apm_ctrl_path_t *apm_path, uint32_t *src_num)
 {
-    return apm_ll_apm_ctrl_get_int_src_num(apm_path->apm_ctrl, apm_path->apm_m_path);
+    if (apm_path == NULL || src_num == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    return apm_ll_apm_ctrl_get_int_src_num(apm_path->apm_ctrl, apm_path->apm_m_path, src_num);
 }
