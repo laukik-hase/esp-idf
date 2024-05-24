@@ -24,6 +24,8 @@
 #define SET_BIT(t, n)  (t |= (1UL << (n)))
 #define CLR_BIT(t, n)  (t &= ~(1UL << (n)))
 
+extern void tee_protect_isr_source(int source);
+
 static const char *TAG = "esp_tee_secure_config";
 
 /* NOTE: Reserved Interrupts
@@ -106,6 +108,18 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     /* PMP, PMA and APM configuration to isolate the resources between TEE and REE. */
     esp_tee_configure_region_protection();
     esp_tee_apm_config();
+
+    tee_protect_isr_source(ETS_LP_APM_M0_INTR_SOURCE);
+    tee_protect_isr_source(ETS_LP_APM_M1_INTR_SOURCE);
+    tee_protect_isr_source(ETS_HP_APM_M0_INTR_SOURCE);
+    tee_protect_isr_source(ETS_HP_APM_M1_INTR_SOURCE);
+    tee_protect_isr_source(ETS_HP_APM_M2_INTR_SOURCE);
+    tee_protect_isr_source(ETS_HP_APM_M3_INTR_SOURCE);
+    tee_protect_isr_source(ETS_LP_APM0_INTR_SOURCE);
+
+    tee_protect_isr_source(ETS_EFUSE_INTR_SOURCE);
+    tee_protect_isr_source(ETS_AES_INTR_SOURCE);
+    tee_protect_isr_source(ETS_SHA_INTR_SOURCE);
 }
 
 void esp_tee_chip_sec_flash_init(void)

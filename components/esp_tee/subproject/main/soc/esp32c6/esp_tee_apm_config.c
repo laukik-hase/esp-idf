@@ -246,23 +246,23 @@ void esp_tee_apm_isr(void *arg)
 
 void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data)
 {
-    struct vector_desc_t *apm_vd;
-    apm_ctrl_path_t *apm_excp_data;
 
-    for (int i = 0; i < sec_mode_data->apm_m_cnt; i++) {
-
-        apm_vd = calloc(1, sizeof(struct vector_desc_t *));
-        assert(apm_vd != NULL);
-        apm_excp_data = calloc(1, sizeof(apm_ctrl_path_t));
+    for (int i = 0; i < sec_mode_data->apm_m_cnt; i++)
+    {
+        apm_ctrl_path_t *apm_excp_data = calloc(1, sizeof(apm_ctrl_path_t));
         assert(apm_excp_data != NULL);
 
         apm_excp_data->apm_ctrl = sec_mode_data->apm_ctrl;
         apm_excp_data->apm_m_path = i;
 
-        apm_vd->source = apm_hal_apm_ctrl_get_int_src_num(apm_excp_data);
-        apm_vd->isr = esp_tee_apm_isr;
-        apm_vd->arg = (void *)apm_excp_data;
-        assert(apm_vd->source != -1);
+        uint32_t intr_src_num = UINT32_MAX;
+        esp_err_t err = apm_hal_apm_ctrl_get_int_src_num(apm_excp_data, &intr_src_num);
+        assert(err == ESP_OK);
+
+        struct vector_desc_t apm_vd = {0};
+        apm_vd.source = (int)intr_src_num;
+        apm_vd.isr = esp_tee_apm_isr;
+        apm_vd.arg = (void *)apm_excp_data;
 
         /* Register interrupt handler with TEE. */
         esp_tee_int_register((void *)&apm_vd);
