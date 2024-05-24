@@ -93,6 +93,17 @@ def test_esp_tee_pms_violation(dut: IdfDut) -> None:
         raise RuntimeError('Incorrect exception received!')
 
 
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['default'], indirect=True)
+def test_esp_tee_apm_violation(dut: IdfDut) -> None:
+    dut.expect_exact('Press ENTER to see the list of tests')
+    dut.write('[pms_violation]')
+    exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+    if exc != 'Authority exception':
+        raise RuntimeError('Incorrect exception received!')
+
+
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
 def test_esp_tee_illegal_instruction(dut: IdfDut) -> None:
