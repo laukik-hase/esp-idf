@@ -10,6 +10,8 @@
 
 #define SRAM_IRAM_ORIG (SOC_IRAM_LOW + CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE)
 
+extern void tee_apm_violation_isr(void *arg);
+
 static const char *TAG = "esp_tee_apm";
 
 /*----------------HP APM Configuration-----------------------*/
@@ -220,30 +222,6 @@ apm_ctrl_secure_mode_config_t lp_apm_sec_mode_data = {
 
 /*---------------- TEE APM API-----------------------*/
 
-void esp_tee_apm_isr(void *arg)
-{
-    apm_ctrl_path_t *apm_excp_type = NULL;
-    apm_ctrl_exception_info_t excp_info;
-
-    apm_excp_type = (apm_ctrl_path_t *)arg;
-
-    excp_info.apm_path.apm_ctrl = apm_excp_type->apm_ctrl;
-    excp_info.apm_path.apm_m_path = apm_excp_type->apm_m_path;
-    apm_hal_apm_ctrl_get_exception_info(&excp_info);
-
-    /* Clear APM M path interrupt. */
-    apm_hal_apm_ctrl_exception_clear(apm_excp_type);
-
-    ESP_LOGI(TAG, "Secure APM interrupt.");
-    ESP_LOGD(TAG, "APM Ctrl : %d", excp_info.apm_path.apm_ctrl);
-    ESP_LOGD(TAG, "APM Path : %d", excp_info.apm_path.apm_m_path);
-    ESP_LOGD(TAG, "APM ID   : %d", excp_info.excp_id);
-    ESP_LOGD(TAG, "APM mode : %d", excp_info.excp_mode);
-    ESP_LOGD(TAG, "APM regne: %d", excp_info.excp_regn);
-    ESP_LOGD(TAG, "APM type : %d", excp_info.excp_type);
-    ESP_LOGD(TAG, "APM addr: 0x%x", excp_info.excp_addr);
-}
-
 void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data)
 {
 
@@ -261,7 +239,7 @@ void esp_tee_apm_int_enable(apm_ctrl_secure_mode_config_t *sec_mode_data)
 
         struct vector_desc_t apm_vd = {0};
         apm_vd.source = (int)intr_src_num;
-        apm_vd.isr = esp_tee_apm_isr;
+        apm_vd.isr = tee_apm_violation_isr;
         apm_vd.arg = (void *)apm_excp_data;
 
         /* Register interrupt handler with TEE. */

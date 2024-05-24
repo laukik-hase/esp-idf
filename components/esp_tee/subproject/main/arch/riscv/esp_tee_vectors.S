@@ -5,12 +5,16 @@
  */
 
 #include "soc/soc.h"
+#include "soc/soc_caps.h"
+
 #include "soc/interrupt_reg.h"
+#include "soc/interrupt_matrix_reg.h"
+
 #include "riscv/encoding.h"
 #include "riscv/rvruntime-frames.h"
-#include "soc/soc_caps.h"
-#include "sdkconfig.h"
+
 #include "esp_tee.h"
+#include "sdkconfig.h"
 
     .equ SAVE_REGS, 32
     .equ CONTEXT_SIZE, (SAVE_REGS * 4)
@@ -18,6 +22,8 @@
     .equ panic_from_isr, tee_panic_from_isr
     .equ MAGIC, 0x1f
     .equ RTNVAL, 0xc0de
+    .equ TEE_APM_INTR_MASK_0, 0x00300000
+    .equ TEE_APM_INTR_MASK_1, 0x000000F8
 
     .section .data
     .align 4
@@ -71,6 +77,17 @@ _s_sp:
 .macro save_mepc
     csrr    t0, mepc
     sw      t0, RV_STK_MEPC(sp)
+.endm
+
+.macro save_mcsr
+    csrr  t0, mstatus
+    sw    t0, RV_STK_MSTATUS(sp)
+    csrr  t0, mtvec
+    sw    t0, RV_STK_MTVEC(sp)
+    csrr  t0, mtval
+    sw    t0, RV_STK_MTVAL(sp)
+    csrr  t0, mhartid
+    sw    t0, RV_STK_MHARTID(sp)
 .endm
 
 /* Restore the general purpose registers (excluding gp) from the context on
@@ -209,16 +226,8 @@ _panic_handler:
 
     /* Save CSRs */
     sw      t0, RV_STK_SP(sp)
-    csrr    t0, mepc
-    sw      t0, RV_STK_MEPC(sp)
-    csrr    t0, mstatus
-    sw      t0, RV_STK_MSTATUS(sp)
-    csrr    t0, mtvec
-    sw      t0, RV_STK_MTVEC(sp)
-    csrr    t0, mtval
-    sw      t0, RV_STK_MTVAL(sp)
-    csrr    t0, mhartid
-    sw      t0, RV_STK_MHARTID(sp)
+    save_mepc
+    save_mcsr
 
     /* Call panic_from_exception(sp) or panic_from_isr(sp)
      * depending on whether we have a pseudo excause or not.
@@ -440,6 +449,34 @@ _tee_s_intr_handler:
     /* Save SP */
     sw      t0, RV_STK_SP(sp)
 
+    /* Check if the interrupt source is related to an APM exception */
+    /* Define the addresses of the registers */
+    li      t0, INTMTX_CORE0_INT_STATUS_REG_0_REG
+    /* Load the values from the registers */
+    lw      t1, 0(t0)
+    /* Define the masks */
+    li      t2, TEE_APM_INTR_MASK_0
+    /* Apply the masks */
+    and     t1, t1, t2
+    /* Check if any of the masked bits are set */
+    bnez    t1, _save_reg_ctx
+
+    /* Repeat for the other status register */
+    li      t0, INTMTX_CORE0_INT_STATUS_REG_1_REG
+    lw      t1, 0(t0)
+    li      t2, TEE_APM_INTR_MASK_1
+    and     t1, t1, t2
+    bnez    t1, _save_reg_ctx
+
+    /* Continue normal execution */
+    j       _continue
+
+_save_reg_ctx:
+    /* Save CSR context here */
+    save_mcsr
+    j       _intr_hdlr_exec
+
+_continue:
     /* Before doing anything preserve the stack pointer */
     mv      s11, sp
     /* Switching to the TEE interrupt stack */
@@ -492,6 +529,7 @@ _tee_s_intr_handler:
     li      t0, 0x7fffffff
     and     a1, a1, t0
 
+_intr_hdlr_exec:
     jal     esp_tee_global_interrupt_handler
 
     /* TODO: [IDF-9972] Nested interrupts are not supported yet */
