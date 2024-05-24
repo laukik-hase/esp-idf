@@ -65,21 +65,21 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     REG_SET_BIT(PLIC_MXINT_CONF_REG, BIT(0));
     REG_SET_BIT(PLIC_UXINT_CONF_REG, BIT(0));
 
+    /* Setting the M-mode vector table */
+    rv_utils_set_mtvec((uint32_t)&_vector_table);
+
+    /* Disable global interrupts */
+    RV_CLEAR_CSR(mstatus, MSTATUS_UIE);
+    RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
+
+    /* Clear all interrupts */
+    RV_WRITE_CSR(mie, 0x00);
+    RV_WRITE_CSR(uie, 0x00);
+
     /* All interrupts except the TEE secure interrupt are delegated to the U-mode */
     uint32_t mideleg_val = UINT32_MAX;
     CLR_BIT(mideleg_val, TEE_SECURE_INUM);
     RV_WRITE_CSR(mideleg, mideleg_val);
-
-    /* Enabling the TEE secure interrupt for M-mode */
-    uint32_t mie_val = 0x00;
-    SET_BIT(mie_val, TEE_SECURE_INUM);
-    RV_WRITE_CSR(mie, mie_val);
-
-    uint32_t uie_val = 0x00;
-    RV_WRITE_CSR(uie, uie_val);
-
-    /* Setting the M-mode vector table */
-    rv_utils_set_mtvec((uint32_t)&_vector_table);
 
     /* TODO: IDF-8958
      * The values for the secure interrupt number and priority and
@@ -90,20 +90,15 @@ void esp_tee_chip_sec_init(uint32_t ns_entry_addr)
     /* TODO: Currently, we do not allow interrupts to be set up with a priority greater than 7, see intr_alloc.c */
     esprv_intc_int_set_priority(TEE_SECURE_INUM, 7);
     esprv_intc_int_set_type(TEE_SECURE_INUM, ESP_CPU_INTR_TYPE_LEVEL);
-    esprv_intc_int_set_threshold(ESP_INTR_FLAG_LEVEL1);
+    esprv_intc_int_set_threshold(1);
+    esprv_intc_int_enable(BIT(TEE_SECURE_INUM));
 #endif
-
-    RV_CLEAR_CSR(ustatus, USTATUS_UIE);
-    RV_CLEAR_CSR(mstatus, MSTATUS_UIE);
-    RV_CLEAR_CSR(mstatus, MSTATUS_MIE);
 
     ESP_LOGD(TAG, "Initial interrupt config -");
     ESP_LOGD(TAG, "mideleg: 0x%08x", RV_READ_CSR(mideleg));
-    ESP_LOGD(TAG, "mie: 0x%08x", RV_READ_CSR(mie));
-    ESP_LOGD(TAG, "uie: 0x%08x", RV_READ_CSR(uie));
-    ESP_LOGD(TAG, "mstatus: 0x%08x", RV_READ_CSR(mstatus));
-    ESP_LOGD(TAG, "ustatus: 0x%08x", RV_READ_CSR(ustatus));
-    ESP_LOGD(TAG, "MX: 0x%08x | UX: 0x%08x", REG_READ(PLIC_MXINT_ENABLE_REG), REG_READ(PLIC_UXINT_ENABLE_REG));
+    ESP_LOGD(TAG, "mie: 0x%08x | uie: 0x%08x", RV_READ_CSR(mie), RV_READ_CSR(uie));
+    ESP_LOGD(TAG, "mstatus: 0x%08x | ustatus: 0x%08x", RV_READ_CSR(mstatus), RV_READ_CSR(ustatus));
+    ESP_LOGD(TAG, "[PLIC] MX: 0x%08x | UX: 0x%08x", REG_READ(PLIC_MXINT_ENABLE_REG), REG_READ(PLIC_UXINT_ENABLE_REG));
 
     /* PMP, PMA and APM configuration to isolate the resources between TEE and REE. */
     esp_tee_configure_region_protection();
