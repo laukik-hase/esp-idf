@@ -34,6 +34,8 @@ EXC_CHECKS_INSTR_FETCH_PROHIBITED = {
     ],
 }
 
+EXC_CHECKS_APM_VIOLATION = ['AES', 'eFuse']
+
 # ---------------- TEE default tests ----------------
 
 
@@ -94,14 +96,15 @@ def test_esp_tee_pms_violation(dut: IdfDut) -> None:
 
 
 @pytest.mark.esp32c6
-@pytest.mark.generic
+@pytest.mark.host_test
 @pytest.mark.parametrize('config', ['default'], indirect=True)
 def test_esp_tee_apm_violation(dut: IdfDut) -> None:
-    dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write('[pms_violation]')
-    exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
-    if exc != 'Authority exception':
-        raise RuntimeError('Incorrect exception received!')
+    for check in EXC_CHECKS_APM_VIOLATION:
+        dut.expect_exact('Press ENTER to see the list of tests')
+        dut.write(f'"Test APM violation interrupt: {check}"')
+        exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if exc != 'Authority exception':
+            raise RuntimeError('Incorrect exception received!')
 
 
 @pytest.mark.generic
