@@ -36,7 +36,18 @@ TEST_CASE("Test PMS violation on core1", "[pms_violation]")
 
 /* ---------------------------------------------------- Basic Exceptions for TEE tests ---------------------------------------------------- */
 
-#if CONFIG_IDF_TARGET_ESP32C6 //TODO: IDF-8487: Does not work for ESP32S3.
+#if CONFIG_IDF_TARGET_ESP32C6
+#include "soc/aes_reg.h"
+
+TEST_CASE("Test APM violation interrupt", "[pms_violation]")
+{
+    uint32_t val = UINT32_MAX;
+    val = REG_READ(AES_DATE_REG);
+    TEST_ASSERT_EQUAL(0, val);
+    TEST_FAIL_MESSAGE("APM violation interrupt should have been generated");
+}
+
+//TODO: IDF-8487: Does not work for ESP32S3
 TEST_CASE("Test StoreProhibited from TEE: Reserved memory", "[exception]")
 {
     esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 0);

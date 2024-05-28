@@ -125,11 +125,6 @@ int esp_tee_int_register(void *arg)
     struct vector_desc_t *vd = (struct vector_desc_t *)arg;
 
     tee_set_interrupt_handler(vd);
-
-#if CONFIG_IDF_TARGET_ESP32C6
-    esp_tee_intc_int_enable_m(BIT(TEE_SECURE_INUM));
-#endif
-
     esp_rom_route_intr_matrix(cpu, vd->source, TEE_SECURE_INUM);
 
     return 0;
@@ -140,12 +135,12 @@ int esp_tee_int_unregister(void *arg)
     int cpu = esp_cpu_get_core_id();
     struct vector_desc_t *vd = (struct vector_desc_t *)arg;
 
-#if CONFIG_IDF_TARGET_ESP32C6
-    esp_tee_intc_int_disable_m(BIT(TEE_SECURE_INUM));
-#endif
+    vd->isr = NULL;
+    vd->arg = (void *)((int)vd->source);
+    tee_set_interrupt_handler(vd);
 
-    //Setting back the default value for interrupt pin.
-    esp_rom_route_intr_matrix(cpu, vd->source, 16);
+    // Setting back the default value for interrupt pin.
+    esp_rom_route_intr_matrix(cpu, vd->source, INTR_DISABLED_INUM);
 
     return 0;
 }

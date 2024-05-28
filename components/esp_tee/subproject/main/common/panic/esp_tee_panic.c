@@ -10,6 +10,8 @@
 #include "esp_rom_uart.h"
 #include "panic_helper.h"
 
+#define RV_FUNC_STK_SZ    (32)
+
 #define tee_panic_print(format, ...) esp_rom_printf(DRAM_STR(format), ##__VA_ARGS__)
 
 static void tee_panic_end(void)
@@ -76,7 +78,6 @@ void tee_panic_from_isr(void *frame)
     panic_handler(frame, true);
 }
 
-/* TODO: IDF-7817, Is this routine required for ESP32C6 also? */
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "esp_tee_pms_int.h"
 
@@ -100,6 +101,46 @@ void tee_pms_violation_isr(void *args)
     tee_panic_print("=================================================\n");
     panic_print_registers((const void *)frame, fault_core);
     tee_panic_print("\n");
+
+    tee_panic_end();
+    while (1);
+}
+#elif CONFIG_IDF_TARGET_ESP32C6
+#include "riscv/rvruntime-frames.h"
+#include "hal/apm_hal.h"
+#include "esp_tee_apm_int.h"
+
+void tee_apm_violation_isr(void *arg)
+{
+    void *exc_sp = esp_cpu_get_sp() + RV_FUNC_STK_SZ * 2;
+    RvExcFrame *frame = (RvExcFrame *)exc_sp;
+
+    apm_ctrl_path_t *apm_excp_type = NULL;
+    apm_ctrl_exception_info_t excp_info;
+
+    apm_excp_type = (apm_ctrl_path_t *)arg;
+
+    excp_info.apm_path.apm_ctrl = apm_excp_type->apm_ctrl;
+    excp_info.apm_path.apm_m_path = apm_excp_type->apm_m_path;
+    apm_hal_apm_ctrl_get_exception_info(&excp_info);
+
+    /* Clear APM M path interrupt. */
+    apm_hal_apm_ctrl_exception_clear(apm_excp_type);
+
+    int fault_core = esp_cpu_get_core_id();
+
+    tee_panic_print("\n=================================================\n");
+    tee_panic_print("APM permission violation occurred on Core %d\n", fault_core);
+    tee_panic_print("Guru Meditation Error: Core %d panic'ed (%s). ", fault_core, esp_tee_apm_excp_type_to_str(excp_info.excp_type));
+    tee_panic_print("Exception was unhandled.\n");
+    tee_panic_print("Fault addr: 0x%x | Mode: %s\n", excp_info.excp_addr, esp_tee_apm_excp_mode_to_str(excp_info.excp_mode));
+    tee_panic_print("Master: %s | Region: 0x%02x\n", esp_tee_apm_excp_mid_to_str(excp_info.excp_id), excp_info.excp_regn);
+    tee_panic_print("=================================================\n");
+    panic_print_registers((const void *)frame, fault_core);
+    tee_panic_print("\n");
+    panic_print_backtrace((const void *)frame, 100);
+    tee_panic_print("\n");
+    tee_panic_print("Rebooting...\r\n\n");
 
     tee_panic_end();
     while (1);
