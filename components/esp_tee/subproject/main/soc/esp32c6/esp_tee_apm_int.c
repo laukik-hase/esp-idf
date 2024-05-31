@@ -80,6 +80,28 @@ const char *esp_tee_apm_excp_type_to_str(uint8_t type)
     return excp_type;
 }
 
+const char *esp_tee_apm_excp_ctrl_to_str(apm_ll_apm_ctrl_t apm_ctrl)
+{
+    char *excp_ctrl = NULL;
+
+    switch (apm_ctrl) {
+        case LP_APM0_CTRL:
+            excp_ctrl = "LP_APM0";
+            break;
+        case HP_APM_CTRL:
+            excp_ctrl = "HP_APM";
+            break;
+        case LP_APM_CTRL:
+            excp_ctrl = "LP_APM";
+            break;
+        default:
+            excp_ctrl = "Unknown";
+            break;
+    }
+
+    return excp_ctrl;
+}
+
 const char *esp_tee_apm_excp_mode_to_str(uint8_t mode)
 {
     char *excp_mode = NULL;
