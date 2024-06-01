@@ -326,6 +326,7 @@ static void calibrate_ocode(void)
 #endif // #if !defined(BOOTLOADER_BUILD) && !defined(CONFIG_APP_BUILD_TYPE_PURE_RAM_APP)
 }
 
+#ifndef CONFIG_SECURE_ENABLE_TEE
 static uint32_t get_dig_dbias_by_efuse(uint8_t pvt_scheme_ver)
 {
     assert(pvt_scheme_ver == 1);
@@ -418,3 +419,9 @@ static void rtc_set_stored_dbias(void)
         ESP_HW_LOGD(TAG, "core voltage not decided in efuse, use default value.");
     }
 }
+#else
+static void rtc_set_stored_dbias(void)
+{
+    ESP_HW_LOGD(TAG, "core voltage not decided in efuse with esp-tee enabled, use default value.");
+}
+#endif
