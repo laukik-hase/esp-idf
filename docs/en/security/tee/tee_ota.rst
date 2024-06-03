@@ -8,37 +8,40 @@ Overview
 
 - While OTA updates for application images are extensively documented :doc:`here <../../api-reference/system/ota>`, this section specifically details how OTA updates for the TEE image are securely managed.
 
-- TEE OTA requires configuring the partition table of the device with at least two TEE OTA app slot partitions (i.e., ``tee_0`` and ``tee_1``) and a TEE OTA Data Partition (type ``data`` and subtype ``tee_otadata``).
+- TEE OTA requires configuring the partition table of the device with at least two TEE OTA app slot partitions (i.e., ``tee_0`` and ``tee_1``) and a TEE OTA Data Partition (type ``data`` and subtype ``tee_ota``).
 
-    .. figure:: ../../../_static/esp_tee/esp_tee_ota_flash_partitions.png
+    .. figure:: ../../../_static/esp_tee/{IDF_TARGET_PATH_NAME}/esp_tee_ota_flash_partitions.png
         :align: center
+        :scale: 75%
         :alt: ESP TEE OTA Flash Partition
         :figclass: align-center
 
         Sample flash partition layout with TEE and application OTA support
 
-Process
--------
+TEE OTA Data Partition
+^^^^^^^^^^^^^^^^^^^^^^
 
-#. Retrieve the current running TEE partition from *tee_otadata*.
+- An OTA data partition (type ``data``, subtype ``tee_ota``) for the TEE image must be included in the partition table of any project which uses the OTA functions. Note that the TEE app has its own OTA data partition, separate from that of the REE app.
 
-#. Download and write the new firmware to the alternate slot.
+- For factory boot settings, the TEE OTA data partition should contain no data (all bytes erased to 0xFF). In this case, the stage II bootloader will boot the first available TEE OTA slot (usually ``tee_0``). After the first OTA update, the TEE OTA data partition is updated to specify which OTA app slot partition should be booted next.
 
-   - The non-secure app will download the TEE OTA update. It does not have permission to write to the TEE flash region and thus, will issue service calls to first erase and then write the new TEE firmware to the flash.
+- The TEE OTA data partition is two flash sectors (0x2000 bytes) in size, to prevent problems if there is a power failure while it is being written. Sectors are independently erased and written with matching data, and if they disagree a counter field is used to determine which sector was written more recently.
 
-#. Updating the TEE OTA data partition
+    .. figure:: ../../../_static/esp_tee/tee_ota_data_entry.png
+        :align: center
+        :scale: 75%
+        :alt: ESP TEE OTA Data Entry
+        :figclass: align-center
 
-   - Erase the first *tee_otadata* sector in flash and update the first *tee_otadata* flash sector with the new data with boot partition set to the new partition and state ``NEW``.
+        ESP-TEE: OTA Data partition entry
 
-   - Erase the second *tee_otadata* flash sector and update its contents.
 
-#. Reboot
+OTA Process: Bootup Flow and Image Rollback
+-------------------------------------------
 
-Bootup Flow and Image Rollback
-------------------------------
-
-#. The new TEE application is successfully downloaded, and the corresponding partition is set as the new bootable partition with the state ``NEW``. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
-#. The bootloader will verify the magic and the CRC of the first sector in the *tee_otadata* partition. If invalid, the second sector will be used.
+#. The new TEE application is successfully downloaded over the appropriate interface (Wi-Fi, Bluetooth, Ethernet, etc.). The REE app will download the TEE OTA update. Since it does not have permission to write to the TEE flash region directly, it will issue the appropriate service calls to write the new firmware to the flash.
+#. The new firmware is written to the passive TEE partition and set as the bootable partition with the state ``NEW``. This means that the application is new and should be monitored during its first boot. The system is then rebooted.
+#. The bootloader will verify the magic and the CRC of the first sector in the ``tee_otadata`` partition. If invalid, the second sector will be used.
 #. If the application state is ``PENDING_VERIFY``, it will be overwritten to ``INVALID``. The bootloader will not select any image marked as ``INVALID`` for booting.
 #. If the application state is ``NEW``, it will be overwritten to ``PENDING_VERIFY``. This means that the application requires a confirmation to be considered as operable. If this does not happen and a reboot occurs, the state will be overwritten to ``INVALID`` and this application will no longer be able to boot, i.e., there will be a rollback to the previous working application.
 #. The new TEE application starts executing, but it needs a self-test to confirm its operability. As we reach the point of entry of the non-secure app, we consider the rollback self-test to be successful. The application is then marked as valid (state ``VALID``) and selected across further reboots if there are no updates to the device.
@@ -46,15 +49,16 @@ Bootup Flow and Image Rollback
 
   .. note::
 
-    - Any partition flashed serially will be automatically as valid during its first boot.
+    - Any partition flashed serially will be automatically marked as valid during its first boot.
 
-    - If the first *tee_otadata* sector is valid but does not match with a valid second *tee_otadata* sector (or vice versa), it is the responsibility of the bootloader to make the *tee_otadata* sectors the same before handing control to TEE.
+    - If the first ``tee_otadata`` sector is valid but does not match with a valid second ``tee_otadata`` sector (or vice versa), it is the responsibility of the bootloader to make the ``tee_otadata`` sectors the same before handing control to TEE.
 
     - If :ref:`Secure Boot <secure_boot-guide>` is enabled, the bootloader will verify the TEE and the non-secure app.
 
 
     .. figure:: ../../../_static/esp_tee/esp_tee_ota_flow.png
         :align: center
+        :scale: 90%
         :alt: ESP TEE OTA Flow
         :figclass: align-center
 
