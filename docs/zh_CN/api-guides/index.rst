@@ -22,8 +22,8 @@ API 指南
    fatal-errors
    ../security/flash-encryption
    :esp32s3: flash_psram_config
-   :esp32s3: ../security/tee.rst
-   :esp32c6: ../security/tee.rst
+   :esp32s3: ../security/tee/tee.rst
+   :esp32c6: ../security/tee/tee.rst
    hardware-abstraction
    :CONFIG_IDF_TARGET_ARCH_XTENSA: hlinterrupts
    jtag-debugging/index

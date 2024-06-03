@@ -23,7 +23,7 @@ Architecture
 
     TEE framework on the {IDF_TARGET_NAME} implemented using RISCV architecture’s inherent features and ESP chips provided proprietary hardware peripheral. In {IDF_TARGET_NAME} RISCV CPU implements two privilege levels, i.e., Machine mode and User mode. Machine mode host the TEE and User mode used for REE. Permission Controller which is the combination of proprietary hardware peripheral Access Permission Management (APM) and RISCV provided PMP and PMA plays a role in configuring various peripheral and memory access controls for both worlds (TEE and REE). It provides a mechanism to set and manage permissions, determining what each world can access in terms of memory and peripheral and ensure access is granted accordingly.
 
-    .. figure:: ../../_static/esp_tee/{IDF_TARGET_PATH_NAME}/esp_tee_arch.png
+    .. figure:: ../../../_static/esp_tee/{IDF_TARGET_PATH_NAME}/esp_tee_arch.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Architecture for {IDF_TARGET_NAME}
@@ -33,7 +33,7 @@ Architecture
 
 After reset, chip will boot into {IDF_TARGET_SECURE_MODE}. As part of the regular boot sequence, second stage bootloader will fetch and load the TEE image from boot device and handover control to it. TEE image will perform all the secure configuration and perform the first switch to REE as part of the fetch and loading of the Application image. Application image will boot into REE.
 
-    .. figure:: ../../_static/esp_tee/esp_tee_boot_seq.png
+    .. figure:: ../../../_static/esp_tee/esp_tee_boot_seq.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Boot sequence for {IDF_TARGET_NAME}
@@ -99,7 +99,7 @@ Secure Memory
 
       Secure SRAM is primarily utilized for the execution of TEE code and for run-time data. Permission Controller is configured to further partition secure SRAM into Read/Execute only memory region for the TEE code sections and Read/Write only memory region for TEE data sections. Total size of secure SRAM is divided into code section and data section. The code section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_IRAM_SIZE`` in bytes. Similarly the data section size is configurable using the configuration macro ``CONFIG_SECURE_TEE_DRAM_SIZE`` in bytes. Data section includes secure service task stack, secure interrupt stack and secure heap.
 
-    .. figure:: ../../_static/esp_tee/{IDF_TARGET_PATH_NAME}/esp_tee_memory_map.png
+    .. figure:: ../../../_static/esp_tee/{IDF_TARGET_PATH_NAME}/esp_tee_memory_map.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Memory Map for {IDF_TARGET_NAME}
@@ -111,7 +111,7 @@ Secure Memory
 
       A specific partition in external flash is reserved for TEE. This TEE partition used for various purpose - TEE code XIP execution, secure storage, TEE OTA partition. Permission Controller is configured to protect the TEE partition from access by the REE.
 
-    .. figure:: ../../_static/esp_tee/esp_tee_flash.png
+    .. figure:: ../../../_static/esp_tee/esp_tee_flash.png
         :align: center
         :scale: 70%
         :alt: ESP TEE Flash Memory Map for {IDF_TARGET_NAME}
@@ -279,7 +279,7 @@ There is no separate provision to enable the Secure Boot for TEE image. If Secur
 singed TEE image also will be generated during the build process.
 Signing scheme and signing key will be same as for the Application image. For details on Secure Boot please refer <IDF Secure Boot>.
 
-    .. figure:: ../../_static/esp_tee/esp_tee_secure_boot.png
+    .. figure:: ../../../_static/esp_tee/esp_tee_secure_boot.png
         :align: center
         :alt: ESP TEE Secure Boot for {IDF_TARGET_NAME}
         :figclass: align-center
@@ -422,7 +422,7 @@ The Entity Attestation Token
 
 The device generates the attestation token in the following structure in JSON format.
 
-    .. figure:: ../../_static/esp_tee/tee_attestation_evidence.png
+    .. figure:: ../../../_static/esp_tee/tee_attestation_evidence.png
         :align: center
         :scale: 90%
         :alt: ESP TEE Attestation Evidence
@@ -560,11 +560,11 @@ Over The Air Updates (OTA)
 
 - The OTA update mechanism allows a device to update itself based on data received while the normal firmware is running (for example, over Wi-Fi or Bluetooth).
 
-- While OTA updates for application images are extensively documented :doc:`here <../api-reference/system/ota>`, this section specifically details how OTA updates for the TEE image are securely managed.
+- While OTA updates for application images are extensively documented :doc:`here <../../api-reference/system/ota>`, this section specifically details how OTA updates for the TEE image are securely managed.
 
 - TEE OTA requires configuring the partition table of the device with at least two TEE OTA app slot partitions (i.e., ``tee_0`` and ``tee_1``) and a TEE OTA Data Partition (type ``data`` and subtype ``tee_otadata``).
 
-    .. figure:: ../../_static/esp_tee/esp_tee_ota_flash_partitions.png
+    .. figure:: ../../../_static/esp_tee/esp_tee_ota_flash_partitions.png
         :align: center
         :alt: ESP TEE OTA Flash Partition
         :figclass: align-center
@@ -607,7 +607,7 @@ Bootup Flow and Image Rollback
     - If :ref:`Secure Boot <secure_boot-guide>` is enabled, the bootloader will verify the TEE and the non-secure app.
 
 
-    .. figure:: ../../_static/esp_tee/esp_tee_ota_flow.png
+    .. figure:: ../../../_static/esp_tee/esp_tee_ota_flow.png
         :align: center
         :alt: ESP TEE OTA Flow
         :figclass: align-center
@@ -639,7 +639,7 @@ The table below describes the code examples available in the directory :example:
 Unit Testing
 ============
 
-- The ESP-TEE framework utilizes the :doc:`pytest in ESP-IDF <../contribute/esp-idf-tests-with-pytest>` framework for executing the dedicated unit tests on the target. The test application includes cases spanning the modules listed below and can be located in the ``components`` directory at :component:`esp_tee/test_apps`.
+- The ESP-TEE framework utilizes the :doc:`pytest in ESP-IDF <../../contribute/esp-idf-tests-with-pytest>` framework for executing the dedicated unit tests on the target. The test application includes cases spanning the modules listed below and can be located in the ``components`` directory at :component:`esp_tee/test_apps`.
 
   - Secure service call interface
   - Interrupts and exception handling

@@ -1,1 +1,1 @@
-.. include:: ../../en/security/tee.rst
+.. include:: ../../en/security/tee/tee.rst
