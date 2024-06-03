@@ -46,64 +46,120 @@ Attestation Flow
 #. The relying party determines the trustworthiness of the device based on the attestation result and its predefined policy. Subsequently, it communicates this determination to the device.
 
 
-The Entity Attestation Token
-----------------------------
+Entity Attestation Token
+------------------------
 
-The device generates the attestation token in the following structure in JSON format.
+- The Entity Attestation Token (EAT) is a small blob of data that contains claims and is cryptographically signed. The cryptographic signing secures the token, so the means to convey the token does not need to provide any security.
+- When an attestation request is sent to the device, it generates the EAT in the predefined JSON format as given below. The token contains all the necessary information about the hardware and software entities on device.
+- Here, an ECDSA key-pair from the TEE secure storage is used for signing the EAT, utilizing the slot ID mentioned in the attestation request. The EAT contains the **compressed** ECDSA public key as well as the ``R`` and ``S`` components of the signature.
 
     .. figure:: ../../../_static/esp_tee/tee_attestation_evidence.png
         :align: center
-        :scale: 90%
+        :scale: 75%
         :alt: ESP TEE Attestation Evidence
         :figclass: align-center
 
         ESP-TEE: Attestation Evidence
 
-**Header**
+EAT: Header
+^^^^^^^^^^^
 
 .. list-table::
     :header-rows: 1
-    :widths: 20 60
+    :widths: 25 65 65
     :align: center
 
     * - **Claim**
       - **Description**
+      - **Comments**
     * - Magic
       - Identifies the commencement of the EAT
+      -
     * - Encryption Algorithm
       - Specifies encryption algorithm details if the EAT is encrypted
+      -
     * - Signing Algorithm
       - Specifies signing algorithm details if the EAT is signed
+      - Currently, only ``ecdsa_secp256r1_sha256`` is supported
     * - Key ID
       - Identifies the key to be utilized by the device for encryption and signing
+      - TEE secure storage slot ID
 
-**Claim Table**
+EAT: Claim Table
+^^^^^^^^^^^^^^^^
 
 .. list-table::
     :header-rows: 1
-    :widths: 25 60
+    :widths: 25 65 65
     :align: center
 
     * - **Claim**
       - **Description**
+      - **Comments**
     * - Nonce
       - For protection from Reply Attack. If attestation is initiated by the device, it provides the nonce as part of the attestation request to the Relying Party.
+      -
     * - Client ID
       - Relying Party identification
+      -
     * - Device ID
       - Device identification (should be unique)
+      - SHA256 digest of the device MAC address
     * - Device Version
       - SoC H/W revision from eFuse
+      -
     * - Instance ID
-      - Instance identification (E.g. public-key hash for the active session)
+      - Instance identification
+      - Public-key hash (SHA256) from the current secure storage slot for the active session
     * - Certification Reference
       - PSA certification ID
+      -
     * - Device State
       - Development/Production Mode
+      -
     * - Software Measurement
       - Details of the active firmware components - for e.g. app version, ESP-IDF version, digest, etc. There will be one entry of this type in the EAT for each firmware in the device.
+      -
 
-**Sample EAT in JSON format**
+EAT: Software Measurement
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. list-table::
+    :header-rows: 1
+    :widths: 30 60 60
+    :align: center
+
+    * - **Key**
+      - **Description**
+      - **Comments**
+    * - Version
+      - Entity image version
+      - Not applicable to the bootloader
+    * - ESP-IDF Version
+      -
+      - Not applicable to the bootloader
+    * - Secure Version
+      - For firmware anti-rollback support
+      - Applicable only to the REE application
+    * - Digest: Type
+      -
+      - Currently, only ``SHA256`` is supported
+    * - Digest: Calculated Value
+      -
+      -
+    * - Digest: Validation
+      - Whether the calculated digest matches the one embedded in the firmware image
+      -
+    * - Secure Boot signature verification status
+      -
+      -
+    * - Secure Padding status
+      -
+      - For more details, refer :ref:`here <secure_padding>`.
+
+
+Sample EAT in JSON format
+^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: JSON
 
@@ -118,7 +174,7 @@ The device generates the attestation token in the following structure in JSON fo
       "nonce": -1582119980,
       "client_id": 262974944,
       "device_ver": 1,
-      "device_id": "f7a691b0529ef1267d2c0e8d908dca41",
+      "device_id": "e8cddb2a7f9a5a7c61735d6dda26e4bd153c6d772a9be6f26bd321dfe25e0ac8",
       "instance_id": "1adba85e0df997fd961f25a9e312430cef162b5c69466cd5b172f1e65ac7360c",
       "psa_cert_ref": "0716053550477-10100",
       "device_status": 255,
