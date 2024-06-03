@@ -38,11 +38,20 @@ TEST_CASE("Test PMS violation on core1", "[pms_violation]")
 
 #if CONFIG_IDF_TARGET_ESP32C6
 #include "soc/aes_reg.h"
+#include "soc/efuse_reg.h"
 
-TEST_CASE("Test APM violation interrupt", "[pms_violation]")
+TEST_CASE("Test APM violation interrupt: AES", "[pms_violation]")
 {
     uint32_t val = UINT32_MAX;
     val = REG_READ(AES_DATE_REG);
+    TEST_ASSERT_EQUAL(0, val);
+    TEST_FAIL_MESSAGE("APM violation interrupt should have been generated");
+}
+
+TEST_CASE("Test APM violation interrupt: eFuse", "[pms_violation]")
+{
+    uint32_t val = UINT32_MAX;
+    val = REG_READ(EFUSE_RD_SYS_PART1_DATA0_REG);
     TEST_ASSERT_EQUAL(0, val);
     TEST_FAIL_MESSAGE("APM violation interrupt should have been generated");
 }

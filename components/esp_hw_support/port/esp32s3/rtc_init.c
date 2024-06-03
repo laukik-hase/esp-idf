@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2015-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2015-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -94,7 +94,8 @@ void rtc_init(rtc_config_t cfg)
     REG_SET_FIELD(RTC_CNTL_TIMER2_REG, RTC_CNTL_ULPCP_TOUCH_START_WAIT, RTC_CNTL_ULPCP_TOUCH_START_WAIT_DEFAULT);
 
     if (cfg.cali_ocode) {
-        uint32_t blk_ver_major = efuse_ll_get_blk_version_major(); // IDF-5366
+        uint32_t blk_ver = efuse_hal_chip_revision();
+        uint32_t blk_ver_major = (uint32_t)(blk_ver / 100); // IDF-5366
         //default blk_ver_major will fallback to using the self-calibration way for OCode
         bool ocode_efuse_cali = (blk_ver_major == 1);
         if (ocode_efuse_cali) {
@@ -325,6 +326,7 @@ static void calibrate_ocode(void)
 #endif // #if !defined(BOOTLOADER_BUILD) && !defined(CONFIG_APP_BUILD_TYPE_PURE_RAM_APP)
 }
 
+#ifndef CONFIG_SECURE_ENABLE_TEE
 static uint32_t get_dig_dbias_by_efuse(uint8_t pvt_scheme_ver)
 {
     assert(pvt_scheme_ver == 1);
@@ -392,8 +394,10 @@ static void rtc_set_stored_dbias(void)
     3. a reasonable rtc_dbias can be calculated by a certion formula.
     4. save these values for reuse
     */
-    uint8_t blk_minor = efuse_ll_get_blk_version_minor();
-    uint8_t blk_major = efuse_ll_get_blk_version_major();
+
+    uint32_t blk_ver = efuse_hal_chip_revision();
+    uint8_t blk_minor = (uint8_t)(blk_ver / 100);
+    uint8_t blk_major = (uint8_t)(blk_ver % 100);
     uint8_t pvt_scheme_ver = 0;
     if ( (blk_major <= 1 && blk_minor == 1) || blk_major > 1 || (blk_major == 1 && blk_minor >= 2) ) {
         /* PVT supported after blk_ver 1.2 */
@@ -415,3 +419,9 @@ static void rtc_set_stored_dbias(void)
         ESP_HW_LOGD(TAG, "core voltage not decided in efuse, use default value.");
     }
 }
+#else
+static void rtc_set_stored_dbias(void)
+{
+    ESP_HW_LOGD(TAG, "core voltage not decided in efuse with esp-tee enabled, use default value.");
+}
+#endif

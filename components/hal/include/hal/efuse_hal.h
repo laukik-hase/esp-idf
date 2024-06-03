@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -54,9 +54,17 @@ uint32_t efuse_hal_get_major_chip_version(void);
 uint32_t efuse_hal_get_minor_chip_version(void);
 
 /**
- * @brief Returns wafer version major
+ * @brief Returns the status of whether the bootloader (and OTA)
+ *        will check the maximum chip version or not.
+ *
+ * @return true - Skip the maximum chip version check.
  */
 bool efuse_hal_get_disable_wafer_version_major(void);
+
+/**
+ * @brief Returns the chip package version
+ */
+uint32_t efuse_hal_get_chip_ver_pkg(void);
 
 #if SOC_ECDSA_SUPPORTED
 /**
@@ -67,6 +75,13 @@ bool efuse_hal_get_disable_wafer_version_major(void);
  * @param efuse_key_blk Efuse key block number (Must be in [EFUSE_BLK_KEY0...EFUSE_BLK_KEY_MAX - 1] range)
  */
 void efuse_hal_set_ecdsa_key(int efuse_key_blk);
+#endif
+
+#if SOC_SPI_MEM_SUPPORT_OPI_MODE
+/**
+ * @brief Returns the flash type: QSPI or OPI
+ */
+uint32_t efuse_hal_get_flash_type(void);
 #endif
 
 #ifdef __cplusplus

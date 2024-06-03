@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -385,25 +385,25 @@ static void esp_tee_pms_pif_config(void)
     /* Efuse peripheral region protection. */
     /* FIXME: Cannot protect eFuse peripheral till IDF-7292 is fixed */
     /* Core0 Region PMS configuration for efuse Register address space. */
-    // {
-    //     REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_3_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_0,
-    //                   (DR_REG_EFUSE_BASE >> 2));
-    //     REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_4_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_1,
-    //                   ((EFUSE_DATE_REG+4) >> 2));
+    {
+        REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_3_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_0,
+                      (DR_REG_EFUSE_BASE >> 2));
+        REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_4_REG, SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_ADDR_1,
+                      ((EFUSE_DATE_REG+4) >> 2));
 
-    //     /* Core0 World1 Area0 access restricted. */
-    //     REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_2_REG,
-    //                   SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_WORLD_1_AREA_0, 0b00);
+        /* Core0 World1 Area0 access restricted. */
+        REG_SET_FIELD(SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_2_REG,
+                      SENSITIVE_CORE_0_REGION_PMS_CONSTRAIN_WORLD_1_AREA_0, 0b00);
 
-    //     REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_3_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_0,
-    //                   (DR_REG_EFUSE_BASE >> 2));
-    //     REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_4_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_1,
-    //                   ((EFUSE_DATE_REG+4) >> 2));
+        REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_3_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_0,
+                      (DR_REG_EFUSE_BASE >> 2));
+        REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_4_REG, SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_ADDR_1,
+                      ((EFUSE_DATE_REG+4) >> 2));
 
-    //     /* Core1 World1 Area0 access restricted. */
-    //     REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_2_REG,
-    //                   SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_WORLD_1_AREA_0, 0b00);
-    // }
+        /* Core1 World1 Area0 access restricted. */
+        REG_SET_FIELD(SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_2_REG,
+                      SENSITIVE_CORE_1_REGION_PMS_CONSTRAIN_WORLD_1_AREA_0, 0b00);
+    }
 
     tee_protect_isr_source(ETS_DMA_APBPERI_PMS_INTR_SOURCE);
     tee_protect_isr_source(ETS_CORE0_IRAM0_PMS_INTR_SOURCE);
