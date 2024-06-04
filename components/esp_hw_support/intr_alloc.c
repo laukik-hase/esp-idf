@@ -36,6 +36,10 @@ static const char* TAG = "intr_alloc";
 #define ETS_INTERNAL_SW1_INTR_NO 29
 #define ETS_INTERNAL_PROFILING_INTR_NO 11
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+#define ETS_SECURE_TEE_INTR_NO 14
+#endif
+
 /*
 Define this to debug the choices made when allocating the interrupt. This leads to much debugging
 output within a critical region, which can lead to weird effects like e.g. the interrupt watchdog
@@ -241,6 +245,13 @@ static bool is_vect_desc_usable(vector_desc_t *vd, int flags, int cpu, int force
     int x = vd->intno;
     esp_cpu_intr_desc_t intr_desc;
     esp_cpu_intr_get_desc(cpu, x, &intr_desc);
+
+#if defined (CONFIG_SECURE_ENABLE_TEE) && defined(CONFIG_IDF_TARGET_ESP32C6)
+    if (vd->intno == ETS_SECURE_TEE_INTR_NO) {
+        ALCHLOG("....Unusable: special-purpose int");
+        return false;
+    }
+#endif
 
     if (intr_desc.flags & ESP_CPU_INTR_DESC_FLAG_RESVD) {
         ALCHLOG("....Unusable: reserved");
