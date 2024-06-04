@@ -66,7 +66,7 @@ typedef struct {
     uint32_t nonce;
     uint32_t client_id;
     uint32_t device_ver;
-    uint8_t device_id[16];
+    uint8_t device_id[SHA256_DIGEST_SZ];
     uint8_t instance_id[SHA256_DIGEST_SZ];
     char psa_cert_ref[32];
     uint8_t device_stat;

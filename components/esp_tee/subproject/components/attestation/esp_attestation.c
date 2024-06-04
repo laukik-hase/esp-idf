@@ -48,17 +48,61 @@ static void free_sw_claim_list(void)
     }
 }
 
+static esp_err_t fetch_device_id(uint8_t *devid_buf)
+{
+    if (devid_buf == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint8_t mac_addr[6] = {0};
+    esp_err_t err = esp_efuse_read_field_blob(ESP_EFUSE_MAC, mac_addr, sizeof(mac_addr) * 8);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to read MAC from eFuse!");
+        goto exit;
+    }
+
+    esp_att_sha256_context ctx;
+    esp_att_sha256_init(&ctx);
+
+    int ret = esp_att_sha256_starts(&ctx, false);
+    if (ret != 0) {
+        esp_att_sha256_free(&ctx);
+        err = ESP_FAIL;
+        goto exit;
+    }
+
+    ret = esp_att_sha256_update(&ctx, (const unsigned char *)mac_addr, sizeof(mac_addr));
+    if (ret != 0) {
+        esp_att_sha256_free(&ctx);
+        err = ESP_FAIL;
+        goto exit;
+    }
+
+    uint8_t digest[SHA256_DIGEST_SZ] = {0};
+    ret = esp_att_sha256_finish(&ctx, digest);
+    if (ret != 0) {
+        esp_att_sha256_free(&ctx);
+        err = ESP_FAIL;
+        goto exit;
+    }
+
+    memcpy(devid_buf, digest, SHA256_DIGEST_SZ);
+    esp_att_sha256_free(&ctx);
+
+exit:
+    return err;
+}
+
 static esp_err_t populate_att_token_cfg(esp_att_token_cfg_t *cfg, const esp_att_ecdsa_keypair_t *keypair)
 {
     if (cfg == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    esp_err_t err = esp_efuse_read_field_blob(ESP_EFUSE_OPTIONAL_UNIQUE_ID, cfg->device_id, sizeof(cfg->device_id) * 8);
+    esp_err_t err = fetch_device_id(cfg->device_id);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to read device ID from eFuse!");
-        err = ESP_FAIL;
-        goto exit;
+        ESP_LOGE(TAG, "Failed to get the device ID!");
+        return err;
     }
 
     err = esp_att_utils_ecdsa_get_pubkey_digest(keypair, cfg->instance_id, sizeof(cfg->instance_id));
@@ -71,8 +115,7 @@ static esp_err_t populate_att_token_cfg(esp_att_token_cfg_t *cfg, const esp_att_
     /* TODO: Decide what all fields we need here */
     cfg->device_stat = 0xFF;
 
-exit:
-    return err;
+    return ESP_OK;
 }
 
 static esp_err_t populate_sw_claim_data(void)
