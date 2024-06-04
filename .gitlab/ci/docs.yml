@@ -135,17 +135,17 @@ build_docs_html_partial:
       - DOCLANG: "zh_CN"
         DOCTGT: "esp32c6"
 
-#build_docs_pdf:
-#  extends:
-#    - .build_docs_template
-#    - .doc-rules:build:docs-full
-#  artifacts:
-#    when: always
-#    paths:
-#      - docs/_build/*/*/latex/*
-#    expire_in: 4 days
-#  variables:
-#    DOC_BUILDERS: "latex"
+build_docs_pdf:
+ extends:
+   - .build_docs_template
+   - .doc-rules:build:docs-full
+ artifacts:
+   when: always
+   paths:
+     - docs/_build/*/*/latex/*
+   expire_in: 4 days
+ variables:
+   DOC_BUILDERS: "latex"
 
 .deploy_docs_template:
   image: $ESP_IDF_DOC_ENV_IMAGE
