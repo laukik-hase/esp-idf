@@ -213,7 +213,7 @@ apm_ctrl_region_config_data_t lp_apm_pms_data[] = {
     /* Region2: LP Peri 2. (RW) */
     {
         .regn_num = 2,
-        .regn_start_addr = EFUSE_RD_USR_DATA1_REG,
+        .regn_start_addr = EFUSE_RD_USR_DATA0_REG,
         .regn_end_addr   = (DR_REG_TRACE_BASE - 0x04),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
