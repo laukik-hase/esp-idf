@@ -44,6 +44,7 @@ uint8_t bootloader_utility_tee_get_next_update_partition(const esp_partition_pos
  */
 esp_err_t bootloader_utility_tee_mark_app_valid_and_cancel_rollback(const esp_partition_pos_t *tee_ota_info);
 
+#ifdef CONFIG_IDF_TARGET_ESP32C6
 /**
  * @brief
  *
@@ -56,6 +57,7 @@ uint32_t bootloader_flash_execute_command_common(
      uint8_t dummy_len,
      uint8_t mosi_len, uint32_t mosi_data,
      uint8_t miso_len);
+#endif
 
 #ifdef __cplusplus
 }

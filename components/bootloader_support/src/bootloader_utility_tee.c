@@ -276,6 +276,7 @@ esp_err_t bootloader_utility_tee_mark_app_valid_and_cancel_rollback(const esp_pa
     return update_tee_otadata(tee_ota_info, tee_app_slot, ESP_TEE_OTA_IMG_VALID);
 }
 
+#ifdef CONFIG_IDF_TARGET_ESP32C6
 IRAM_ATTR uint32_t bootloader_flash_execute_command_common(
     uint8_t command,
     uint32_t addr_len, uint32_t address,
@@ -341,3 +342,4 @@ IRAM_ATTR uint32_t bootloader_flash_execute_command_common(
     }
     return ret;
 }
+#endif
