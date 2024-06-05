@@ -420,4 +420,16 @@ esp_err_t IRAM_ATTR __wrap_spi_flash_hal_setup_read_suspend(spi_flash_host_inst_
 {
     return esp_tee_service_call(6, SS_SPI_FLASH_HAL_SETUP_READ_SUSPEND, host, sus_conf);
 }
+
+IRAM_ATTR uint32_t __wrap_bootloader_flash_execute_command_common(
+    uint8_t command,
+    uint32_t addr_len, uint32_t address,
+    uint8_t dummy_len,
+    uint8_t mosi_len, uint32_t mosi_data,
+    uint8_t miso_len)
+{
+    return esp_tee_service_call(8, SS_BOOTLOADER_FLASH_EXECUTE_COMMAND_COMMON,
+                                command, addr_len, address, dummy_len, mosi_len,
+                                mosi_data, miso_len);
+}
 #endif //CONFIG_IDF_TARGET_ESP32C6

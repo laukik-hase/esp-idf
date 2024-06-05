@@ -486,6 +486,17 @@ esp_rom_spiflash_result_t _ss_esp_rom_spiflash_read(uint32_t src_addr, uint32_t 
 {
     return esp_rom_spiflash_read(src_addr, dest, len);
 }
+
+IRAM_ATTR uint32_t _ss_bootloader_flash_execute_command_common(
+    uint8_t command,
+    uint32_t addr_len, uint32_t address,
+    uint8_t dummy_len,
+    uint8_t mosi_len, uint32_t mosi_data,
+    uint8_t miso_len)
+{
+    return bootloader_flash_execute_command_common(command, addr_len, address, dummy_len,
+                            mosi_len, mosi_data, miso_len);
+}
 #endif
 
 /**

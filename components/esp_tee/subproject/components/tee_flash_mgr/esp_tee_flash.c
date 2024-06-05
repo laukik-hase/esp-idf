@@ -484,10 +484,11 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
         return -1;
     }
 
-    if (!tee_addr_in_allowed_prange(dest_addr)) {
-        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
-        return -1;
-    }
+    /* TBD: IDF-9984 Protecting passive TEE partition. */
+    // if (!tee_addr_in_allowed_prange(dest_addr)) {
+    //     ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+    //     return -1;
+    // }
 
     esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
@@ -514,10 +515,11 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size)
         return -1;
     }
 
-    if (!tee_addr_in_allowed_prange(start_addr)) {
-        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
-        return -1;
-    }
+    /* TBD: IDF-9984 Protecting passive TEE partition. */
+    // if (!tee_addr_in_allowed_prange(start_addr)) {
+    //     ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+    //     return -1;
+    // }
 
     size_t start = start_addr / FLASH_SECTOR_SIZE;
     size_t end = start + size / FLASH_SECTOR_SIZE;
