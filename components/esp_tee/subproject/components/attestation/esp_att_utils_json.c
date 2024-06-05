@@ -27,7 +27,7 @@
 
 #define ESP_ATT_HDR_JSON_MAX_SZ     (128)
 
-#define ESP_ATT_EAT_DEV_ID_SZ       (16)
+#define ESP_ATT_EAT_DEV_ID_SZ       (32)
 #define ESP_ATT_CLAIM_JSON_MAX_SZ   (384)
 #define ESP_ATT_EAT_JSON_MAX_SZ     (1152)
 
