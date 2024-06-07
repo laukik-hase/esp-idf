@@ -52,10 +52,10 @@ MEMORY
   intr_stack_tee_seg (RW)  :             org = SRAM_INTR_STACK_TEE_ORG, len = CONFIG_SECURE_TEE_INTR_STACK_SIZE
 
 /* TEE flash data section */
-  flash_data_seg (R) :                   org = 0x42400020, len = 0x400000 - 0x20
+  flash_data_seg (R) :                   org = CONFIG_SECURE_TEE_IROM_START + 0x20, len = CONFIG_SECURE_TEE_IROM_SIZE - 0x20
 
 /* TEE flash text section */
-  flash_text_seg (RX):                   org = 0x42400020, len = 0x400000 - 0x20
+  flash_text_seg (RX):                   org = CONFIG_SECURE_TEE_IROM_START, len = CONFIG_SECURE_TEE_IROM_SIZE - 0x20
 }
 
 SECTIONS

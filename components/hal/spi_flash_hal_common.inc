@@ -40,6 +40,7 @@ void spi_flash_hal_poll_cmd_done(spi_flash_host_inst_t *host)
     }
 }
 
+#ifndef CONFIG_SECURE_ENABLE_TEE
 esp_err_t spi_flash_hal_device_config(spi_flash_host_inst_t *host)
 {
     spi_flash_hal_context_t* ctx = (spi_flash_hal_context_t*)host;
@@ -144,6 +145,7 @@ esp_err_t spi_flash_hal_configure_host_io_mode(
     spi_flash_ll_set_read_mode(dev, io_mode);
     return ESP_OK;
 }
+#endif
 
 esp_err_t spi_flash_hal_common_command(spi_flash_host_inst_t *host, spi_flash_trans_t *trans)
 {

@@ -10,6 +10,7 @@
 #include "hal/efuse_hal.h"
 
 #include "esp_rom_efuse.h"
+#include "esp_rom_spiflash.h"
 #include "esp_flash_encrypt.h"
 #include "hal/sha_hal.h"
 #include "soc/soc_caps.h"
@@ -37,6 +38,15 @@
 #include "xtensa/xtruntime.h"
 #endif
 
+#if CONFIG_IDF_TARGET_ESP32C6
+#include "hal/mmu_hal.h"
+#include "hal/spi_flash_hal.h"
+#include "esp_flash.h"
+#include "spi_flash_chip_generic.h"
+#include "memspi_host_driver.h"
+#include "bootloader_utility_tee.h"
+#endif
+
 #define ESP_TEE_MAX_INPUT_ARG 10
 
 static const char *TAG = "esp_tee_sec_srv";
@@ -52,6 +62,7 @@ typedef void (*secure_service_t)(void);
 extern const secure_service_t tee_secure_service_table[];
 
 #if CONFIG_IDF_TARGET_ESP32C6
+
 /* TODO: Move to a dedicated header */
 extern void esp_tee_intc_int_global_enable(void);
 extern void esp_tee_intc_int_enable(uint32_t intr_mask);
@@ -303,7 +314,7 @@ int _ss_esp_tee_ota_end(void)
 }
 
 esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
-                                         uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
+        uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
 {
     return esp_att_generate_token(nonce, client_id, psa_cert_ref, token_buf, token_buf_size, token_len);
 }
@@ -345,6 +356,147 @@ void _ss_esprv_intc_int_edge_ack(int intr_num)
     esp_tee_intc_int_edge_ack(intr_num);
 }
 
+/* MMU APIs */
+void _ss_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vaddr,
+                            uint32_t paddr, uint32_t len, uint32_t *out_len)
+{
+    if (tee_addr_in_allowed_vrange(vaddr) && tee_addr_in_allowed_prange(paddr)) {
+        return;
+    }
+    mmu_hal_map_region(mmu_id, mem_type, vaddr, paddr, len, out_len);
+}
+
+void _ss_mmu_hal_unmap_region(uint32_t mmu_id, uint32_t vaddr, uint32_t len)
+{
+    if (tee_addr_in_allowed_vrange(vaddr)) {
+        return;
+    }
+    mmu_hal_unmap_region(mmu_id, vaddr, len);
+}
+
+bool _ss_mmu_hal_vaddr_to_paddr(uint32_t mmu_id, uint32_t vaddr, uint32_t *out_paddr, mmu_target_t *out_target)
+{
+    return mmu_hal_vaddr_to_paddr(mmu_id, vaddr, out_paddr, out_target);
+}
+
+bool _ss_mmu_hal_paddr_to_vaddr(uint32_t mmu_id, uint32_t paddr, mmu_target_t target, mmu_vaddr_t type, uint32_t *out_vaddr)
+{
+    return mmu_hal_paddr_to_vaddr(mmu_id, paddr, target, type, out_vaddr);
+}
+
+/* Flash APIs */
+esp_err_t _ss_spi_flash_hal_device_config(spi_flash_host_inst_t *host)
+{
+    return spi_flash_hal_device_config(host);
+}
+
+esp_err_t _ss_spi_flash_hal_read(spi_flash_host_inst_t *host, void *buffer, uint32_t address, uint32_t read_len)
+{
+    if (tee_addr_in_allowed_prange(address)) {
+        return ESP_FAIL;
+    }
+    return spi_flash_hal_read(host, buffer, address, read_len);
+}
+
+void _ss_spi_flash_hal_program_page(spi_flash_host_inst_t *host, const void *buffer, uint32_t address, uint32_t length)
+{
+    if (tee_addr_in_allowed_prange(address)) {
+        return;
+    }
+    spi_flash_hal_program_page(host, buffer, address, length);
+}
+
+esp_err_t _ss_spi_flash_hal_common_command(spi_flash_host_inst_t *host, spi_flash_trans_t *trans)
+{
+    return spi_flash_hal_common_command(host, trans);
+}
+
+void _ss_spi_flash_hal_erase_sector(spi_flash_host_inst_t *host, uint32_t start_address)
+{
+    if (tee_addr_in_allowed_prange(start_address)) {
+        return;
+    }
+    spi_flash_hal_erase_sector(host, start_address);
+}
+
+void _ss_spi_flash_hal_erase_block(spi_flash_host_inst_t *host, uint32_t start_address)
+{
+    if (tee_addr_in_allowed_prange(start_address)) {
+        return;
+    }
+    spi_flash_hal_erase_block(host, start_address);
+}
+
+esp_err_t _ss_spi_flash_hal_set_write_protect(spi_flash_host_inst_t *host, bool wp)
+{
+    return spi_flash_hal_set_write_protect(host, wp);
+}
+
+void _ss_spi_flash_hal_erase_chip(spi_flash_host_inst_t *host)
+{
+    spi_flash_hal_erase_chip(host);
+}
+
+bool _ss_spi_flash_hal_supports_direct_write(spi_flash_host_inst_t *host, const void *p)
+{
+    return spi_flash_hal_supports_direct_write(host, p);
+}
+
+bool _ss_spi_flash_hal_supports_direct_read(spi_flash_host_inst_t *host, const void *p)
+{
+    return spi_flash_hal_supports_direct_read(host, p);
+}
+
+uint32_t _ss_spi_flash_hal_check_status(spi_flash_host_inst_t *host)
+{
+    return spi_flash_hal_check_status(host);
+}
+
+esp_err_t _ss_spi_flash_chip_generic_config_host_io_mode(esp_flash_t *chip, uint32_t flags)
+{
+    return spi_flash_chip_generic_config_host_io_mode(chip, flags);
+}
+
+esp_err_t _ss_memspi_host_flush_cache(spi_flash_host_inst_t *host, uint32_t addr, uint32_t size)
+{
+    return memspi_host_flush_cache(host, addr, size);
+}
+
+void _ss_spi_flash_hal_resume(spi_flash_host_inst_t *host)
+{
+    spi_flash_hal_resume(host);
+}
+
+void _ss_spi_flash_hal_suspend(spi_flash_host_inst_t *host)
+{
+    spi_flash_hal_suspend(host);
+}
+
+esp_err_t _ss_spi_flash_hal_setup_read_suspend(spi_flash_host_inst_t *host, const spi_flash_sus_cmd_conf *sus_conf)
+{
+    return spi_flash_hal_setup_read_suspend(host, sus_conf);
+}
+
+esp_rom_spiflash_result_t _ss_esp_rom_spiflash_config_readmode(esp_rom_spiflash_read_mode_t mode)
+{
+    return esp_rom_spiflash_config_readmode(mode);
+}
+
+esp_rom_spiflash_result_t _ss_esp_rom_spiflash_read(uint32_t src_addr, uint32_t *dest, int32_t len)
+{
+    return esp_rom_spiflash_read(src_addr, dest, len);
+}
+
+IRAM_ATTR uint32_t _ss_bootloader_flash_execute_command_common(
+    uint8_t command,
+    uint32_t addr_len, uint32_t address,
+    uint8_t dummy_len,
+    uint8_t mosi_len, uint32_t mosi_data,
+    uint8_t miso_len)
+{
+    return bootloader_flash_execute_command_common(command, addr_len, address, dummy_len,
+                            mosi_len, mosi_data, miso_len);
+}
 #endif
 
 /**

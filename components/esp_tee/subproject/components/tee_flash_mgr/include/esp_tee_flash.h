@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -166,3 +166,21 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size);
  * @return int         0: no error; -1 otherwise.
  */
 int esp_tee_flash_image_verify(esp_image_load_mode_t mode, const esp_partition_pos_t *part, esp_image_metadata_t *data);
+
+/**
+ * @brief Check if given address is in TEE flash virtual address space.
+ *
+ * @param dest_addr address to be check.
+ *
+ * @return bool   true: address in range; false otherwise.
+ */
+bool tee_addr_in_allowed_vrange(size_t dest_addr);
+
+/**
+ * @brief Check if given address is in TEE flash physical address space.
+ *
+ * @param dest_addr address to be check.
+ *
+ * @return bool   true: address in range; false otherwise.
+ */
+bool tee_addr_in_allowed_prange(size_t dest_addr);
