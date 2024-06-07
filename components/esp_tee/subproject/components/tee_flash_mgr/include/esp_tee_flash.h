@@ -174,8 +174,9 @@ int esp_tee_flash_image_verify(esp_image_load_mode_t mode, const esp_partition_p
  *
  * @return bool   true: address in range; false otherwise.
  */
-bool tee_addr_in_allowed_vrange(size_t dest_addr);
+bool tee_addr_in_protected_vrange(size_t dest_addr);
 
+#if CONFIG_IDF_TARGET_ESP32C6
 /**
  * @brief Check if given address is in TEE flash physical address space.
  *
@@ -183,4 +184,5 @@ bool tee_addr_in_allowed_vrange(size_t dest_addr);
  *
  * @return bool   true: address in range; false otherwise.
  */
-bool tee_addr_in_allowed_prange(size_t dest_addr);
+bool tee_addr_in_protected_prange(size_t dest_addr);
+#endif
