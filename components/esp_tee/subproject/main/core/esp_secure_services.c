@@ -360,7 +360,8 @@ void _ss_esprv_intc_int_edge_ack(int intr_num)
 void _ss_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vaddr,
                             uint32_t paddr, uint32_t len, uint32_t *out_len)
 {
-    if (tee_addr_in_allowed_vrange(vaddr) && tee_addr_in_allowed_prange(paddr)) {
+    if (tee_addr_in_protected_vrange(vaddr) || tee_addr_in_protected_prange(paddr)) {
+        ESP_LOGD(TAG, "%s - Address is in TEE range, not accessible!", __func__);
         return;
     }
     mmu_hal_map_region(mmu_id, mem_type, vaddr, paddr, len, out_len);
@@ -368,7 +369,8 @@ void _ss_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vad
 
 void _ss_mmu_hal_unmap_region(uint32_t mmu_id, uint32_t vaddr, uint32_t len)
 {
-    if (tee_addr_in_allowed_vrange(vaddr)) {
+    if (tee_addr_in_protected_vrange(vaddr)) {
+        ESP_LOGD(TAG, "%s - Address is in TEE range, not accessible!", __func__);
         return;
     }
     mmu_hal_unmap_region(mmu_id, vaddr, len);
@@ -392,7 +394,8 @@ esp_err_t _ss_spi_flash_hal_device_config(spi_flash_host_inst_t *host)
 
 esp_err_t _ss_spi_flash_hal_read(spi_flash_host_inst_t *host, void *buffer, uint32_t address, uint32_t read_len)
 {
-    if (tee_addr_in_allowed_prange(address)) {
+    if (tee_addr_in_protected_prange(address)) {
+        ESP_LOGD(TAG, "%s - Address is in TEE range, not accessible!", __func__);
         return ESP_FAIL;
     }
     return spi_flash_hal_read(host, buffer, address, read_len);
@@ -400,7 +403,8 @@ esp_err_t _ss_spi_flash_hal_read(spi_flash_host_inst_t *host, void *buffer, uint
 
 void _ss_spi_flash_hal_program_page(spi_flash_host_inst_t *host, const void *buffer, uint32_t address, uint32_t length)
 {
-    if (tee_addr_in_allowed_prange(address)) {
+    if (tee_addr_in_protected_prange(address)) {
+        ESP_LOGD(TAG, "%s - Address is in TEE range, not accessible!", __func__);
         return;
     }
     spi_flash_hal_program_page(host, buffer, address, length);
@@ -413,7 +417,8 @@ esp_err_t _ss_spi_flash_hal_common_command(spi_flash_host_inst_t *host, spi_flas
 
 void _ss_spi_flash_hal_erase_sector(spi_flash_host_inst_t *host, uint32_t start_address)
 {
-    if (tee_addr_in_allowed_prange(start_address)) {
+    if (tee_addr_in_protected_prange(start_address)) {
+        ESP_LOGD(TAG, "%s - Address is in TEE range, not accessible!", __func__);
         return;
     }
     spi_flash_hal_erase_sector(host, start_address);
@@ -421,7 +426,8 @@ void _ss_spi_flash_hal_erase_sector(spi_flash_host_inst_t *host, uint32_t start_
 
 void _ss_spi_flash_hal_erase_block(spi_flash_host_inst_t *host, uint32_t start_address)
 {
-    if (tee_addr_in_allowed_prange(start_address)) {
+    if (tee_addr_in_protected_prange(start_address)) {
+        ESP_LOGD(TAG, "%s - Address is in TEE range, not accessible!", __func__);
         return;
     }
     spi_flash_hal_erase_block(host, start_address);

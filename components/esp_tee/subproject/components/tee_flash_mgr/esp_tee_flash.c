@@ -69,7 +69,14 @@ typedef struct {
     uint32_t flash_pms_a1_start_paddr;
     uint32_t flash_pms_a1_end_paddr;
 #else
-    uint32_t reserved;
+    uint32_t tee_0_start_paddr;
+    uint32_t tee_0_end_paddr;
+    uint32_t tee_1_start_paddr;
+    uint32_t tee_1_end_paddr;
+    uint32_t tee_otadata_start_paddr;
+    uint32_t tee_otadata_end_paddr;
+    uint32_t tee_secure_storage_start_paddr;
+    uint32_t tee_secure_storage_end_paddr;
 #endif
 } tee_flash_protect_info_t;
 
@@ -158,6 +165,45 @@ static esp_err_t spi_to_esp_err(esp_rom_spiflash_result_t r)
     }
 }
 
+static partition_list_t *create_partition_entry(const esp_partition_info_t* partition_info)
+{
+    partition_list_t *partition_entry = calloc(1, sizeof(partition_list_t));
+    assert(partition_entry != NULL);
+    memcpy(&partition_entry->partition, partition_info, sizeof(esp_partition_info_t));
+    return partition_entry;
+}
+
+static int get_partition_table(void)
+{
+    if (SLIST_EMPTY(&partition_table_list)) {
+        const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
+        if (partition_table == NULL) {
+            ESP_LOGE(TAG, "esp_tee_flash_mmap failed!");
+            return -1;
+        }
+
+        int num_partitions = 0;
+        if (esp_partition_table_verify(partition_table, false, &num_partitions) != 0) {
+            ESP_LOGE(TAG, "Partition table verification failed!");
+            return -1;
+        }
+
+        SLIST_INIT(&partition_table_list);
+
+        for (size_t num_parts = 0; num_parts < ESP_PARTITION_TABLE_MAX_ENTRIES; num_parts++) {
+            const esp_partition_info_t *part = &partition_table[num_parts];
+            if (part->type == PART_TYPE_END && part->subtype == PART_SUBTYPE_END) {
+                break;
+            }
+            partition_list_t *partition = create_partition_entry(part);
+            SLIST_INSERT_HEAD(&partition_table_list, partition, next);
+        }
+        esp_tee_flash_munmap(partition_table);
+    }
+
+    return 0;
+}
+
 esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
 {
     static bool is_first_call = true;
@@ -169,10 +215,6 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
         permc_ll_flash_cache_get_split_line(PERMC_SPLIT_LINE_1, &tee_prot_ctx.flash_pms_a1_start_paddr, &flash_pms_a1_size);
         tee_prot_ctx.flash_pms_a1_end_paddr = tee_prot_ctx.flash_pms_a1_start_paddr + (flash_pms_a1_size * FLASH_BLOCK_SIZE);
 
-#else
-    // To-be-implemented for C6
-    tee_prot_ctx.reserved = UINT32_MAX;
-#endif
         /* TEE active partition boundaries */
         esp_partition_info_t tee_active_info = {};
         if (esp_tee_flash_find_partition(PART_TYPE_TEE, tee_boot_part, NULL, &tee_active_info) != 0) {
@@ -182,8 +224,43 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
 
         tee_prot_ctx.tee_active_start_paddr = tee_active_info.pos.offset;
         tee_prot_ctx.tee_active_end_paddr = tee_active_info.pos.offset + tee_active_info.pos.size;
+#else
+        /* NOTE: Fetch the partition table and record TEE partitions range. */
+        if (get_partition_table() != 0) {
+            return -1;
+        }
+        partition_list_t *partition_entry;
 
-	is_first_call = false;
+        SLIST_FOREACH(partition_entry, &partition_table_list, next) {
+            uint32_t start_addr = partition_entry->partition.pos.offset;
+            uint32_t end_addr = start_addr + partition_entry->partition.pos.size;
+            switch (partition_entry->partition.type) {
+                case PART_TYPE_TEE:
+                    if (partition_entry->partition.subtype == PART_SUBTYPE_TEE_0) {
+                        tee_prot_ctx.tee_0_start_paddr = start_addr;
+                        tee_prot_ctx.tee_0_end_paddr = end_addr;
+                    } else if (partition_entry->partition.subtype == PART_SUBTYPE_TEE_1) {
+                        tee_prot_ctx.tee_1_start_paddr = start_addr;
+                        tee_prot_ctx.tee_1_end_paddr = end_addr;
+                    }
+                    if (partition_entry->partition.subtype == tee_boot_part) {
+                        tee_prot_ctx.tee_active_start_paddr = start_addr;
+                        tee_prot_ctx.tee_active_end_paddr = end_addr;
+                    }
+                    break;
+                case PART_TYPE_DATA:
+                    if (partition_entry->partition.subtype == PART_SUBTYPE_DATA_TEE_OTA) {
+                        tee_prot_ctx.tee_otadata_start_paddr = start_addr;
+                        tee_prot_ctx.tee_otadata_end_paddr = end_addr;
+                    } else if (partition_entry->partition.subtype == PART_SUBTYPE_DATA_TEE_SEC_STORAGE) {
+                        tee_prot_ctx.tee_secure_storage_start_paddr = start_addr;
+                        tee_prot_ctx.tee_secure_storage_end_paddr = end_addr;
+                    }
+                    break;
+             }
+      }
+#endif
+	    is_first_call = false;
     }
 
     return ESP_OK;
@@ -252,46 +329,6 @@ void esp_tee_flash_munmap(const void *mapping)
         current_mapped_size = 0;
         current_read_mapping = UINT32_MAX;
     }
-}
-
-static partition_list_t *create_partition_entry(const esp_partition_info_t* partition_info)
-{
-    partition_list_t *partition_entry = calloc(1, sizeof(partition_list_t));
-    assert(partition_entry != NULL);
-    memcpy(&partition_entry->partition, partition_info, sizeof(esp_partition_info_t));
-    return partition_entry;
-}
-
-static int get_partition_table(void)
-{
-    if (SLIST_EMPTY(&partition_table_list)) {
-        const esp_partition_info_t *partition_table = esp_tee_flash_mmap(ESP_PARTITION_TABLE_OFFSET, ESP_PARTITION_TABLE_MAX_LEN);
-        if (partition_table == NULL) {
-            ESP_LOGE(TAG, "esp_tee_flash_mmap failed!");
-            return -1;
-        }
-
-        int num_partitions = 0;
-        if (esp_partition_table_verify(partition_table, false, &num_partitions) != 0) {
-            ESP_LOGE(TAG, "Partition table verification failed!");
-            return -1;
-        }
-
-        SLIST_INIT(&partition_table_list);
-
-        for (size_t num_parts = 0; num_parts < ESP_PARTITION_TABLE_MAX_ENTRIES; num_parts++) {
-            const esp_partition_info_t *part = &partition_table[num_parts];
-            if (part->type == PART_TYPE_END && part->subtype == PART_SUBTYPE_END) {
-                break;
-            }
-
-            partition_list_t *partition = create_partition_entry(part);
-            SLIST_INSERT_HEAD(&partition_table_list, partition, next);
-        }
-        esp_tee_flash_munmap(partition_table);
-    }
-
-    return 0;
 }
 
 int esp_tee_flash_find_partition(uint8_t type, uint8_t subtype, const char *label, esp_partition_info_t *dest_ptr)
@@ -413,18 +450,29 @@ static int rom_spiflash_read_workaround(void)
 }
 #endif
 
-bool tee_addr_in_allowed_prange(size_t dest_addr)
+bool tee_addr_in_allowed_range(size_t dest_addr)
 {
 #if CONFIG_IDF_TARGET_ESP32S3
     /* NOTE: Address lies in the flash PMS area 1 region but not in the active TEE partition */
     return ((dest_addr >= tee_prot_ctx.flash_pms_a1_start_paddr) && (dest_addr < tee_prot_ctx.flash_pms_a1_end_paddr)) &&
            ((dest_addr < tee_prot_ctx.tee_active_start_paddr) || dest_addr >= (tee_prot_ctx.tee_active_end_paddr));
 #else
-    return ((dest_addr >= tee_prot_ctx.tee_active_start_paddr) && (dest_addr <= tee_prot_ctx.tee_active_end_paddr));
+    return ((dest_addr < tee_prot_ctx.tee_active_start_paddr) || dest_addr >= (tee_prot_ctx.tee_active_end_paddr));
 #endif
 }
 
-bool tee_addr_in_allowed_vrange(size_t dest_addr)
+#if CONFIG_IDF_TARGET_ESP32C6
+bool tee_addr_in_protected_prange(size_t dest_addr)
+{
+    return (((dest_addr >= tee_prot_ctx.tee_0_start_paddr) && (dest_addr < tee_prot_ctx.tee_0_end_paddr)) ||
+            ((dest_addr >= tee_prot_ctx.tee_1_start_paddr) && (dest_addr < tee_prot_ctx.tee_1_end_paddr)) ||
+            ((dest_addr >= tee_prot_ctx.tee_otadata_start_paddr) && (dest_addr < tee_prot_ctx.tee_otadata_end_paddr)) ||
+            ((dest_addr >= tee_prot_ctx.tee_secure_storage_start_paddr) && (dest_addr < tee_prot_ctx.tee_secure_storage_end_paddr))
+           );
+}
+#endif
+
+bool tee_addr_in_protected_vrange(size_t dest_addr)
 {
     return ((dest_addr >= CONFIG_SECURE_TEE_IROM_START) &&
             (dest_addr <= (CONFIG_SECURE_TEE_IROM_START + CONFIG_SECURE_TEE_IROM_SIZE)));
@@ -484,11 +532,10 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
         return -1;
     }
 
-    /* TBD: IDF-9984 Protecting passive TEE partition. */
-    // if (!tee_addr_in_allowed_prange(dest_addr)) {
-    //     ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
-    //     return -1;
-    // }
+    if (!tee_addr_in_allowed_range(dest_addr)) {
+        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+        return -1;
+    }
 
     esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
@@ -515,11 +562,10 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size)
         return -1;
     }
 
-    /* TBD: IDF-9984 Protecting passive TEE partition. */
-    // if (!tee_addr_in_allowed_prange(start_addr)) {
-    //     ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
-    //     return -1;
-    // }
+    if (!tee_addr_in_allowed_range(start_addr)) {
+        ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
+        return -1;
+    }
 
     size_t start = start_addr / FLASH_SECTOR_SIZE;
     size_t end = start + size / FLASH_SECTOR_SIZE;
