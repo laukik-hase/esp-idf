@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -17,6 +17,9 @@
 
 static const char *TAG = "ocode_init";
 
+#ifdef CONFIG_SECURE_ENABLE_TEE
+__attribute__((unused))
+#endif
 static void set_ocode_by_efuse(int ocode_scheme_ver)
 {
     assert(ocode_scheme_ver == 1);
@@ -78,9 +81,13 @@ static void calibrate_ocode(void)
 
 void esp_ocode_calib_init(void)
 {
+#ifndef CONFIG_SECURE_ENABLE_TEE
     if (efuse_hal_blk_version() >= 1) {
         set_ocode_by_efuse(1);
     } else {
         calibrate_ocode();
     }
+#else
+    calibrate_ocode();
+#endif
 }
