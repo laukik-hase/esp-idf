@@ -53,19 +53,6 @@ config SECURE_TEE_LOG_LEVEL
 menu "TEE: Memory Configuration"
     depends on SECURE_ENABLE_TEE
 
-    config SECURE_TEE_IROM_START
-        int "IROM region start"
-        default 1111490560
-        help
-            This configuration sets the TEE flash region base address.
-
-    config SECURE_TEE_IROM_SIZE
-        int "IROM region size"
-        default 4194304
-        range 196608 4194304
-        help
-            This configuration sets the TEE flash region size.
-
     config SECURE_TEE_IRAM_SIZE
         int "IRAM region size"
         default 32768

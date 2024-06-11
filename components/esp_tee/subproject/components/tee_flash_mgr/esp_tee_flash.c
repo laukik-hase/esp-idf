@@ -46,6 +46,9 @@ static __attribute__((unused)) const char *TAG = "esp_tee_flash";
 #define MMU_BLOCK_L_VADDR    (MMU_END_VADDR - 1 * SPI_FLASH_MMU_PAGE_SIZE)
 #define MMAP_MMU_TEE_SIZE    (2 * SPI_FLASH_MMU_PAGE_SIZE)
 
+#define ALIGN_UP_TO_MMU_PAGE_SIZE(addr)      (((addr) + (SOC_MMU_PAGE_SIZE) - 1) & ~((SOC_MMU_PAGE_SIZE) - 1))
+#define ALIGN_DOWN_TO_MMU_PAGE_SIZE(addr)    ((addr) & ~((SOC_MMU_PAGE_SIZE) - 1))
+
 #ifdef CONFIG_EFUSE_VIRTUAL_KEEP_IN_FLASH
 #define IS_ENCRYPTION_VIRTUAL (!efuse_hal_flash_encryption_enabled())
 #else
@@ -474,8 +477,12 @@ bool tee_addr_in_protected_prange(size_t dest_addr)
 
 bool tee_addr_in_protected_vrange(size_t dest_addr)
 {
-    return ((dest_addr >= CONFIG_SECURE_TEE_IROM_START) &&
-            (dest_addr <= (CONFIG_SECURE_TEE_IROM_START + CONFIG_SECURE_TEE_IROM_SIZE)));
+    extern uint32_t _tee_xip_data_start, _tee_xip_text_end;
+
+    const uint32_t s_drom_resv_start = ALIGN_DOWN_TO_MMU_PAGE_SIZE((uint32_t)&_tee_xip_data_start);
+    const uint32_t s_irom_resv_end = ALIGN_UP_TO_MMU_PAGE_SIZE((uint32_t)&_tee_xip_text_end);
+
+    return ((dest_addr >= s_drom_resv_start) && (dest_addr <= s_irom_resv_end));
 }
 
 static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t size)
