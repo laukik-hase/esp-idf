@@ -111,7 +111,11 @@ static void wifi_delete_queue_wrapper(void *queue)
 
 static void set_intr_wrapper(int32_t cpu_no, uint32_t intr_source, uint32_t intr_num, int32_t intr_prio)
 {
+#if !CONFIG_SECURE_ENABLE_TEE
     intr_matrix_route(intr_source, intr_num);
+#else
+    esp_rom_route_intr_matrix(cpu_no, intr_source, intr_num);
+#endif
     esprv_intc_int_set_priority(intr_num, intr_prio);
     esprv_intc_int_set_type(intr_num, INTR_TYPE_LEVEL);
 }
