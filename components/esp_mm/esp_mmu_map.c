@@ -187,7 +187,11 @@ void esp_mmu_map_init(void)
         hw_mem_regions[i].end = g_mmu_mem_regions[i].end;
         hw_mem_regions[i].region_size = g_mmu_mem_regions[i].size;
         hw_mem_regions[i].max_slot_size = g_mmu_mem_regions[i].size;
+#if defined(CONFIG_SECURE_ENABLE_TEE) && defined(CONFIG_IDF_TARGET_ESP32C6)
+        hw_mem_regions[i].free_head = g_mmu_mem_regions[i].start + 0x20000;
+#else
         hw_mem_regions[i].free_head = g_mmu_mem_regions[i].start;
+#endif
         hw_mem_regions[i].bus_id = g_mmu_mem_regions[i].bus_id;
         hw_mem_regions[i].caps = g_mmu_mem_regions[i].caps;
         hw_mem_regions[i].targets = g_mmu_mem_regions[i].targets;

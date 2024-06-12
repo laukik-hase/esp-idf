@@ -8,13 +8,15 @@
 
 #if CONFIG_IDF_TARGET_ESP32S3
 extern int _tee_xt_lowint1(void);
+extern void call_start_cpu1(void);
 #elif CONFIG_IDF_TARGET_ESP32C6
 extern int _tee_interrupt_handler(void);
 extern uint32_t _u2m_switch(int argc, va_list ap);
 #endif
 
 extern uint32_t _iram_end;
-void call_start_cpu1(void);
+extern uint32_t _instruction_reserved_end;
+extern uint32_t _rodata_reserved_end;
 
 esp_tee_config_t esp_tee_app_config __attribute__((section(".tee_config"))) = {
     .magic_word = ESP_TEE_CONFIG_MAGIC_WORD,
@@ -32,6 +34,8 @@ esp_tee_config_t esp_tee_app_config __attribute__((section(".tee_config"))) = {
     .ns_entry_addr = &_u2m_switch,
 #endif
     .ns_iram_end = &_iram_end,
+    .ns_irom_end = &_instruction_reserved_end,
+    .ns_drom_end = &_rodata_reserved_end,
 #ifndef CONFIG_ESP_SYSTEM_SINGLE_CORE_MODE
     .ns_call_start_cpu1 = &call_start_cpu1,
 #endif

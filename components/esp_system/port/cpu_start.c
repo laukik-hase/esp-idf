@@ -672,8 +672,11 @@ void IRAM_ATTR call_start_cpu0(void)
 #else
     // This assumes that DROM is the first segment in the application binary, i.e. that we can read
     // the binary header through cache by accessing SOC_DROM_LOW address.
+#if defined(CONFIG_SECURE_ENABLE_TEE) && defined(CONFIG_IDF_TARGET_ESP32C6)
+    hal_memcpy(&fhdr, (void *) (SOC_DROM_LOW + 0x20000), sizeof(fhdr));
+#else
     hal_memcpy(&fhdr, (void *) SOC_DROM_LOW, sizeof(fhdr));
-
+#endif
 #endif // CONFIG_APP_BUILD_TYPE_RAM && !CONFIG_APP_BUILD_TYPE_PURE_RAM_APP
 
 #if !CONFIG_APP_BUILD_TYPE_PURE_RAM_APP

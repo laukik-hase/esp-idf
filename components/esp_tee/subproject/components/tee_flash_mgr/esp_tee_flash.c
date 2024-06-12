@@ -482,7 +482,10 @@ bool tee_addr_in_protected_vrange(size_t dest_addr)
     const uint32_t s_drom_resv_start = ALIGN_DOWN_TO_MMU_PAGE_SIZE((uint32_t)&_tee_xip_data_start);
     const uint32_t s_irom_resv_end = ALIGN_UP_TO_MMU_PAGE_SIZE((uint32_t)&_tee_xip_text_end);
 
-    return ((dest_addr >= s_drom_resv_start) && (dest_addr <= s_irom_resv_end));
+    bool prot_reg1_chk = (dest_addr >= s_drom_resv_start) && (dest_addr <= s_irom_resv_end);
+    bool prot_reg2_chk = (dest_addr >= MMU_BLOCK_L_2_VADDR) && (dest_addr <= MMU_END_VADDR);
+
+    return (prot_reg1_chk || prot_reg2_chk);
 }
 
 static int esp_tee_flash_read_no_decrypt(size_t src_addr, void *dest, size_t size)
