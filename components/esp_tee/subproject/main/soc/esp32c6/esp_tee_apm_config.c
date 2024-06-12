@@ -53,37 +53,45 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     {
         .regn_num = 3,
         .regn_start_addr = SPI_MEM_FLASH_WAITI_CTRL_REG(1), //DR_REG_I2C_EXT_BASE,
-        .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
+        .regn_end_addr   = (DR_REG_INTERRUPT_MATRIX_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
-    /* Region4: Peripherals region access. (RW)*/
+    /* Region4: Interrupt Matrix protection. */
     {
         .regn_num = 4,
-        .regn_start_addr = DR_REG_RSA_BASE,
-        .regn_end_addr   = (DR_REG_TEE_BASE - 0x4),
+        .regn_start_addr = DR_REG_ATOMIC_BASE,
+        .regn_end_addr   = (DR_REG_AES_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
     /* Region5: Peripherals region access. (RW)*/
     {
         .regn_num = 5,
-        .regn_start_addr = DR_REG_MISC_BASE,
-        .regn_end_addr   = (DR_REG_PMU_BASE - 0x04),
+        .regn_start_addr = DR_REG_RSA_BASE,
+        .regn_end_addr   = (DR_REG_TEE_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
     /* Region6: Peripherals region access. (RW)*/
     {
         .regn_num = 6,
+        .regn_start_addr = DR_REG_MISC_BASE,
+        .regn_end_addr   = (DR_REG_PMU_BASE - 0x04),
+        .regn_pms        = 0x6,
+        .filter_enable   = 1,
+    },
+    /* Region7: Peripherals region access. (RW)*/
+    {
+        .regn_num = 7,
         .regn_start_addr = DR_REG_OPT_DEBUG_BASE,
         .regn_end_addr   = 0x600D0000, //PWDET_CONF_REG,
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
-    /* Region7: IRAM region access. (RW)*/
+    /* Region8: IRAM region access. (RW)*/
     {
-        .regn_num = 7,
+        .regn_num = 8,
         .regn_start_addr = SRAM_IRAM_ORIG,
         .regn_end_addr   = SOC_IRAM_HIGH,
         .regn_pms        = 0x6,
@@ -131,9 +139,9 @@ apm_ctrl_secure_mode_config_t hp_apm_sec_mode_data = {
 
 /* HP APM Range and Filter configuration. */
 apm_ctrl_region_config_data_t hp_apm_pms_data_tee[] = {
-    /* Region8: TEE All access enable. (RW)*/
+    /* Region9: TEE All access enable. (RW)*/
     {
-        .regn_num = 8,
+        .regn_num = 9,
         .regn_start_addr = 0x0,
         .regn_end_addr   = ~0x0,
         .regn_pms        = 0x7,
