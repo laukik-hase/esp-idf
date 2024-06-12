@@ -42,7 +42,7 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     {
         .regn_num = 2,
         .regn_start_addr = SPI_MEM_MMU_POWER_CTRL_REG(0),
-        .regn_end_addr   = (DR_REG_SPI1_BASE + 0x54), //- 0x4),
+        .regn_end_addr   = (DR_REG_SPI1_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
@@ -52,7 +52,7 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
      */
     {
         .regn_num = 3,
-        .regn_start_addr = SPI_MEM_FLASH_WAITI_CTRL_REG(1), //DR_REG_I2C_EXT_BASE,
+        .regn_start_addr = DR_REG_I2C_EXT_BASE,
         .regn_end_addr   = (DR_REG_INTERRUPT_MATRIX_BASE - 0x4),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
