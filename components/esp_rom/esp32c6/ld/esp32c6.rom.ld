@@ -168,6 +168,7 @@ g_flash_guard_ops = 0x4087fff4;
 
 /* Note: esp_rom_spiflash_write_disable was moved from esp32c6.rom.spiflash.ld */
 esp_rom_spiflash_write_disable = 0x40000278;
+spi_flash_chip_generic_config_host_io_mode = 0x400002c4;
 
 PROVIDE( spi_flash_hal_configure_host_io_mode = 0x40000338 );
 /***************************************
