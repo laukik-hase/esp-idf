@@ -64,7 +64,11 @@ typedef struct {
     void *ns_entry_addr;
     void *ns_int_handler;
     void *ns_iram_end;
+    void *ns_irom_end;
+    void *ns_drom_end;
+#if CONFIG_IDF_TARGET_ESP32S3
     void *ns_call_start_cpu1;
+#endif
 } esp_tee_config_t;
 
 extern esp_tee_config_t esp_tee_app_config;
