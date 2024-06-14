@@ -101,7 +101,6 @@ TEST_CASE("Test TEE Secure Storage - Invalid key-slot IDs", "[secure_storage]")
     TEST_ASSERT_NOT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 }
 
-#if !TEMPORARY_DISABLED_FOR_TARGETS(ESP32C6)
 TEST_CASE("Test TEE Secure Storage - Corruption from non-secure world", "[secure_storage_neg]")
 {
     const esp_partition_t *tee_sec_stg = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_STORAGE, NULL);
@@ -118,4 +117,3 @@ TEST_CASE("Test TEE Secure Storage - Corruption from non-secure world", "[secure
 
     TEST_FAIL_MESSAGE("Permission violation interrupt should have been generated");
 }
-#endif

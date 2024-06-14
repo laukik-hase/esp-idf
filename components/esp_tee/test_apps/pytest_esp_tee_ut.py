@@ -96,7 +96,7 @@ def test_esp_tee_pms_violation(dut: IdfDut) -> None:
 
 
 @pytest.mark.esp32c6
-@pytest.mark.host_test
+@pytest.mark.generic
 @pytest.mark.parametrize('config', ['default'], indirect=True)
 def test_esp_tee_apm_violation(dut: IdfDut) -> None:
     for check in EXC_CHECKS_APM_VIOLATION:
@@ -299,8 +299,9 @@ def test_esp_tee_secure_storage(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='secure_storage')
 
 
-# TODO: Flash PMS violations reset the CPU before printing the debug information
+# TODO: (ESP32-S3) Flash PMS violations reset the CPU before printing the debug information
 @pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
@@ -310,7 +311,14 @@ def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
 
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[secure_storage_neg]')
-    dut.expect(r'Non-secure exception occurred on Core ([01])')
+    if dut.target == 'esp32s3':
+        dut.expect(r'Non-secure exception occurred on Core ([01])')
+    else:
+        dut.expect('Illegal access to the protected TEE memory space')
+        exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if exc != 'Illegal instruction':
+            raise RuntimeError('Incorrect exception received!')
+
 
 # ---------------- TEE Attestation tests ----------------
 
