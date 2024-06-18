@@ -104,15 +104,15 @@ void esp_tee_configure_region_protection(void)
         ESP_FAULT_ASSERT(esp_cpu_dbgr_is_attached());
 
         // 2. IRAM and DRAM
-        const uint32_t pmpaddr4 = PMPADDR_NAPOT(SOC_IRAM_LOW, SOC_IRAM_HIGH);
-        PMP_ENTRY_SET(4, pmpaddr4, PMP_NAPOT | RWX);
+        const uint32_t pmpaddr2 = PMPADDR_NAPOT(SOC_IRAM_LOW, SOC_IRAM_HIGH);
+        PMP_ENTRY_SET(2, pmpaddr2, PMP_NAPOT | RWX);
         _Static_assert(SOC_IRAM_LOW < SOC_IRAM_HIGH, "Invalid RAM region");
     } else {
         // 2. IRAM and DRAM
         // Splitting the REE SRAM region into IRAM and DRAM
-        PMP_ENTRY_SET(4, (int)SOC_NS_IRAM_START, NONE);
-        PMP_ENTRY_SET(5, (int)esp_tee_app_config.ns_iram_end, PMP_TOR | RX);
-        PMP_ENTRY_SET(6, SOC_DRAM_HIGH, PMP_TOR | RW);
+        PMP_ENTRY_SET(2, (int)SOC_NS_IRAM_START, NONE);
+        PMP_ENTRY_SET(3, (int)esp_tee_app_config.ns_iram_end, PMP_TOR | RX);
+        PMP_ENTRY_SET(4, SOC_DRAM_HIGH, PMP_TOR | RW);
     }
 
     extern uint32_t _tee_xip_text_end;
@@ -122,34 +122,34 @@ void esp_tee_configure_region_protection(void)
     const uint32_t ns_drom_resv_end = ALIGN_UP_TO_MMU_PAGE_SIZE((uint32_t)esp_tee_app_config.ns_drom_end);
 
     // 4. I_Cache / D_Cache (flash) - REE
+    PMP_ENTRY_CFG_RESET(5);
+    PMP_ENTRY_CFG_RESET(6);
     PMP_ENTRY_CFG_RESET(7);
     PMP_ENTRY_CFG_RESET(8);
-    PMP_ENTRY_CFG_RESET(9);
-    PMP_ENTRY_CFG_RESET(10);
-    PMP_ENTRY_SET(7, s_irom_resv_end, NONE);
-    PMP_ENTRY_SET(8, ns_irom_resv_end, PMP_TOR | RX);
-    PMP_ENTRY_SET(9, ns_drom_resv_end, PMP_TOR | R);
-    PMP_ENTRY_SET(10, SOC_IROM_HIGH, PMP_TOR | RX);
+    PMP_ENTRY_SET(5, s_irom_resv_end, NONE);
+    PMP_ENTRY_SET(6, ns_irom_resv_end, PMP_TOR | RX);
+    PMP_ENTRY_SET(7, ns_drom_resv_end, PMP_TOR | R);
+    PMP_ENTRY_SET(8, SOC_IROM_HIGH, PMP_TOR | RX);
 
     // 5. LP memory
     /* Reset the corresponding PMP config because PMP_ENTRY_SET only sets the given bits
      * Bootloader might have given extra permissions and those won't be cleared
      */
-    const uint32_t pmpaddr11 = PMPADDR_NAPOT(SOC_RTC_IRAM_LOW, SOC_RTC_IRAM_HIGH);
-    PMP_ENTRY_SET(11, pmpaddr11, PMP_NAPOT | RWX);
+    const uint32_t pmpaddr9 = PMPADDR_NAPOT(SOC_RTC_IRAM_LOW, SOC_RTC_IRAM_HIGH);
+    PMP_ENTRY_SET(9, pmpaddr9, PMP_NAPOT | RWX);
     _Static_assert(SOC_RTC_IRAM_LOW < SOC_RTC_IRAM_HIGH, "Invalid RTC IRAM region");
 
     // 6. Peripheral addresses
-    const uint32_t pmpaddr12 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
-    PMP_ENTRY_SET(12, pmpaddr12, PMP_NAPOT | RW);
+    const uint32_t pmpaddr10 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
+    PMP_ENTRY_SET(10, pmpaddr10, PMP_NAPOT | RW);
     _Static_assert(SOC_PERIPHERAL_LOW < SOC_PERIPHERAL_HIGH, "Invalid peripheral region");
 
     // 7. Allow access to the user-mode PLIC and CLINT regions.
-    const uint32_t pmpaddr13 = PMPADDR_NAPOT(DR_REG_PLIC_UX_BASE, DR_REG_CLINT_M_BASE);
-    PMP_ENTRY_SET(13, pmpaddr13, PMP_NAPOT | RW);
+    const uint32_t pmpaddr11 = PMPADDR_NAPOT(DR_REG_PLIC_UX_BASE, DR_REG_CLINT_M_BASE);
+    PMP_ENTRY_SET(11, pmpaddr11, PMP_NAPOT | RW);
     _Static_assert(DR_REG_PLIC_UX_BASE < DR_REG_CLINT_M_BASE, "Invalid User mode PLIC region");
 
-    const uint32_t pmpaddr14 = PMPADDR_NAPOT(DR_REG_CLINT_U_BASE, DR_REG_CLINT_U_END);
-    PMP_ENTRY_SET(14, pmpaddr14, PMP_NAPOT | RW);
+    const uint32_t pmpaddr12 = PMPADDR_NAPOT(DR_REG_CLINT_U_BASE, DR_REG_CLINT_U_END);
+    PMP_ENTRY_SET(12, pmpaddr12, PMP_NAPOT | RW);
     _Static_assert(DR_REG_CLINT_U_BASE < DR_REG_CLINT_U_END, "Invalid User mode CLINT region");
 }
