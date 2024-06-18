@@ -56,46 +56,61 @@ TEST_CASE("Test APM violation interrupt: eFuse", "[pms_violation]")
     TEST_FAIL_MESSAGE("APM violation interrupt should have been generated");
 }
 
-//TODO: IDF-8487: Does not work for ESP32S3
-TEST_CASE("Test StoreProhibited from TEE: Reserved memory", "[exception]")
+/* TODO: [IDF-8487] Does not work for ESP32S3 */
+/* TEE IRAM: Reserved/Vector-table boundary */
+TEST_CASE("Test TEE-TEE violation: IRAM (W1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 0);
-    TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG1_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
+
 #endif
 
-TEST_CASE("Test StoreProhibited from TEE: Text memory", "[exception]")
+/* Illegal memory space: Write */
+TEST_CASE("Test TEE-TEE violation: Reserved (W1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 1);
-    TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_RESV_REG1_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test StoreProhibited from TEE: Illegal memory", "[exception]")
+/* Illegal memory space: Execution */
+TEST_CASE("Test TEE-TEE violation: Reserved (X1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 2);
-    TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_RESV_REG1_EXEC_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test IllegalInstruction from TEE", "[exception]")
+/* TEE IRAM: Reserved/Vector-table boundary */
+TEST_CASE("Test TEE-TEE violation: IRAM (W1)", "[exception]")
 {
-    esp_tee_service_call(1, SS_ESP_TEE_TEST_ILLEGAL_INSTR);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG1_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test InstrFetchProhibited from TEE: Stack memory", "[exception]")
+/* TEE IRAM: Vector table region */
+TEST_CASE("Test TEE-TEE violation: IRAM (W2)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 0);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG2_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test InstrFetchProhibited from TEE: Heap memory", "[exception]")
+/* TEE DRAM: Stack region */
+TEST_CASE("Test TEE-TEE violation: DRAM (X1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 1);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_DRAM_REG1_EXEC_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test InstrFetchProhibited from TEE: Illegal memory", "[exception]")
+/* TEE DRAM: Heap region */
+TEST_CASE("Test TEE-TEE violation: DRAM (X2)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 2);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_DRAM_REG2_EXEC_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* Illegal Instruction */
+TEST_CASE("Test TEE-TEE violation: Illegal Instruction", "[exception]")
+{
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_ILLEGAL_INSTRUCTION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
