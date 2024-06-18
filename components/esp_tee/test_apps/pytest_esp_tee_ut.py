@@ -5,6 +5,7 @@ from typing import Any
 from typing import Dict
 
 import pytest
+from pytest_embedded import Dut
 from pytest_embedded_idf import IdfDut
 
 CONFIGS_DEFAULT = [
@@ -162,6 +163,69 @@ def test_esp_tee_isolation_checks(dut: IdfDut) -> None:
             raise RuntimeError('Incorrect exception received!')
         dut.expect('Exception origin: U-mode')
 
+
+def run_multiple_stages(dut: Dut, test_case_num: int, stages: int) -> None:
+    for stage in range(1, stages + 1):
+        dut.write(str(test_case_num))
+        dut.expect(r'\s+\((\d+)\)\s+"([^"]+)"\r?\n', timeout=30)
+        dut.write(str(stage))
+
+        if 1 < stage <= stages:
+            dut.expect('Illegal access to the protected TEE memory space')
+            exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+            if exc != 'Illegal instruction':
+                raise RuntimeError('Incorrect exception received!')
+
+        if stage != stages:
+            dut.expect_exact('Press ENTER to see the list of tests.')
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_esp_partition_x(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_partition_x)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_esp_partition_mmap(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_partition_mmap)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_spi_flash_mmap(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI0 (spi_flash_mmap)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_esp_flash(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_flash)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
 
 # ---------------- TEE Local OTA tests ----------------
 
