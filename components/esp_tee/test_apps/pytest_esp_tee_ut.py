@@ -30,6 +30,22 @@ TEE_VIOLATION_TEST_EXC_RSN: Dict[str, Any] = {
     }
 }
 
+REE_ISOLATION_TEST_EXC_RSN: Dict[str, Any] = {
+    'esp32s3': {
+        None
+    },
+    'esp32c6': {
+        ('DRAM', 'R1'): 'Load access fault',
+        ('DRAM', 'W1'): 'Store access fault',
+        ('IRAM', 'R1'): 'Load access fault',
+        ('IRAM', 'W1'): 'Store access fault',
+        ('IROM', 'R1'): 'Load access fault',
+        ('IROM', 'W1'): 'Store access fault',
+        ('DROM', 'R1'): 'Load access fault',
+        ('DROM', 'W1'): 'Store access fault'
+    }
+}
+
 TEE_APM_VIOLATION_EXC_CHK = ['AES', 'eFuse']
 
 # ---------------- TEE default tests ----------------
@@ -127,6 +143,24 @@ def test_esp_tee_violation_checks(dut: IdfDut) -> None:
         actual_exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
         if actual_exc != expected_exc:
             raise RuntimeError('Incorrect exception received!')
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['default'], indirect=True)
+def test_esp_tee_isolation_checks(dut: IdfDut) -> None:
+    checks_list = REE_ISOLATION_TEST_EXC_RSN[dut.target]
+    for test in checks_list:
+        memory, access_type = test
+        expected_exc = checks_list[test]
+        if expected_exc is None:
+            continue
+        dut.expect_exact('Press ENTER to see the list of tests')
+        dut.write(f'"Test REE-TEE isolation: {memory} ({access_type})"')
+        actual_exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if actual_exc != expected_exc:
+            raise RuntimeError('Incorrect exception received!')
+        dut.expect('Exception origin: U-mode')
 
 
 # ---------------- TEE Local OTA tests ----------------
