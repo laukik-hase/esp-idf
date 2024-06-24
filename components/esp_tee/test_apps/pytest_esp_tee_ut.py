@@ -1,40 +1,53 @@
 # SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
 from enum import Enum
+from typing import Any
+from typing import Dict
 
 import pytest
+from pytest_embedded import Dut
 from pytest_embedded_idf import IdfDut
 
 CONFIGS_DEFAULT = [
     pytest.param('default', marks=[pytest.mark.esp32s3, pytest.mark.esp32c6])
 ]
 
-EXC_CHECKS_STORE_PROHIBITED = {
-    'esp32s3': [
-        ('StoreProhibited', 'Text memory', 'Illegal IRAM access'),
-        ('StoreProhibited', 'Illegal memory', 'StoreProhibited'),
-    ],
-    'esp32c6': [
-        ('StoreProhibited', 'Reserved memory', 'Store access fault'),
-        ('StoreProhibited', 'Text memory', 'Store access fault'),
-        ('StoreProhibited', 'Illegal memory', 'Store access fault'),
-    ],
+TEE_VIOLATION_TEST_EXC_RSN: Dict[str, Any] = {
+    'esp32s3': {
+        ('Reserved', 'W1'): 'StoreProhibited',
+        ('Reserved', 'X1'): 'InstrFetchProhibited',
+        ('IRAM', 'W1'): None,
+        ('IRAM', 'W2'): 'Illegal IRAM access',
+        ('DRAM', 'X1'): 'InstructionFetchError',
+        ('DRAM', 'X2'): 'InstructionFetchError'
+    },
+    'esp32c6': {
+        ('Reserved', 'W1'): 'Store access fault',
+        ('Reserved', 'X1'): 'Instruction access fault',
+        ('IRAM', 'W1'): 'Store access fault',
+        ('IRAM', 'W2'): 'Store access fault',
+        ('DRAM', 'X1'): 'Instruction access fault',
+        ('DRAM', 'X2'): 'Instruction access fault'
+    }
 }
 
-EXC_CHECKS_INSTR_FETCH_PROHIBITED = {
-    'esp32s3': [
-        ('InstrFetchProhibited', 'Stack memory', 'InstructionFetchError'),
-        ('InstrFetchProhibited', 'Heap memory', 'InstructionFetchError'),
-        ('InstrFetchProhibited', 'Illegal memory', 'InstrFetchProhibited'),
-    ],
-    'esp32c6': [
-        ('InstrFetchProhibited', 'Stack memory', 'Instruction access fault'),
-        ('InstrFetchProhibited', 'Heap memory', 'Instruction access fault'),
-        ('InstrFetchProhibited', 'Illegal memory', 'Instruction access fault'),
-    ],
+REE_ISOLATION_TEST_EXC_RSN: Dict[str, Any] = {
+    'esp32s3': {
+        None
+    },
+    'esp32c6': {
+        ('DRAM', 'R1'): 'Load access fault',
+        ('DRAM', 'W1'): 'Store access fault',
+        ('IRAM', 'R1'): 'Load access fault',
+        ('IRAM', 'W1'): 'Store access fault',
+        ('IROM', 'R1'): 'Load access fault',
+        ('IROM', 'W1'): 'Store access fault',
+        ('DROM', 'R1'): 'Load access fault',
+        ('DROM', 'W1'): 'Store access fault'
+    }
 }
 
-EXC_CHECKS_APM_VIOLATION = ['AES', 'eFuse']
+TEE_APM_VIOLATION_EXC_CHK = ['AES', 'eFuse']
 
 # ---------------- TEE default tests ----------------
 
@@ -96,10 +109,10 @@ def test_esp_tee_pms_violation(dut: IdfDut) -> None:
 
 
 @pytest.mark.esp32c6
-@pytest.mark.host_test
+@pytest.mark.generic
 @pytest.mark.parametrize('config', ['default'], indirect=True)
 def test_esp_tee_apm_violation(dut: IdfDut) -> None:
-    for check in EXC_CHECKS_APM_VIOLATION:
+    for check in TEE_APM_VIOLATION_EXC_CHK:
         dut.expect_exact('Press ENTER to see the list of tests')
         dut.write(f'"Test APM violation interrupt: {check}"')
         exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
@@ -111,31 +124,108 @@ def test_esp_tee_apm_violation(dut: IdfDut) -> None:
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
 def test_esp_tee_illegal_instruction(dut: IdfDut) -> None:
     dut.expect_exact('Press ENTER to see the list of tests')
-    dut.write(f'"Test IllegalInstruction from TEE"')
+    dut.write(f'"Test TEE-TEE violation: Illegal Instruction"')
     exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
     if exc not in ['IllegalInstruction', 'Illegal instruction']:  # [Xtensa, RISC-V]
         raise RuntimeError('Incorrect exception received!')
 
 
-def check_exception_gen(dut: IdfDut, exc_gen_list: dict) -> None:
-    for check in exc_gen_list[dut.target]:
+@pytest.mark.generic
+@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+def test_esp_tee_violation_checks(dut: IdfDut) -> None:
+    checks_list = TEE_VIOLATION_TEST_EXC_RSN[dut.target]
+    for test in checks_list:
+        memory, access_type = test
+        expected_exc = checks_list[test]
+        if expected_exc is None:
+            continue
         dut.expect_exact('Press ENTER to see the list of tests')
-        dut.write(f'"Test {check[0]} from TEE: {check[1]}"')
-        exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
-        if exc != check[2]:
+        dut.write(f'"Test TEE-TEE violation: {memory} ({access_type})"')
+        actual_exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if actual_exc != expected_exc:
             raise RuntimeError('Incorrect exception received!')
 
 
+@pytest.mark.esp32c6
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
-def test_esp_tee_store_prohibited(dut: IdfDut) -> None:
-    check_exception_gen(dut, EXC_CHECKS_STORE_PROHIBITED)
+@pytest.mark.parametrize('config', ['default'], indirect=True)
+def test_esp_tee_isolation_checks(dut: IdfDut) -> None:
+    checks_list = REE_ISOLATION_TEST_EXC_RSN[dut.target]
+    for test in checks_list:
+        memory, access_type = test
+        expected_exc = checks_list[test]
+        if expected_exc is None:
+            continue
+        dut.expect_exact('Press ENTER to see the list of tests')
+        dut.write(f'"Test REE-TEE isolation: {memory} ({access_type})"')
+        actual_exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if actual_exc != expected_exc:
+            raise RuntimeError('Incorrect exception received!')
+        dut.expect('Exception origin: U-mode')
 
 
+def run_multiple_stages(dut: Dut, test_case_num: int, stages: int) -> None:
+    for stage in range(1, stages + 1):
+        dut.write(str(test_case_num))
+        dut.expect(r'\s+\((\d+)\)\s+"([^"]+)"\r?\n', timeout=30)
+        dut.write(str(stage))
+
+        if 1 < stage <= stages:
+            dut.expect('Illegal access to the protected TEE memory space')
+            exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+            if exc != 'Illegal instruction':
+                raise RuntimeError('Incorrect exception received!')
+
+        if stage != stages:
+            dut.expect_exact('Press ENTER to see the list of tests.')
+
+
+@pytest.mark.esp32c6
 @pytest.mark.generic
-@pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
-def test_esp_tee_instr_fetch_prohibited(dut: IdfDut) -> None:
-    check_exception_gen(dut, EXC_CHECKS_INSTR_FETCH_PROHIBITED)
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_esp_partition_x(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_partition_x)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_esp_partition_mmap(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_partition_mmap)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_spi_flash_mmap(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI0 (spi_flash_mmap)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
+
+
+@pytest.mark.esp32c6
+@pytest.mark.generic
+@pytest.mark.parametrize('config', ['ota'], indirect=True)
+def test_esp_tee_flash_prot_esp_flash(dut: IdfDut) -> None:
+    extra_data = dut.parse_test_menu()
+    for test_case in extra_data:
+        if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_flash)':
+            run_multiple_stages(dut, test_case.index, len(test_case.subcases))
+        else:
+            continue
 
 # ---------------- TEE Local OTA tests ----------------
 
@@ -299,8 +389,9 @@ def test_esp_tee_secure_storage(dut: IdfDut) -> None:
     dut.run_all_single_board_cases(group='secure_storage')
 
 
-# TODO: Flash PMS violations reset the CPU before printing the debug information
+# TODO: (ESP32-S3) Flash PMS violations reset the CPU before printing the debug information
 @pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
@@ -310,7 +401,14 @@ def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
 
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[secure_storage_neg]')
-    dut.expect(r'Non-secure exception occurred on Core ([01])')
+    if dut.target == 'esp32s3':
+        dut.expect(r'Non-secure exception occurred on Core ([01])')
+    else:
+        dut.expect('Illegal access to the protected TEE memory space')
+        exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
+        if exc != 'Illegal instruction':
+            raise RuntimeError('Incorrect exception received!')
+
 
 # ---------------- TEE Attestation tests ----------------
 

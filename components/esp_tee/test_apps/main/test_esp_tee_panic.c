@@ -11,10 +11,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#define ALIGN_DOWN_TO_MMU_PAGE_SIZE(addr)  ((addr) & ~((SOC_MMU_PAGE_SIZE) - 1))
+
+extern uint32_t _iram_start;
+extern uint32_t _instruction_reserved_start;
+
 /* ---------------------------------------------------- PMS Violation Tests ---------------------------------------------------- */
 #if CONFIG_IDF_TARGET_ESP32S3
-extern uint32_t _iram_start;
-
 static void violation_task(void *arg)
 {
     *(uint32_t *)(&_iram_start - 0x100) = 0xbadc0de;
@@ -56,46 +59,125 @@ TEST_CASE("Test APM violation interrupt: eFuse", "[pms_violation]")
     TEST_FAIL_MESSAGE("APM violation interrupt should have been generated");
 }
 
-//TODO: IDF-8487: Does not work for ESP32S3
-TEST_CASE("Test StoreProhibited from TEE: Reserved memory", "[exception]")
+/* TODO: [IDF-8487] Does not work for ESP32S3 */
+/* TEE IRAM: Reserved/Vector-table boundary */
+TEST_CASE("Test TEE-TEE violation: IRAM (W1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 0);
-    TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG1_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 #endif
 
-TEST_CASE("Test StoreProhibited from TEE: Text memory", "[exception]")
+/* Illegal memory space: Write */
+TEST_CASE("Test TEE-TEE violation: Reserved (W1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 1);
-    TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_RESV_REG1_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test StoreProhibited from TEE: Illegal memory", "[exception]")
+/* Illegal memory space: Execution */
+TEST_CASE("Test TEE-TEE violation: Reserved (X1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_STORE_PROHIBITED, 2);
-    TEST_FAIL_MESSAGE("StoreProhibited exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_RESV_REG1_EXEC_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test IllegalInstruction from TEE", "[exception]")
+/* TEE IRAM: Reserved/Vector-table boundary */
+TEST_CASE("Test TEE-TEE violation: IRAM (W1)", "[exception]")
 {
-    esp_tee_service_call(1, SS_ESP_TEE_TEST_ILLEGAL_INSTR);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG1_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test InstrFetchProhibited from TEE: Stack memory", "[exception]")
+/* TEE IRAM: Vector table region */
+TEST_CASE("Test TEE-TEE violation: IRAM (W2)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 0);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG2_WRITE_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test InstrFetchProhibited from TEE: Heap memory", "[exception]")
+/* TEE DRAM: Stack region */
+TEST_CASE("Test TEE-TEE violation: DRAM (X1)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 1);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_DRAM_REG1_EXEC_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 
-TEST_CASE("Test InstrFetchProhibited from TEE: Illegal memory", "[exception]")
+/* TEE DRAM: Heap region */
+TEST_CASE("Test TEE-TEE violation: DRAM (X2)", "[exception]")
 {
-    esp_tee_service_call(2, SS_ESP_TEE_TEST_INSTR_FETCH_PROHIBITED, 2);
-    TEST_FAIL_MESSAGE("InstructionFetch exception should have been generated");
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_DRAM_REG2_EXEC_VIOLATION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
 }
+
+/* Illegal Instruction */
+TEST_CASE("Test TEE-TEE violation: Illegal Instruction", "[exception]")
+{
+    esp_tee_service_call(1, SS_ESP_TEE_TEST_ILLEGAL_INSTRUCTION);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TODO: For ESP32-S3, as the memory layout is different, we would need to change the addresses used here */
+#if CONFIG_IDF_TARGET_ESP32C6
+/* TEE DRAM -REE IRAM Boundary */
+TEST_CASE("Test REE-TEE isolation: DRAM (R1)", "[exception]")
+{
+    uint32_t* val = (uint32_t *)(&_iram_start - 0x04);
+    TEST_ASSERT_EQUAL(0, *val);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE DRAM -REE IRAM Boundary */
+TEST_CASE("Test REE-TEE isolation: DRAM (W1)", "[exception]")
+{
+    *(uint32_t *)(&_iram_start - 0x04) = 0xbadc0de;
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE IRAM region */
+TEST_CASE("Test REE-TEE isolation: IRAM (R1)", "[exception]")
+{
+    uint32_t *val = (uint32_t *)(&_iram_start - (CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE) + 0x04);
+    TEST_ASSERT_EQUAL(0, *val);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE IRAM region */
+TEST_CASE("Test REE-TEE isolation: IRAM (W1)", "[exception]")
+{
+    *(uint32_t *)(&_iram_start - (CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE) + 0x04) = 0xbadc0de;
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE IROM region */
+TEST_CASE("Test REE-TEE isolation: IROM (R1)", "[exception]")
+{
+    uint32_t *val = (uint32_t *)(SOC_IROM_LOW + 0x04);
+    TEST_ASSERT_EQUAL(0, *val);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE IROM region */
+TEST_CASE("Test REE-TEE isolation: IROM (W1)", "[exception]")
+{
+    *(uint32_t *)(SOC_IROM_LOW + 0x04) = 0xbadc0de;
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE DROM - REE IROM boundary */
+TEST_CASE("Test REE-TEE isolation: DROM (R1)", "[exception]")
+{
+    const uint32_t test_addr = ALIGN_DOWN_TO_MMU_PAGE_SIZE((uint32_t)&_instruction_reserved_start);
+    uint32_t *val = (uint32_t *)(test_addr - 0x04);
+    TEST_ASSERT_EQUAL(0, *val);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE DROM - REE IROM boundary */
+TEST_CASE("Test REE-TEE isolation: DROM (W1)", "[exception]")
+{
+    const uint32_t test_addr = ALIGN_DOWN_TO_MMU_PAGE_SIZE((uint32_t)&_instruction_reserved_start);
+    *(uint32_t *)(test_addr - 0x04) = 0xbadc0de;
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+#endif

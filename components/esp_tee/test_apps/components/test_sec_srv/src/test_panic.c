@@ -15,46 +15,32 @@ extern int _tee_iram_start;
 extern int _tee_iram_end;
 extern int _tee_dram_start;
 
-static const char *TAG = "esp_tee_test_panic";
+typedef void (*func_ptr)(void);
 
-int _ss_esp_tee_test_store_prohibited(uint32_t type)
+__attribute__((unused)) static const char *TAG = "esp_tee_test_panic";
+
+void _ss_esp_tee_test_resv_reg1_write_violation(void)
 {
-    uint32_t *test_addr;
-
-    switch(type) {
-        case 0: //Reserved memory area.
-            test_addr = (uint32_t *)((uint32_t)(&_tee_vec_start) - 0x4004);
-            ESP_LOGD(TAG, "TEE IRAM: Write operation | Address: %p\n", test_addr);
-            *test_addr = RND_VAL;
-            break;
-
-        case 1: //TEE text area.
-            test_addr = (uint32_t *)((uint32_t)(&_tee_iram_start) - 0x04);
-            ESP_LOGD(TAG, "TEE IRAM: Write operation | Address: %p\n", test_addr);
-            *test_addr = RND_VAL;
-            break;
-
-        case 2: //Illegal memory area.
-            test_addr = (uint32_t *)((uint32_t)(0x1));
-            ESP_LOGD(TAG, "TEE IRAM: Write operation | Address: %p\n", test_addr);
-            *test_addr = RND_VAL;
-            break;
-        default:
-            ESP_LOGD(TAG, "Invalid option!\n");
-        }
-
-    return 1;
+    uint32_t *test_addr = (uint32_t *)((uint32_t)(0x1));
+    *test_addr = RND_VAL;
 }
 
-int _ss_esp_tee_test_illegal_instr(void)
+void _ss_esp_tee_test_resv_reg1_exec_violation(void)
 {
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
-    __asm__ __volatile__("ill");
-#elif CONFIG_IDF_TARGET_ARCH_RISCV
-    __asm__ __volatile__("unimp");
-#endif
+    volatile func_ptr fptr = (void(*)(void))0x1;
+    fptr();
+}
 
-    return 1;
+void _ss_esp_tee_test_iram_reg1_write_violation(void)
+{
+    uint32_t *test_addr = (uint32_t *)((uint32_t)(&_tee_vec_start) - 0x100);
+    *test_addr = RND_VAL;
+}
+
+void _ss_esp_tee_test_iram_reg2_write_violation(void)
+{
+    uint32_t *test_addr = (uint32_t *)((uint32_t)(&_tee_iram_start) - 0x04);
+    *test_addr = RND_VAL;
 }
 
 static void foo_d(void)
@@ -64,39 +50,28 @@ static void foo_d(void)
     }
 }
 
-
-int _ss_esp_tee_test_instr_fetch_prohibited(uint32_t type)
+void _ss_esp_tee_test_dram_reg1_exec_violation(void)
 {
-    typedef void (*func_ptr)(void);
-    volatile func_ptr fptr;
     uint8_t s_dram_buf[256];
+    memcpy(&s_dram_buf, &foo_d, sizeof(s_dram_buf));
+    volatile func_ptr fptr = (void(*)(void))&s_dram_buf;
+    fptr();
+}
 
-    switch(type) {
-        case 0: //Stack memory area.
-            memcpy(&s_dram_buf, &foo_d, sizeof(s_dram_buf));
-            fptr = (void(*)(void))&s_dram_buf;
-            ESP_LOGD(TAG, "DRAM: Execute operation | Address: %p\n", &s_dram_buf);
-            fptr();
-            break;
+void _ss_esp_tee_test_dram_reg2_exec_violation(void)
+{
+    uint8_t *instr = calloc(256, sizeof(uint8_t));
+    assert(instr);
+    memcpy(instr, &foo_d, 256);
+    volatile func_ptr fptr = (void(*)(void))instr;
+    fptr();
+}
 
-        case 1: //Heap memory area.
-            uint8_t *instr = calloc(256, sizeof(uint8_t));
-            if (instr == NULL) {
-                ESP_LOGD(TAG, "Memory allocation failed!");
-                return 0;
-            }
-            memcpy(instr, &foo_d, 256);
-            fptr = (void(*)(void))instr;
-            ESP_LOGD(TAG, "DRAM: Execute operation | Address: %p\n", instr);
-            fptr();
-            break;
-
-        case 2: //Illegal memory area.
-            fptr = (void(*)(void))0x4;
-            ESP_LOGD(TAG, "DRAM: Execute operation | Address: 0x4\n");
-            fptr();
-            break;
-    }
-
-    return 1;
+void _ss_esp_tee_test_illegal_instruction(void)
+{
+#if CONFIG_IDF_TARGET_ARCH_XTENSA
+    __asm__ __volatile__("ill");
+#elif CONFIG_IDF_TARGET_ARCH_RISCV
+    __asm__ __volatile__("unimp");
+#endif
 }
