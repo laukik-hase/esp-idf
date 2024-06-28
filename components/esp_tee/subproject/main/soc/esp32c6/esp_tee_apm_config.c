@@ -10,8 +10,6 @@
 #include "soc/soc.h"
 #include "soc/efuse_reg.h"
 
-#define SRAM_IRAM_ORIG (SOC_IRAM_LOW + CONFIG_SECURE_TEE_IRAM_SIZE + CONFIG_SECURE_TEE_DRAM_SIZE)
-
 extern void tee_apm_violation_isr(void *arg);
 
 static const char *TAG = "esp_tee_apm";
@@ -92,7 +90,7 @@ apm_ctrl_region_config_data_t hp_apm_pms_data[] = {
     /* Region8: IRAM region access. (RW)*/
     {
         .regn_num = 8,
-        .regn_start_addr = SRAM_IRAM_ORIG,
+        .regn_start_addr = SOC_NS_IRAM_START,
         .regn_end_addr   = SOC_IRAM_HIGH,
         .regn_pms        = 0x6,
         .filter_enable   = 1,

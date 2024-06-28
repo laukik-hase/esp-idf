@@ -11,12 +11,6 @@
 #include "esp_fault.h"
 #include "esp_tee.h"
 
-#define SOC_S_IRAM_START                   (SOC_IRAM_LOW)
-#define SOC_S_IRAM_END                     (SOC_S_IRAM_START + CONFIG_SECURE_TEE_IRAM_SIZE)
-#define SOC_S_DRAM_START                   (SOC_S_IRAM_END)
-#define SOC_S_DRAM_END                     (SOC_S_IRAM_END + CONFIG_SECURE_TEE_DRAM_SIZE)
-#define SOC_NS_IRAM_START                  (SOC_S_DRAM_END)
-
 static void esp_tee_configure_invalid_regions(void)
 {
     const unsigned PMA_NONE                            = PMA_L | PMA_EN;

@@ -54,7 +54,7 @@ const char *esp_tee_apm_excp_mid_to_str(uint8_t mid)
             excp_mid = "GDMA_SHA";
             break;
         case APM_LL_MASTER_GDMA_ADC:
-            excp_mid = "_DMA_ADC";
+            excp_mid = "GDMA_ADC";
             break;
         case APM_LL_MASTER_GDMA_PARLIO:
             excp_mid = "GDMA_PARLIO";
