@@ -180,4 +180,20 @@ TEST_CASE("Test REE-TEE isolation: DROM (W1)", "[exception]")
     *(uint32_t *)(test_addr - 0x04) = 0xbadc0de;
     TEST_FAIL_MESSAGE("Exception should have been generated");
 }
+/* TEE DROM - Reserved pages */
+TEST_CASE("Test REE-TEE isolation: DROM (R2)", "[exception]")
+{
+    const uint32_t test_addr = SOC_DROM_HIGH - SOC_MMU_PAGE_SIZE;
+    volatile uint32_t *val = (uint32_t *)(test_addr - 0x04);
+    TEST_ASSERT_EQUAL(0, *val);
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
+
+/* TEE DROM - Reserved pages */
+TEST_CASE("Test REE-TEE isolation: DROM (W2)", "[exception]")
+{
+    const uint32_t test_addr = SOC_DROM_HIGH - 3 * SOC_MMU_PAGE_SIZE;
+    *(uint32_t *)(test_addr + 0x04) = 0xbadc0de;
+    TEST_FAIL_MESSAGE("Exception should have been generated");
+}
 #endif

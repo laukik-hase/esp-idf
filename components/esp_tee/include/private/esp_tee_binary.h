@@ -24,6 +24,23 @@ extern "C" {
 
 #define ESP_TEE_M2U_SWITCH_MAGIC  0xfedef
 
+#define ALIGN_UP_TO_MMU_PAGE_SIZE(addr)      (((addr) + (SOC_MMU_PAGE_SIZE) - 1) & ~((SOC_MMU_PAGE_SIZE) - 1))
+#define ALIGN_DOWN_TO_MMU_PAGE_SIZE(addr)    ((addr) & ~((SOC_MMU_PAGE_SIZE) - 1))
+
+#if CONFIG_IDF_TARGET_ESP32C6
+/* TEE I/DROM */
+#define SOC_S_MMU_PAGE_NUM    (2)
+#define SOC_S_IROM_LOW        (SOC_IROM_LOW)
+#define SOC_S_IROM_HIGH       (SOC_IROM_LOW + SOC_S_MMU_PAGE_NUM * SOC_MMU_PAGE_SIZE)
+#define SOC_S_DROM_LOW        (SOC_DROM_LOW)
+#define SOC_S_DROM_HIGH       (SOC_DROM_LOW + SOC_S_MMU_PAGE_NUM * SOC_MMU_PAGE_SIZE)
+#endif
+
+#define SOC_MMU_TOTAL_SIZE                   (DRAM0_CACHE_ADDRESS_HIGH - DRAM0_CACHE_ADDRESS_LOW)
+#define SOC_MMU_END_VADDR                    (SOC_DROM_LOW + SOC_MMU_TOTAL_SIZE)
+#define ESP_TEE_MMU_MMAP_RESV_PAGE_NUM       (3)
+#define ESP_TEE_MMU_MMAP_RESV_START_VADDR    (SOC_MMU_END_VADDR - ESP_TEE_MMU_MMAP_RESV_PAGE_NUM * SOC_MMU_PAGE_SIZE)
+
 #ifndef __ASSEMBLER__
 #include <stdbool.h>
 #include <stdint.h>

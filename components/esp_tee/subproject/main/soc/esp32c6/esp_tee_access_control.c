@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "sdkconfig.h"
 #include "soc/soc.h"
+#include "soc/ext_mem_defs.h"
 #include "esp_cpu.h"
 #include "esp_fault.h"
 #include "esp_tee.h"
@@ -15,9 +16,6 @@
 #define SOC_S_DRAM_START                   (SOC_S_IRAM_END)
 #define SOC_S_DRAM_END                     (SOC_S_IRAM_END + CONFIG_SECURE_TEE_DRAM_SIZE)
 #define SOC_NS_IRAM_START                  (SOC_S_DRAM_END)
-
-#define ALIGN_UP_TO_MMU_PAGE_SIZE(addr)    (((addr) + (SOC_MMU_PAGE_SIZE) - 1) & ~((SOC_MMU_PAGE_SIZE) - 1))
-#define ALIGN_DOWN_TO_MMU_PAGE_SIZE(addr)  ((addr) & ~((SOC_MMU_PAGE_SIZE) - 1))
 
 static void esp_tee_configure_invalid_regions(void)
 {
@@ -121,6 +119,8 @@ void esp_tee_configure_region_protection(void)
     const uint32_t ns_irom_resv_end = ALIGN_UP_TO_MMU_PAGE_SIZE((uint32_t)esp_tee_app_config.ns_irom_end);
     const uint32_t ns_drom_resv_end = ALIGN_UP_TO_MMU_PAGE_SIZE((uint32_t)esp_tee_app_config.ns_drom_end);
 
+    const uint32_t ns_drom_mmap_end = (uint32_t)(ESP_TEE_MMU_MMAP_RESV_START_VADDR);
+
     // 4. I_Cache / D_Cache (flash) - REE
     PMP_ENTRY_CFG_RESET(5);
     PMP_ENTRY_CFG_RESET(6);
@@ -129,7 +129,7 @@ void esp_tee_configure_region_protection(void)
     PMP_ENTRY_SET(5, s_irom_resv_end, NONE);
     PMP_ENTRY_SET(6, ns_irom_resv_end, PMP_TOR | RX);
     PMP_ENTRY_SET(7, ns_drom_resv_end, PMP_TOR | R);
-    PMP_ENTRY_SET(8, SOC_IROM_HIGH, PMP_TOR | RX);
+    PMP_ENTRY_SET(8, ns_drom_mmap_end, PMP_TOR | RX);
 
     // 5. LP memory
     /* Reset the corresponding PMP config because PMP_ENTRY_SET only sets the given bits
