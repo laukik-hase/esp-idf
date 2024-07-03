@@ -43,7 +43,9 @@ REE_ISOLATION_TEST_EXC_RSN: Dict[str, Any] = {
         ('IROM', 'R1'): 'Load access fault',
         ('IROM', 'W1'): 'Store access fault',
         ('DROM', 'R1'): 'Load access fault',
-        ('DROM', 'W1'): 'Store access fault'
+        ('DROM', 'W1'): 'Store access fault',
+        ('DROM', 'R2'): 'Load access fault',
+        ('DROM', 'W2'): 'Store access fault'
     }
 }
 

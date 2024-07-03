@@ -33,21 +33,14 @@
 static __attribute__((unused)) const char *TAG = "esp_tee_flash";
 
 /* TODO: Need to reserve last 3 MMU blocks for TEE,
- *       IDF app should not use them
+ *       IDF app should not use them (for ESP32-S3)
  * MMU: the third and second blocks from the last
  *      are used for esp_tee_flash_mmap,
  *      the last block for esp_tee_flash_read
  */
-#define MMU_BLOCK_0_VADDR    (SOC_DROM_LOW)
-#define MMAP_MMU_TOTAL_SIZE  (DRAM0_CACHE_ADDRESS_HIGH - DRAM0_CACHE_ADDRESS_LOW)
-#define MMU_END_VADDR        (MMU_BLOCK_0_VADDR + MMAP_MMU_TOTAL_SIZE)
-
-#define MMU_BLOCK_L_2_VADDR  (MMU_END_VADDR - 3 * SPI_FLASH_MMU_PAGE_SIZE)
-#define MMU_BLOCK_L_VADDR    (MMU_END_VADDR - 1 * SPI_FLASH_MMU_PAGE_SIZE)
-#define MMAP_MMU_TEE_SIZE    (2 * SPI_FLASH_MMU_PAGE_SIZE)
-
-#define ALIGN_UP_TO_MMU_PAGE_SIZE(addr)      (((addr) + (SOC_MMU_PAGE_SIZE) - 1) & ~((SOC_MMU_PAGE_SIZE) - 1))
-#define ALIGN_DOWN_TO_MMU_PAGE_SIZE(addr)    ((addr) & ~((SOC_MMU_PAGE_SIZE) - 1))
+#define MMU_BLOCK_L_2_VADDR  (SOC_MMU_END_VADDR - 3 * SOC_MMU_PAGE_SIZE)
+#define MMU_BLOCK_L_VADDR    (SOC_MMU_END_VADDR - 1 * SOC_MMU_PAGE_SIZE)
+#define MMAP_MMU_TEE_SIZE    (2 * SOC_MMU_PAGE_SIZE)
 
 #ifdef CONFIG_EFUSE_VIRTUAL_KEEP_IN_FLASH
 #define IS_ENCRYPTION_VIRTUAL (!efuse_hal_flash_encryption_enabled())
@@ -271,7 +264,7 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
 
 uint32_t esp_tee_flash_mmap_get_free_pages(void)
 {
-    return (MMAP_MMU_TEE_SIZE / SPI_FLASH_MMU_PAGE_SIZE);
+    return (MMAP_MMU_TEE_SIZE / SOC_MMU_PAGE_SIZE);
 }
 
 const void *esp_tee_flash_mmap(uint32_t src_paddr, uint32_t size)
@@ -399,13 +392,13 @@ static int esp_tee_flash_read_allow_decrypt(size_t src_addr, void *dest, size_t 
         /* Move the 64KB mmu mapping window to fit map_at */
         if (map_at != current_read_mapping) {
             //---------------Invalidating entries at to-be-mapped v_addr------------------------
-            cache_hal_invalidate_addr(MMU_BLOCK_L_VADDR, SPI_FLASH_MMU_PAGE_SIZE);
+            cache_hal_invalidate_addr(MMU_BLOCK_L_VADDR, SOC_MMU_PAGE_SIZE);
 
             //---------------Do mapping------------------------
             ESP_LOGD(TAG, "mmu set block paddr=0x%08x (was 0x%08x)", map_at, current_read_mapping);
 
             actual_mapped_len = 0;
-            mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_VADDR, map_at, SPI_FLASH_MMU_PAGE_SIZE - 1, &actual_mapped_len);
+            mmu_hal_map_region(0, MMU_TARGET_FLASH0, MMU_BLOCK_L_VADDR, map_at, SOC_MMU_PAGE_SIZE - 1, &actual_mapped_len);
             current_read_mapping = map_at;
         }
         map_ptr = (uint32_t *)(MMU_BLOCK_L_VADDR + (word_src - map_at));
@@ -483,7 +476,7 @@ bool tee_addr_in_protected_vrange(size_t dest_addr)
     const uint32_t s_irom_resv_end = ALIGN_UP_TO_MMU_PAGE_SIZE((uint32_t)&_tee_xip_text_end);
 
     bool prot_reg1_chk = (dest_addr >= s_drom_resv_start) && (dest_addr < s_irom_resv_end);
-    bool prot_reg2_chk = (dest_addr >= MMU_BLOCK_L_2_VADDR) && (dest_addr <= MMU_END_VADDR);
+    bool prot_reg2_chk = (dest_addr >= MMU_BLOCK_L_2_VADDR) && (dest_addr <= SOC_MMU_END_VADDR);
 
     return (prot_reg1_chk || prot_reg2_chk);
 }
