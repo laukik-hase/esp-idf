@@ -293,6 +293,8 @@ static void do_core_init(void)
     }
 #endif
 
+/* NOTE: With ESP-TEE enabled on ESP32-C6, brownout detector initialization is done by the TEE application */
+#if !CONFIG_SECURE_ENABLE_TEE || !CONFIG_IDF_TARGET_ESP32C6
 #if CONFIG_ESP_BROWNOUT_DET
     // [refactor-todo] leads to call chain rtc_is_register (driver) -> esp_intr_alloc (esp32/esp32s2) ->
     // malloc (newlib) -> heap_caps_malloc (heap), so heap must be at least initialized
@@ -302,6 +304,7 @@ static void do_core_init(void)
     brownout_ll_ana_reset_enable(false);
 #endif // SOC_CAPS_NO_RESET_BY_ANA_BOD
 #endif // CONFIG_ESP_BROWNOUT_DET
+#endif // !CONFIG_SECURE_ENABLE_TEE || !CONFIG_IDF_TARGET_ESP32C6
 
     esp_newlib_time_init();
 

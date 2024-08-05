@@ -14,6 +14,7 @@
 #endif
 
 #include "esp_rom_sys.h"
+#include "esp_tee_brownout.h"
 #include "esp_tee_flash.h"
 #include "bootloader_utility_tee.h"
 
@@ -191,6 +192,11 @@ void __attribute__ ((noreturn)) esp_tee_init(uint32_t ns_entry_addr, uint32_t ns
 
     /* SoC specific secure initialization. */
     esp_tee_chip_sec_init(ns_entry_addr);
+
+#if CONFIG_IDF_TARGET_ESP32C6
+    /* Brownout detection initialization */
+    esp_tee_brownout_init();
+#endif
 
     /* Switch back to bootloader stack. */
 #ifdef CONFIG_IDF_TARGET_ARCH_RISCV
