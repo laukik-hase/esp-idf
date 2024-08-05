@@ -87,8 +87,11 @@ static esp_err_t part_metadata_to_json(const esp_att_part_metadata_t *metadata, 
     json_gen_obj_set_int(&json_gen, "type", metadata->part_digest.type);
 
     char calc_digest_hexstr[DIGEST_HEXSTR_LEN];
-    esp_att_utils_hexbuf_to_hexstr(metadata->part_digest.calc_digest, sizeof(metadata->part_digest.calc_digest),
-                                   calc_digest_hexstr, sizeof(calc_digest_hexstr));
+    esp_err_t err = esp_att_utils_hexbuf_to_hexstr(metadata->part_digest.calc_digest, sizeof(metadata->part_digest.calc_digest),
+                                                   calc_digest_hexstr, sizeof(calc_digest_hexstr));
+    if (err != ESP_OK) {
+        return err;
+    }
     json_gen_obj_set_string(&json_gen, "calc_digest", calc_digest_hexstr);
 
     json_gen_obj_set_bool(&json_gen, "digest_validated", metadata->part_digest.digest_validated);
@@ -110,8 +113,8 @@ static esp_err_t part_metadata_to_json(const esp_att_part_metadata_t *metadata, 
 
 esp_err_t esp_att_utils_header_to_json(const esp_att_token_hdr_t *tk_hdr, char **header_json, int *len)
 {
-    /* TODO: Add NULL check for the tk_hdr */
-    if (header_json == NULL) {
+    /* NOTE: Token header is not yet configurable, thus will be left empty for now */
+    if (tk_hdr == NULL || header_json == NULL || len == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -170,12 +173,18 @@ esp_err_t esp_att_utils_eat_data_to_json(struct esp_att_sw_claim_list *head, con
     json_gen_obj_set_int(&json_gen, "device_ver", cfg->device_ver);
 
     char dev_id_hexstr[ESP_ATT_EAT_DEV_ID_SZ * 2 + 1] = {0};
-    esp_att_utils_hexbuf_to_hexstr(cfg->device_id, sizeof(cfg->device_id), dev_id_hexstr, sizeof(dev_id_hexstr));
+    esp_err_t err = esp_att_utils_hexbuf_to_hexstr(cfg->device_id, sizeof(cfg->device_id), dev_id_hexstr, sizeof(dev_id_hexstr));
+    if (err != ESP_OK) {
+        return err;
+    }
     json_gen_obj_set_string(&json_gen, "device_id", dev_id_hexstr);
 
     /* NOTE: Instance ID is the SHA256 of the ECDSA public key in usage */
     char inst_id_hexstr[DIGEST_HEXSTR_LEN] = {0};
-    esp_att_utils_hexbuf_to_hexstr(cfg->instance_id, sizeof(cfg->instance_id), inst_id_hexstr, sizeof(inst_id_hexstr));
+    err = esp_att_utils_hexbuf_to_hexstr(cfg->instance_id, sizeof(cfg->instance_id), inst_id_hexstr, sizeof(inst_id_hexstr));
+    if (err != ESP_OK) {
+        return err;
+    }
     json_gen_obj_set_string(&json_gen, "instance_id", inst_id_hexstr);
 
     json_gen_obj_set_string(&json_gen, "psa_cert_ref", cfg->psa_cert_ref);
