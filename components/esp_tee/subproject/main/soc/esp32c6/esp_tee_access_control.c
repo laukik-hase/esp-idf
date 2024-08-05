@@ -7,9 +7,22 @@
 #include "sdkconfig.h"
 #include "soc/soc.h"
 #include "soc/ext_mem_defs.h"
+#include "soc/lp_analog_peri_reg.h"
+#include "soc/lp_wdt_reg.h"
 #include "esp_cpu.h"
 #include "esp_fault.h"
 #include "esp_tee.h"
+
+#define CONDITIONAL_NONE        0x0
+#define CONDITIONAL_R           PMP_R
+#define CONDITIONAL_RX          PMP_R | PMP_X
+#define CONDITIONAL_RW          PMP_R | PMP_W
+#define CONDITIONAL_RWX         PMP_R | PMP_W | PMP_X
+
+#define SWD_PROT_REG_START      (LP_WDT_SWD_CONFIG_REG)
+#define SWD_PROT_REG_END        (LP_WDT_INT_CLR_REG)
+#define BOD_PROT_REG_START      (DR_REG_LP_ANALOG_PERI_BASE)
+#define BOD_PROT_REG_END        (DR_REG_LP_ANALOG_PERI_BASE + 0x40)
 
 static void esp_tee_configure_invalid_regions(void)
 {
@@ -133,17 +146,30 @@ void esp_tee_configure_region_protection(void)
     PMP_ENTRY_SET(9, pmpaddr9, PMP_NAPOT | RWX);
     _Static_assert(SOC_RTC_IRAM_LOW < SOC_RTC_IRAM_HIGH, "Invalid RTC IRAM region");
 
-    // 6. Peripheral addresses
-    const uint32_t pmpaddr10 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
-    PMP_ENTRY_SET(10, pmpaddr10, PMP_NAPOT | RW);
+    // 6. Super WDT and Brownout detector
+    PMP_ENTRY_SET(10, SWD_PROT_REG_START, CONDITIONAL_NONE);
+    PMP_ENTRY_SET(11, SWD_PROT_REG_END, PMP_TOR | CONDITIONAL_NONE);
+    _Static_assert(SWD_PROT_REG_START < SWD_PROT_REG_END, "Invalid peripheral region");
+
+    /* NOTE: Due to the limited number of PMP entries, NAPOT address matching had to be
+     * utilized here. To meet the requirements of NAPOT, the adjacent 20 bytes have also
+     * been protected along with the intended region.
+     */
+    const uint32_t pmpaddr12 = PMPADDR_NAPOT(BOD_PROT_REG_START, BOD_PROT_REG_END);
+    PMP_ENTRY_SET(12, pmpaddr12, PMP_NAPOT | CONDITIONAL_NONE);
+    _Static_assert(BOD_PROT_REG_START < BOD_PROT_REG_END, "Invalid peripheral region");
+
+    // 7. Peripheral addresses
+    const uint32_t pmpaddr13 = PMPADDR_NAPOT(SOC_PERIPHERAL_LOW, SOC_PERIPHERAL_HIGH);
+    PMP_ENTRY_SET(13, pmpaddr13, PMP_NAPOT | RW);
     _Static_assert(SOC_PERIPHERAL_LOW < SOC_PERIPHERAL_HIGH, "Invalid peripheral region");
 
-    // 7. Allow access to the user-mode PLIC and CLINT regions.
-    const uint32_t pmpaddr11 = PMPADDR_NAPOT(DR_REG_PLIC_UX_BASE, DR_REG_CLINT_M_BASE);
-    PMP_ENTRY_SET(11, pmpaddr11, PMP_NAPOT | RW);
+    // 8. Allow access to the user-mode PLIC and CLINT regions.
+    const uint32_t pmpaddr14 = PMPADDR_NAPOT(DR_REG_PLIC_UX_BASE, DR_REG_CLINT_M_BASE);
+    PMP_ENTRY_SET(14, pmpaddr14, PMP_NAPOT | RW);
     _Static_assert(DR_REG_PLIC_UX_BASE < DR_REG_CLINT_M_BASE, "Invalid User mode PLIC region");
 
-    const uint32_t pmpaddr12 = PMPADDR_NAPOT(DR_REG_CLINT_U_BASE, DR_REG_CLINT_U_END);
-    PMP_ENTRY_SET(12, pmpaddr12, PMP_NAPOT | RW);
+    const uint32_t pmpaddr15 = PMPADDR_NAPOT(DR_REG_CLINT_U_BASE, DR_REG_CLINT_U_END);
+    PMP_ENTRY_SET(15, pmpaddr15, PMP_NAPOT | RW);
     _Static_assert(DR_REG_CLINT_U_BASE < DR_REG_CLINT_U_END, "Invalid User mode CLINT region");
 }
