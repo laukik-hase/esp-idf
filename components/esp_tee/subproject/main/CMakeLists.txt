@@ -30,6 +30,7 @@ if(CONFIG_IDF_TARGET_ESP32C6)
     list(APPEND srcs "soc/${target}/esp_tee_access_control.c")
     list(APPEND srcs "soc/${target}/esp_tee_apm_config.c")
     list(APPEND srcs "soc/${target}/esp_tee_apm_int.c")
+    list(APPEND srcs "soc/${target}/esp_tee_brownout.c")
     list(APPEND srcs "soc/${target}/esp_tee_interrupt.c")
 endif()
 
@@ -62,6 +63,7 @@ list(APPEND include "${idf_path}/components/efuse/private_include/."
 
 if(CONFIG_IDF_TARGET_ESP32C6)
     list(APPEND srcs "${idf_path}/components/hal/apm_hal.c")
+    list(APPEND srcs "${idf_path}/components/hal/brownout_hal.c")
 endif()
 
 # esp_app_desc_t configuration structure for TEE

@@ -22,9 +22,9 @@ extern "C" {
 #define regi2c_write_reg_mask_raw  esp_rom_regi2c_write_mask
 
 
-#ifdef BOOTLOADER_BUILD
+#if defined(BOOTLOADER_BUILD) || defined(ESP_TEE_BUILD)
 /**
- * If compiling for the bootloader, ROM functions can be called directly,
+ * If compiling for the non-OS cases, ROM functions can be called directly,
  * without the need of a lock.
  */
 #define regi2c_ctrl_read_reg         regi2c_read_reg_raw
