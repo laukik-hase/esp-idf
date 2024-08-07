@@ -1,10 +1,7 @@
 # SPDX-FileCopyrightText: 2022-2024 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
-
 # pylint: disable=W0621  # redefined-outer-name
-
 import os
-import sys
 
 import pytest
 from _pytest.fixtures import FixtureRequest
@@ -12,14 +9,6 @@ from _pytest.monkeypatch import MonkeyPatch
 from pytest_embedded_idf.app import FlashFile
 from pytest_embedded_idf.serial import IdfSerial
 from pytest_embedded_serial_esp.serial import EspSerial
-
-try:
-    from parttool import PartitionType, ParttoolTarget
-except ImportError:
-    COMPONENTS_PATH = os.path.expandvars(os.path.join('$IDF_PATH', 'components'))
-    PARTTOOL_DIR = os.path.join(COMPONENTS_PATH, 'partition_table')
-    sys.path.append(PARTTOOL_DIR)
-    from parttool import PartitionType, ParttoolTarget
 
 
 # This is a custom IdfSerial class to support custom functionality
@@ -40,18 +29,14 @@ class TEESerial(IdfSerial):
         # Erase the passive partition
         self.erase_partition('ota_1')
 
-        target = ParttoolTarget()
-        ota_1 = PartitionType('app', 'ota_1')
-        ota_1_info = target.get_partition_info(ota_1)
-
-        tee_path = os.path.join(self.app.binary_path, 'esp_tee', 'esp_tee.bin')
-        offs_t = ota_1_info.offset
+        tee_bin_path = os.path.join(self.app.binary_path, 'esp_tee', 'esp_tee.bin')
+        offs_t = self.app.partition_table['ota_1']['offset']
 
         flash_files = []
         flash_files.append(
             FlashFile(
                 offs_t,
-                tee_path,
+                tee_bin_path,
                 False,
             )
         )
@@ -65,11 +50,6 @@ class TEESerial(IdfSerial):
 
     @EspSerial.use_esptool(hard_reset_after=False)
     def flash_with_empty_secure_storage(self) -> None:
-        # Setting up the serial port
-        self.esp_port = os.getenv('ESPPORT')
-        if self.esp_port is None:
-            raise RuntimeError('ESPPORT not specified')
-
         # Flashing other binaries
         self.app.flash_settings['encrypt'] = False
         self.flash()
