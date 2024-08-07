@@ -227,20 +227,30 @@ esp_err_t esp_att_utils_ecdsa_get_pubkey(const esp_att_ecdsa_keypair_t *keypair,
         return ESP_ERR_INVALID_ARG;
     }
 
+    esp_err_t err = ESP_FAIL;
+
     size_t hexstr_len = sizeof(keypair->pub_key_x) * 2 + ECDSA_PUBKEY_PREFIX_SZ + 1;
     char *hexstr = calloc(hexstr_len, sizeof(uint8_t));
     if (hexstr == NULL) {
-        return ESP_ERR_NO_MEM;
+        err = ESP_ERR_NO_MEM;
+        goto exit;
     }
 
     /* Checking the parity of the y-component of the public key */
     char *pubkey_prefix = (keypair->pub_key_y[SECP256R1_ECDSA_KEY_LEN - 1] & 1) ? "03" : "02";
     memcpy(hexstr, pubkey_prefix, ECDSA_PUBKEY_PREFIX_SZ);
 
-    esp_att_utils_hexbuf_to_hexstr(keypair->pub_key_x, sizeof(keypair->pub_key_x),
-                                   &hexstr[ECDSA_PUBKEY_PREFIX_SZ], hexstr_len - ECDSA_PUBKEY_PREFIX_SZ);
+    err = esp_att_utils_hexbuf_to_hexstr(keypair->pub_key_x, sizeof(keypair->pub_key_x),
+                                         &hexstr[ECDSA_PUBKEY_PREFIX_SZ], hexstr_len - ECDSA_PUBKEY_PREFIX_SZ);
+    if (err != ESP_OK) {
+        goto exit;
+    }
+
     *pubkey_hexstr = hexstr;
-    return ESP_OK;
+    err = ESP_OK;
+
+exit:
+    return err;
 }
 
 esp_err_t esp_att_utils_ecdsa_get_pubkey_digest(const esp_att_ecdsa_keypair_t *keypair, uint8_t *digest, const size_t len)
@@ -289,7 +299,11 @@ esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, c
         err = ESP_ERR_NO_MEM;
         goto exit;
     }
-    esp_att_utils_hexbuf_to_hexstr(sign_r, sizeof(sign_r), *sign_r_hexstr, sign_hexstr_len);
+
+    err = esp_att_utils_hexbuf_to_hexstr(sign_r, sizeof(sign_r), *sign_r_hexstr, sign_hexstr_len);
+    if (err != ESP_OK) {
+        goto exit;
+    }
 
     *sign_s_hexstr = calloc(sign_hexstr_len, sizeof(char));
     if (*sign_s_hexstr == NULL) {
@@ -297,7 +311,11 @@ esp_err_t esp_att_utils_ecdsa_get_sign(const esp_att_ecdsa_keypair_t *keypair, c
         err = ESP_ERR_NO_MEM;
         goto exit;
     }
-    esp_att_utils_hexbuf_to_hexstr(sign_s, sizeof(sign_s), *sign_s_hexstr, sign_hexstr_len);
+
+    err = esp_att_utils_hexbuf_to_hexstr(sign_s, sizeof(sign_s), *sign_s_hexstr, sign_hexstr_len);
+    if (err != ESP_OK) {
+        goto exit;
+    }
 
     err = ESP_OK;
 

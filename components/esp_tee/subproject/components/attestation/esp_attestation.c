@@ -95,7 +95,7 @@ exit:
 
 static esp_err_t populate_att_token_cfg(esp_att_token_cfg_t *cfg, const esp_att_ecdsa_keypair_t *keypair)
 {
-    if (cfg == NULL) {
+    if (cfg == NULL || keypair == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -113,7 +113,7 @@ static esp_err_t populate_att_token_cfg(esp_att_token_cfg_t *cfg, const esp_att_
 
     cfg->device_ver = efuse_hal_chip_revision();
     /* TODO: Decide what all fields we need here */
-    cfg->device_stat = 0xFF;
+    cfg->device_stat = 0xA5;
 
     return ESP_OK;
 }
@@ -218,10 +218,11 @@ esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id,
     json_gen_start_object(&jstr);
 
     /* Pushing the Header object */
+    const esp_att_token_hdr_t tk_hdr = {};
     char *hdr_json = NULL;
     int hdr_len = -1;
     /* NOTE: Token header is not yet configurable */
-    err = esp_att_utils_header_to_json(NULL, &hdr_json, &hdr_len);
+    err = esp_att_utils_header_to_json(&tk_hdr, &hdr_json, &hdr_len);
     if (err != ESP_OK || hdr_json == NULL || hdr_len <= 0) {
         ESP_LOGE(TAG, "Failed to format the token header as JSON!");
         return err;

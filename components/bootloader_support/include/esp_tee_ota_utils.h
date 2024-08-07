@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2015-2021 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2015-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -32,9 +32,9 @@ typedef struct {
 // OTA_DATA states for checking operability of the app.
 typedef enum {
     ESP_TEE_OTA_IMG_NEW             = 0x00U,  /*!< Monitor the first boot - the bootloader changes the state to PENDING_VERIFY. */
-    ESP_TEE_OTA_IMG_PENDING_VERIFY  = 0x01U,  /*!< If encountered during the second boot, the bootloader changes the state to INVALID. */
-    ESP_TEE_OTA_IMG_INVALID         = 0x02U,  /*!< App was confirmed as workable - can boot and work without limits. */
-    ESP_TEE_OTA_IMG_VALID           = 0x03U,  /*!< App was confirmed as non-workable - will not selected to boot at all. */
+    ESP_TEE_OTA_IMG_PENDING_VERIFY  = 0x33U,  /*!< If encountered during the second boot, the bootloader changes the state to INVALID. */
+    ESP_TEE_OTA_IMG_INVALID         = 0x55U,  /*!< App was confirmed as workable - can boot and work without limits. */
+    ESP_TEE_OTA_IMG_VALID           = 0xAAU,  /*!< App was confirmed as non-workable - will not selected to boot at all. */
     ESP_TEE_OTA_IMG_UNDEFINED       = 0xFFU,  /*!< Undefined. App can boot and work without limits. */
 } esp_tee_ota_img_states_t;
 

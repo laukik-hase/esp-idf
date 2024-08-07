@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2022-2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -337,7 +337,11 @@ int esp_sha256_finish( esp_sha256_context *ctx, unsigned char output[32] )
         return ret;
     }
 
-    memcpy(output, ctx->state, 32);
+    if (ctx->mode == SHA2_224) {
+        memcpy(output, ctx->state, 28);
+    } else {
+        memcpy(output, ctx->state, 32);
+    }
 
     return ret;
 }
@@ -561,7 +565,7 @@ void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, uns
 #if SOC_SHA_SUPPORT_SHA1
         esp_sha1_context sha1;
 #endif
-#if SOC_SHA_SUPPORT_SHA256
+#if SOC_SHA_SUPPORT_SHA224 || SOC_SHA_SUPPORT_SHA256
         esp_sha256_context sha256;
 #endif
 #if SOC_SHA_SUPPORT_SHA384 || SOC_SHA_SUPPORT_SHA512
@@ -587,6 +591,21 @@ void esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, uns
         return;
     }
 #endif //SOC_SHA_SUPPORT_SHA1
+
+#if SOC_SHA_SUPPORT_SHA224
+    if (sha_type == SHA2_224) {
+        esp_sha256_init(&ctx.sha256);
+        esp_sha256_starts(&ctx.sha256, 1);
+        if ( ( ret = esp_sha256_update(&ctx.sha256, input, ilen) ) != 0 ) {
+            return;
+        }
+        if ( ( ret = esp_sha256_finish(&ctx.sha256, output) ) != 0 ) {
+            return;
+        }
+        esp_sha256_free(&ctx.sha256);
+        return;
+    }
+#endif //SOC_SHA_SUPPORT_SHA224
 
 #if SOC_SHA_SUPPORT_SHA256
     if (sha_type == SHA2_256) {
