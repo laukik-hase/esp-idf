@@ -60,3 +60,5 @@
 58          IDF         esp_rom_spiflash_config_readmode           1
 59          IDF         esp_rom_spiflash_read                      3
 60          IDF         bootloader_flash_execute_command_common    7
+61          IDF         wdt_hal_init                               4
+62          IDF         wdt_hal_deinit                             1

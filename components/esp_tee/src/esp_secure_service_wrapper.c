@@ -17,6 +17,7 @@
 #include "esp_random.h"
 #include "soc/soc_caps.h"
 #include "esp_rom_spiflash.h"
+#include "hal/wdt_hal.h"
 
 typedef struct {
     uint8_t key_bytes;
@@ -432,4 +433,15 @@ IRAM_ATTR uint32_t __wrap_bootloader_flash_execute_command_common(
                                 command, addr_len, address, dummy_len, mosi_len,
                                 mosi_data, miso_len);
 }
+
+void __wrap_wdt_hal_init(wdt_hal_context_t *hal, wdt_inst_t wdt_inst, uint32_t prescaler, bool enable_intr)
+{
+    esp_tee_service_call(5, SS_WDT_HAL_INIT, hal, wdt_inst, prescaler, enable_intr);
+}
+
+void __wrap_wdt_hal_deinit(wdt_hal_context_t *hal)
+{
+    esp_tee_service_call(2, SS_WDT_HAL_DEINIT, hal);
+}
+
 #endif //CONFIG_IDF_TARGET_ESP32C6

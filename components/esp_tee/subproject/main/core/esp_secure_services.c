@@ -40,6 +40,7 @@
 
 #if CONFIG_IDF_TARGET_ESP32C6
 #include "hal/mmu_hal.h"
+#include "hal/wdt_hal.h"
 #include "hal/spi_flash_hal.h"
 #include "esp_flash.h"
 #include "spi_flash_chip_generic.h"
@@ -501,6 +502,16 @@ IRAM_ATTR uint32_t _ss_bootloader_flash_execute_command_common(
 {
     return bootloader_flash_execute_command_common(command, addr_len, address, dummy_len,
                             mosi_len, mosi_data, miso_len);
+}
+
+void _ss_wdt_hal_init(wdt_hal_context_t *hal, wdt_inst_t wdt_inst, uint32_t prescaler, bool enable_intr)
+{
+    wdt_hal_init(hal, wdt_inst, prescaler, enable_intr);
+}
+
+void _ss_wdt_hal_deinit(wdt_hal_context_t *hal)
+{
+    wdt_hal_deinit(hal);
 }
 #endif
 
