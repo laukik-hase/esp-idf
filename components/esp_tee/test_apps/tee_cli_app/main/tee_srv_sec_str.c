@@ -1,7 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 Espressif Systems (Shanghai) CO LTD
  *
- * SPDX-License-Identifier: CC0-1.0
+ * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
 
@@ -285,9 +285,9 @@ void register_srv_sec_stg(void)
     const esp_console_cmd_t tee_sec_stg = {
         .command = "tee_sec_stg",
         .help = "Execute the TEE secure storage example workflow - \n"
-                " 1. Create and securely store a ecdsa-secp256r1 keypair in a protected memory space i.e. the secure storage partition \n"
-                " 2. Sign a message in the TEE (given its digest) using the ECDSA keypair stored in the given slot ID \n"
-                " 3. Retrieve the ECDSA public key in the given slot ID and verify the signature in the REE\n",
+        " 1. Create and securely store a ecdsa-secp256r1 keypair in a protected memory space i.e. the secure storage partition \n"
+        " 2. Sign a message in the TEE (given its digest) using the ECDSA keypair stored in the given slot ID \n"
+        " 3. Retrieve the ECDSA public key in the given slot ID and verify the signature in the REE\n",
         .hint = NULL,
         .func = &tee_sec_stg_sign_verify,
         .argtable = &tee_sec_stg_args,

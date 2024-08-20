@@ -1,4 +1,10 @@
-components/esp_tee/test_apps:
+components/esp_tee/test_apps/tee_cli_app:
+  enable:
+    - if: IDF_TARGET in ["esp32c6"]
+      temporary: true
+      reason: Other target(s) not supported yet
+
+components/esp_tee/test_apps/tee_test_fw:
   enable:
     - if: IDF_TARGET in ["esp32s3", "esp32c6"]
       temporary: true

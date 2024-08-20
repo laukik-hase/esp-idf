@@ -6,13 +6,6 @@
 
 A Trusted Execution Environment (TEE) serves as a isolated processing environment where applications can run and data can be stored __securely__. This environment ensures the confidentiality and integrity of sensitive information, safeguarding it from unauthorized access, even in the presence of potential threats in the rest of the system.
 
-### Implementation
-
-#### ESP32-S3
-- The hardware isolation for the TEE framework on ESP32-S3 is achieved with the help of the World Controller (WCL) and Permission Controller (PMS) peripherals.
-- Together, these can be used to allocate the chip’s hardware (internal memory, external memory and peripherals) and software resources into Secure World (World0) and Non-secure World (World1), and can switch the CPU between running from the Secure World or Non-secure World.
-- After a reset, the stage II bootloader fetches and loads the TEE image and the application image from the boot device. Control is then handed over to TEE, which sets up configurations for the world, memory, and peripheral access before making the first switch to World1 i.e. the application image (Rich Execution Environment - REE).
-
 ## Examples
 
 ### `tee_basic`

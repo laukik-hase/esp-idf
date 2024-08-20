@@ -1,7 +1,7 @@
 /*
  * SPDX-FileCopyrightText: 2024 Espressif Systems (Shanghai) CO LTD
  *
- * SPDX-License-Identifier: CC0-1.0
+ * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
 #include <inttypes.h>
@@ -149,10 +149,10 @@ static void tee_ota_task(void *pvParameter)
             memset(ota_write_data, 0x00, sizeof(ota_write_data));
             ESP_LOGD(TAG, "Written image length: %lu", curr_write_offset);
         } else if (data_read == 0) {
-           /*
-            * As esp_http_client_read never returns negative error code, we rely on
-            * `errno` to check for underlying transport connectivity closure if any
-            */
+            /*
+             * As esp_http_client_read never returns negative error code, we rely on
+             * `errno` to check for underlying transport connectivity closure if any
+             */
             if (errno == ECONNRESET || errno == ENOTCONN) {
                 ESP_LOGE(TAG, "Connection closed, errno = %d", errno);
                 break;
