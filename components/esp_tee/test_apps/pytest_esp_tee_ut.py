@@ -173,10 +173,10 @@ def run_multiple_stages(dut: Dut, test_case_num: int, stages: int) -> None:
         dut.write(str(stage))
 
         if 1 < stage <= stages:
-            dut.expect('Illegal access to the protected TEE memory space')
-            exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
-            if exc != 'Illegal instruction':
-                raise RuntimeError('Incorrect exception received!')
+            rst_rsn = dut.expect(r'rst:(0x[0-9A-Fa-f]+) \(([^)]+)\)', timeout=30).group(2).decode()
+            # NOTE: Fault assert check produces this reset reason
+            if rst_rsn != 'LP_SW_HPSYS':
+                raise RuntimeError('Incorrect reset reason observed after TEE image failure!')
 
         if stage != stages:
             dut.expect_exact('Press ENTER to see the list of tests.')
@@ -406,10 +406,10 @@ def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
     if dut.target == 'esp32s3':
         dut.expect(r'Non-secure exception occurred on Core ([01])')
     else:
-        dut.expect('Illegal access to the protected TEE memory space')
-        exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
-        if exc != 'Illegal instruction':
-            raise RuntimeError('Incorrect exception received!')
+        rst_rsn = dut.expect(r'rst:(0x[0-9A-Fa-f]+) \(([^)]+)\)', timeout=30).group(2).decode()
+        # NOTE: Fault assert check produces this reset reason
+        if rst_rsn != 'LP_SW_HPSYS':
+            raise RuntimeError('Incorrect reset reason observed after TEE image failure!')
 
 
 # ---------------- TEE Attestation tests ----------------
