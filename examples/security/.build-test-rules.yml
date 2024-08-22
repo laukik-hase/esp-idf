@@ -16,15 +16,11 @@ examples/security/tee/tee_basic:
     - if: IDF_TARGET in ["esp32s3", "esp32c6"]
       reason: only supported with esp32s3 and esp32c6 for now
 
-examples/security/tee/tee_cli:
-  enable:
-    - if: IDF_TARGET == "esp32s3"
-      reason: only supported with esp32s3 for now
-
 examples/security/tee/tee_secure_ota:
   enable:
     - if: IDF_TARGET in ["esp32s3", "esp32c6"]
       reason: only supported with esp32s3 and esp32c6 for now
+
 examples/security/tee/tee_secure_storage:
   enable:
     - if: IDF_TARGET in ["esp32s3", "esp32c6"]

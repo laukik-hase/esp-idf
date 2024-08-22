@@ -13,6 +13,7 @@
 
 #include "esp_cpu.h"
 #include "esp_err.h"
+#include "esp_fault.h"
 #include "soc/soc_caps.h"
 
 #include "esp_rom_spiflash.h"
@@ -256,7 +257,7 @@ esp_err_t esp_tee_flash_setup_prot_ctx(uint8_t tee_boot_part)
              }
       }
 #endif
-	    is_first_call = false;
+        is_first_call = false;
     }
 
     return ESP_OK;
@@ -508,12 +509,6 @@ int esp_tee_flash_read(size_t src_addr, void *dest, size_t size, bool read_decry
         return -1;
     }
 
-    /* TODO: For attestation, we will need to read a part of the active TEE partition (the image header) */
-    // if (!tee_addr_in_allowed_range(src_addr)) {
-    //     ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
-    //     return -1;
-    // }
-
     if (read_decrypted) {
         return esp_tee_flash_read_allow_decrypt(src_addr, dest, size);
     } else {
@@ -539,6 +534,11 @@ int esp_tee_flash_write(size_t dest_addr, void *src, size_t size, bool write_enc
         ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
         return -1;
     }
+    /*
+     * FI Check to ensure that the flash operation address validation cannot be bypassed,
+     * preventing operations from being executed within a forbidden memory range.
+     */
+    ESP_FAULT_ASSERT(tee_addr_in_allowed_range(dest_addr));
 
     esp_rom_spiflash_result_t rc = ESP_ROM_SPIFLASH_RESULT_OK;
 
@@ -569,6 +569,11 @@ int esp_tee_flash_erase_range(size_t start_addr, size_t size)
         ESP_LOGE(TAG, "%s - Address out of permissible range!", __func__);
         return -1;
     }
+    /*
+     * FI Check to ensure that the flash operation address validation cannot be bypassed,
+     * preventing operations from being executed within a forbidden memory range.
+     */
+    ESP_FAULT_ASSERT(tee_addr_in_allowed_range(start_addr));
 
     size_t start = start_addr / FLASH_SECTOR_SIZE;
     size_t end = start + size / FLASH_SECTOR_SIZE;
