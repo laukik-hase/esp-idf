@@ -180,3 +180,5 @@ SECTIONS
     _tee_iram_end = ABSOLUTE(.);
   } > iram_tee_seg
 }
+
+ASSERT ((_tee_iram_end < _tee_dram_start), "Error: TEE IRAM segment overflowed into the DRAM segment!");
