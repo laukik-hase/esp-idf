@@ -86,6 +86,35 @@ menu "Trusted Execution Environment"
 
     endmenu
 
+    choice SECURE_TEE_SEC_STG_MODE
+        prompt "TEE: Secure Storage Mode"
+        depends on SECURE_ENABLE_TEE
+        default SECURE_TEE_SEC_STG_MODE_DEVELOPMENT
+        help
+            Select the TEE secure storage mode
+
+        config SECURE_TEE_SEC_STG_MODE_DEVELOPMENT
+            bool "Development"
+            help
+                Secure storage will be encrypted by the data stored in eFuse BLK2
+
+        config SECURE_TEE_SEC_STG_MODE_RELEASE
+            depends on IDF_TARGET_ESP32C6
+            bool "Release"
+            help
+                Secure storage will be encrypted by the data stored in eFuse block
+                configured through the SECURE_TEE_SEC_STG_KEY_EFUSE_BLK option
+
+    endchoice
+
+    config SECURE_TEE_SEC_STG_KEY_EFUSE_BLK
+        int "TEE: Secure Storage encryption key eFuse block"
+        depends on SECURE_TEE_SEC_STG_MODE_RELEASE
+        range 4 10
+        default 10
+        help
+            eFuse block ID storing the TEE secure storage encryption key
+
     config SECURE_TEE_ATT_KEY_SLOT_ID
         depends on SECURE_ENABLE_TEE
         int "TEE: Secure Storage slot ID for EAT signing"

@@ -14,6 +14,21 @@ extern void tee_apm_violation_isr(void *arg);
 
 static const char *TAG = "esp_tee_apm";
 
+/* NOTE: Figuring out the eFuse protection range based on where the TEE secure storage key is stored */
+#if CONFIG_SECURE_TEE_SEC_STG_MODE_RELEASE
+#if CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK > 9
+#error "TEE: eFuse protection region for APM out of range! (see CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK)"
+#endif
+#define LP_APM_EFUSE_REG_START \
+    (EFUSE_RD_KEY0_DATA0_REG + (((CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK) - 4) * 0x20))
+
+#define LP_APM_EFUSE_REG_END \
+    (EFUSE_RD_KEY1_DATA0_REG + (((CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK) - 4) * 0x20))
+#else
+#define LP_APM_EFUSE_REG_START EFUSE_RD_SYS_PART1_DATA0_REG
+#define LP_APM_EFUSE_REG_END   EFUSE_RD_USR_DATA0_REG
+#endif
+
 /*----------------HP APM Configuration-----------------------*/
 
 
@@ -194,18 +209,17 @@ apm_ctrl_region_config_data_t lp_apm_pms_data[] = {
         .filter_enable   = 1,
     },
     /* Region1: LP Peri 1. (RW) */
-    /* NOTE: eFuse BLK2 has been protected here */
     {
         .regn_num = 1,
         .regn_start_addr = DR_REG_PMU_BASE,
-        .regn_end_addr   = (EFUSE_RD_SYS_PART1_DATA0_REG - 0x04),
+        .regn_end_addr   = (LP_APM_EFUSE_REG_START - 0x04),
         .regn_pms        = 0x6,
         .filter_enable   = 1,
     },
     /* Region2: LP Peri 2. (RW) */
     {
         .regn_num = 2,
-        .regn_start_addr = EFUSE_RD_USR_DATA0_REG,
+        .regn_start_addr = LP_APM_EFUSE_REG_END,
         .regn_end_addr   = (DR_REG_TRACE_BASE - 0x04),
         .regn_pms        = 0x6,
         .filter_enable   = 1,

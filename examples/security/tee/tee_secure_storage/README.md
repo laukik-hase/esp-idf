@@ -28,7 +28,24 @@ Before the project configuration and build, be sure to set the correct chip targ
 
 Open the project configuration menu (`idf.py menuconfig`).
 
-- Configure the secure storage slot ID for storing the ECDSA keypair at `(Top) → Example Configuration → TEE: Secure Storage keypair slot ID`.
+- Configure the secure storage slot ID for storing the ECDSA keypair at `Example Configuration → TEE: Secure Storage keypair slot ID`.
+
+The TEE Secure Storage feature supports two modes for determining which eFuse block stores the encryption key:
+
+- **Development** Mode: The encryption key is fetched from the eFuse BLK2 (which stores an unique Optional ID and ADC Calibration data).
+- **Release** Mode: The encryption key is stored in eFuse BLK4 - BLK9, depending on the `SECURE_TEE_SEC_STG_KEY_EFUSE_BLK` Kconfig option.
+
+#### Configure the eFuse Block ID for Encryption Key Storage
+
+- Navigate to `Security features → Trusted Execution Environment → TEE: Secure Storage Mode` and enable the Release mode configuration.
+- Set the eFuse block ID to store the encryption key in `Security features → Trusted Execution Environment → TEE: Secure Storage encryption key eFuse block`.
+
+**Note:** Before running the example, users must program the encryption key into the configured eFuse block - refer to the snippet below. The TEE checks whether the specified eFuse block is empty or already programmed with a key. If the block is empty, an error will be returned; otherwise, the pre-programmed key will be used.
+
+```shell
+# Burning the key in eFuse block 9
+espefuse.py -p PORT burn_key BLOCK_KEY5 user_key.bin USER
+```
 
 ### Build and Flash
 
