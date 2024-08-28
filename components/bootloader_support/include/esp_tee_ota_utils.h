@@ -25,7 +25,7 @@ typedef struct {
     uint8_t boot_partition;  // Default boot partition
     uint8_t ota_state;       // OTA_DATA states for checking operability of the app
     uint8_t reserved_1;      // Reserved field 1
-    uint32_t reserved_2;     // Reserved field 2
+    uint32_t reserved_2[5];  // Reserved fields 2
     uint32_t crc;            // CRC32 of all fields in the structure
 } esp_tee_ota_select_entry_t;
 
