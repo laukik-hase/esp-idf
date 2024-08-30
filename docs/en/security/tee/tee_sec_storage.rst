@@ -48,7 +48,15 @@ Internals
 
     ESP-TEE: Secure Storage Metadata
 
-- Each data object in the secure storage is encrypted as specified in the **AES-GCM based AEAD** encryption policy with a platform instance unique key of key length **256 bits**, derived from the eFuse controller Block 2.
+- Each data object in the secure storage is encrypted as specified in the **AES-GCM based AEAD** encryption policy with a platform instance unique key of length **256 bits**, stored in the eFuse.
+
+.. only:: esp32c6
+
+    - The TEE Secure Storage feature supports two modes (:ref:`CONFIG_SECURE_TEE_SEC_STG_MODE`) for determining which eFuse block stores the encryption key:
+
+        - **Development** Mode: The encryption key is fetched from the eFuse BLK2 (which stores an unique Optional ID and ADC Calibration data).
+        - **Release** Mode: The encryption key is stored in eFuse BLK4 - BLK9, depending on the :ref:`CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK` Kconfig option.
+
 - All the assets pertaining to the TEE secure storage are protected by the APM peripheral and thus, are inaccessible to the REE application. Any attempt to directly access them would result in a system fault.
 
 .. note::

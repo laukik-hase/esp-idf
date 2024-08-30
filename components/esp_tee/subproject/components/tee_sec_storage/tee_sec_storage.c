@@ -30,7 +30,7 @@
 
 #define ALIGN_UP(num, align) (((num) + ((align) - 1)) & ~((align) - 1))
 
-#define SECURE_ENCLAVE_SIZE                 2048
+#define SECURE_STORAGE_SIZE                 2048
 #define FLASH_SECTOR_SIZE                   4096
 #define GCM_KEY_SIZE_BITS                   256
 
@@ -62,7 +62,7 @@ _Static_assert(sizeof(sec_enc_key_t) == 100, "Incorrect sec_enc_key_t size");
 // Need this buffer to read the flash data and then modify and write it back
 // esp_rom_spiflash_write requires that we erase the region before writing to it
 // TODO: IDF-7586
-static uint8_t tmp_buf[SECURE_ENCLAVE_SIZE];
+static uint8_t tmp_buf[SECURE_STORAGE_SIZE];
 
 // AAD buffer
 static uint8_t aad_buf[AAD_BUF_LEN];
@@ -75,14 +75,50 @@ static const char *TAG = "secure_storage";
 extern int esp_fill_random(void *buf, size_t len);
 
 /* ---------------------------------------------- Helper APIs ------------------------------------------------- */
+#if CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK > 9
+#error "TEE Secure Storage: Configured eFuse block for encryption key out of range! (see CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK)"
+#endif
 
-static void _get_aes_gcm_key(uint8_t *key_buf)
+static int _get_aes_gcm_key(uint8_t *key_buf, size_t key_buf_len)
 {
-    uint32_t *key = (uint32_t *)key_buf;
-    for (int i = 0; i < 8; i++) {
-        // Using BLOCK2 because it contains data (calibration data) and not all zeros like other KEY blocks
-        key[i] =(*(volatile uint32_t *)(EFUSE_RD_SYS_PART1_DATA0_REG + i * 4));
+    /* NOTE: Key should be of 256-bits strictly */
+    if (!key_buf || key_buf_len != (GCM_KEY_SIZE_BITS / 8)) {
+        return -1;
     }
+
+    esp_efuse_block_t blk = EFUSE_BLK_MAX;
+
+#if CONFIG_SECURE_TEE_SEC_STG_MODE_RELEASE
+    blk = (esp_efuse_block_t)(CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK);
+    if (blk < EFUSE_BLK_KEY0 || blk >= EFUSE_BLK_KEY_MAX) {
+        ESP_LOGE(TAG, "Invalid eFuse block - %d", blk);
+        return -1;
+    }
+
+    esp_efuse_purpose_t blk_purpose = esp_efuse_get_key_purpose(blk);
+    if (blk_purpose != ESP_EFUSE_KEY_PURPOSE_USER) {
+        ESP_LOGE(TAG, "Invalid eFuse block purpose - %d", blk_purpose);
+        return -1;
+    }
+#else
+    blk = EFUSE_BLK2;
+#endif
+
+    memset(key_buf, 0x00, key_buf_len);
+    esp_err_t err = esp_efuse_read_block(blk, key_buf, 0, key_buf_len * 8);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to read eFuse block (err - %d)", err);
+        return -1;
+    }
+
+    /* Check if eFuse is empty */
+    uint8_t empty_key_buf[GCM_KEY_SIZE_BITS / 8] = {0};
+    if (memcmp(empty_key_buf, key_buf, key_buf_len) == 0) {
+        ESP_LOGE(TAG, "All-zeroes key read from eFuse");
+        return -1;
+    }
+
+    return 0;
 }
 
 static int rand_func(void *rng_state, unsigned char *output, size_t len)
@@ -127,7 +163,12 @@ static int _secure_storage_write(uint16_t slot_id, uint8_t *data, size_t len)
 
     mbedtls_gcm_context gcm;
     mbedtls_gcm_init(&gcm);
-    _get_aes_gcm_key(key);
+
+    ret = _get_aes_gcm_key(key, sizeof(key));
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to fetch key from eFuse!");
+        goto exit;
+    }
 
     ret = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, key, GCM_KEY_SIZE_BITS);
     if (ret != 0) {
@@ -169,7 +210,7 @@ static int _secure_storage_write(uint16_t slot_id, uint8_t *data, size_t len)
      *
      * TODO: IDF-7586
      */
-    ret = esp_tee_flash_read(part_pos.offset, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE, false);
+    ret = esp_tee_flash_read(part_pos.offset, (uint32_t *)tmp_buf, SECURE_STORAGE_SIZE, false);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Error reading flash contents: %d", ret);
         goto exit;
@@ -178,8 +219,8 @@ static int _secure_storage_write(uint16_t slot_id, uint8_t *data, size_t len)
     memcpy(&tmp_buf[slot_offset], &metadata, sizeof(sec_stg_metadata_t));
     memcpy(&tmp_buf[slot_offset + sizeof(sec_stg_metadata_t)], out_data, len);
 
-    ret = esp_tee_flash_erase_range(part_pos.offset, ALIGN_UP(SECURE_ENCLAVE_SIZE, FLASH_SECTOR_SIZE));
-    ret |= esp_tee_flash_write(part_pos.offset, (uint32_t *)tmp_buf, SECURE_ENCLAVE_SIZE, false);
+    ret = esp_tee_flash_erase_range(part_pos.offset, ALIGN_UP(SECURE_STORAGE_SIZE, FLASH_SECTOR_SIZE));
+    ret |= esp_tee_flash_write(part_pos.offset, (uint32_t *)tmp_buf, SECURE_STORAGE_SIZE, false);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Error writing encrypted data: %d", ret);
         goto exit;
@@ -227,7 +268,11 @@ static int _secure_storage_read(uint16_t slot_id, uint8_t *data, size_t len)
     mbedtls_gcm_context gcm;
     mbedtls_gcm_init(&gcm);
 
-    _get_aes_gcm_key(key);
+    ret = _get_aes_gcm_key(key, sizeof(key));
+    if (ret != 0) {
+        ESP_LOGE(TAG, "Failed to fetch key from eFuse!");
+        goto cleanup;
+    }
 
     ret = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, key, GCM_KEY_SIZE_BITS);
     if (ret != 0) {

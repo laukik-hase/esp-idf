@@ -7,8 +7,5 @@ CONFIG_PARTITION_TABLE_FILENAME="partitions_tee_ota.csv"
 # Increasing Bootloader log verbosity
 CONFIG_BOOTLOADER_LOG_LEVEL_DEBUG=y
 
-# Increasing TEE IRAM size
-CONFIG_SECURE_TEE_IRAM_SIZE=36864
-
 # secure storage key slot for attestation
 CONFIG_SECURE_TEE_ATT_KEY_SLOT_ID=14
