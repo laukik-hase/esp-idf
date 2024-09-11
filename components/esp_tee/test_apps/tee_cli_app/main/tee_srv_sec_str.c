@@ -179,7 +179,7 @@ static int get_msg_sha256(int argc, char **argv)
 
 void register_cmd_msg_sha256(void)
 {
-    cmd_get_msg_sha256_args.msg = arg_str1(NULL, NULL, "<msg>", "Message for SHA256 digest calculation");
+    cmd_get_msg_sha256_args.msg = arg_str1(NULL, NULL, "\"<msg>\"", "Message for SHA256 digest calculation");
     cmd_get_msg_sha256_args.end = arg_end(2);
 
     const esp_console_cmd_t cmd_get_msg_sha256 = {
