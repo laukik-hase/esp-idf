@@ -3,26 +3,48 @@
 
 # TEE CLI Application: Secure Services Demonstration
 
-## Building
+## Example Usage
 
-```bash
-idf.py set-target <TARGET>
-idf.py build
-```
+### Hardware Required
 
-## Running the app manually
+This example can be executed on any development board with a Espressif SOC chip supporting the TEE framework (see Supported Targets table above).
 
-```bash
+### Configure the project
+
+- Before the project configuration and build, be sure to set the correct chip target using `idf.py set-target <chip_name>`.
+
+- Open the project configuration menu (`idf.py menuconfig`).
+
+- Configure the secure storage slot ID for generating/fetching the ECDSA keypair for attestation token signing at `(Top) → Security features → TEE: Secure Storage slot ID for EAT signing`. If this configuration is not set, the slot with ID **0** will be used as default.
+
+### Build and Flash
+
+- Build the project and flash it to the board, then run the monitor tool to view the serial output:
+
+```shell
+# Replace PORT with the name of the serial port to use
 idf.py -p <PORT> flash monitor
 ```
 
-## Usage
+(To exit the serial monitor, type `Ctrl-]`.)
 
-- Use console commands to execute the secure services - following are the available services.
+Refer the _Getting Started_ guide for full steps to configure and use ESP-IDF to build projects.
 
-### Over-the-Air updates
+### Example Output
 
-```
+Enter the `help` command get a full list of all available commands provided by the example.
+
+```log
+I (627) app_start: Starting scheduler on CPU0
+I (632) main_task: Started on CPU0
+I (632) main_task: Calling app_main()
+I (632) example: ESP-TEE: Secure services demonstration
+
+Type 'help' to get the list of commands.
+Use UP/DOWN arrows to navigate through command history.
+Press TAB when typing command name to auto-complete.
+I (702) main_task: Returned from app_main()
+esp32c6> help
 wifi_connect  [--timeout=<t>] <ssid> [<pass>]
   Join WiFi AP as a station
   --timeout=<t>  Connection timeout, ms
@@ -36,102 +58,13 @@ tee_ota  <url>
 user_ota  <url>
   Initiate User app OTA
          <url>  URL for fetching the update
-```
 
-#### HTTPS Server for hosting the OTA update
-
-<details>
-  <summary><b>Sample script for starting a local HTTPS server</b></summary>
-
-```python
-import http.server
-import ssl
-import socket
-import argparse
-import sys
-
-# python https_server.py --help
-# usage: https_server.py [-h] --certfile CERTFILE --keyfile KEYFILE [--port PORT]
-#
-# Start a local HTTPS server.
-#
-# options:
-#   -h, --help           show this help message and exit
-#   --certfile CERTFILE  Path to the SSL certificate file (cert.pem)
-#   --keyfile KEYFILE    Path to the SSL key file (key.pem)
-#   --port PORT          Port number to bind the server to (default: 4443)
-#
-# E.g., python https_server.py --certfile test_certs/server_cert.pem  --keyfile test_certs/server_key.pem --port 8070
-
-# Get the local machine's network IP address
-def get_local_addr() -> str:
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.connect(('8.8.8.8', 80))  # Connect to a remote server to get the network IP
-        local_addr = s.getsockname()[0]
-    finally:
-        s.close()
-    return local_addr
-
-# Main function
-def main():
-    # Parse command-line arguments
-    parser = argparse.ArgumentParser(description='Start a local HTTPS server.')
-    parser.add_argument('--certfile', required=True, help='Path to the SSL certificate file (cert.pem)')
-    parser.add_argument('--keyfile', required=True, help='Path to the SSL key file (key.pem)')
-    parser.add_argument('--port', type=int, default=4443, help='Port number to bind the server to (default: 4443)')
-    args = parser.parse_args()
-
-    # Get the network IP address
-    local_ip = get_local_addr()
-
-    # Define the server address and port
-    server_address = (local_ip, args.port)
-
-    # Create a simple request handler
-    Handler = http.server.SimpleHTTPRequestHandler
-
-    # Create the HTTP server
-    httpd = http.server.HTTPServer(server_address, Handler)
-
-    # Create an SSL context
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(certfile=args.certfile, keyfile=args.keyfile)
-
-    # Wrap the server's socket with the SSL context
-    httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
-
-    # Print the server address for clients to use
-    print(f'Server is running at: https://{local_ip}:{args.port}')
-    print('Press [Ctrl+C] to shut down the server')
-
-    # Start the server
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        print('\nShutting down the server...')
-        httpd.shutdown()
-        sys.exit(0)
-
-# Run the main function
-if __name__ == "__main__":
-    main()
-```
-</details>
-
-### Attestation
-
-```
 tee_att_info
   Dump the TEE-generated entity attestation token
-```
 
-### Secure Storage
-
-```
-get_msg_sha256  <msg>
+get_msg_sha256  "<msg>"
   Get the SHA256 digest for the given message
-         <msg>  Message for SHA256 digest calculation
+         "<msg>"  Message for SHA256 digest calculation
 
 tee_sec_stg  <slot_id> <msg_sha256>
   Execute the TEE secure storage example workflow -
@@ -143,21 +76,173 @@ tee_sec_stg  <slot_id> <msg_sha256>
   signature in the REE
      <slot_id>  TEE Secure storage slot storing the ecdsa-secp256r1 keypair
   <msg_sha256>  SHA256 digest of the message to be signed and verified
+
+help
+  Print the list of registered commands
 ```
 
-### Help menu
+## Secure Services
+
+### Attestation
+
+- The `tee_att_info` command provided by the attestation service generates and dumps an Entity Attestation Token (EAT) signed by the TEE.
+- The token is signed using the ECDSA key (`secp256r1` curve) stored in the configured slot ID of the TEE Secure Storage.
+
+<details>
+  <summary><b>Sample output:</b> <i>tee_att_info</i></summary>
+
+```log
+esp32c6> tee_att_info
+I (8180) tee_attest: Attestation token - Length: 1455
+I (8180) tee_attest: Attestation token - Data:
+'{"header":{"magic":"44fef7cc","encr_alg":"","sign_alg":"ecdsa_secp256r1_sha256","key_id":0},"eat":{"nonce":-1582119980,"client_id":262974944,"device_ver":0,"device_id":"cd9c173cb3675c7adfae243f0cd9841e4bce003237cb5321927a85a86cb4b32e","instance_id":"9616ef0ecf02cdc89a3749f8fc16b3103d5100bd42d9312fcd04593baa7bac64","psa_cert_ref":"0716053550477-10100","device_status":165,"sw_claims":{"tee":{"type":1,"ver":"v0.3.0","idf_ver":"v5.1.4-241-g7ff01fd46f-dirty","secure_ver":0,"part_chip_rev":{"min":0,"max":99},"part_digest":{"type":0,"calc_digest":"94536998e1dcb2a036477cb2feb01ed4fff67ba6208f30482346c62bca64b280","digest_validated":true,"sign_verified":true}},"app":{"type":2,"ver":"v0.1.0","idf_ver":"v5.1.4-241-g7ff01fd46f-dirty","secure_ver":0,"part_chip_rev":{"min":0,"max":99},"part_digest":{"type":0,"calc_digest":"3d4c038fcec76852b4d07acb9e94afaf5fca69fc2eb212a32032d09ce5b4f2b3","digest_validated":true,"sign_verified":true,"secure_padding":true}},"bootloader":{"type":0,"ver":"","idf_ver":"","secure_ver":-1,"part_chip_rev":{"min":0,"max":99},"part_digest":{"type":0,"calc_digest":"1bef421beb1a4642c6fcefb3e37fd4afad60cb4074e538f42605b012c482b946","digest_validated":true,"sign_verified":true}}}},"public_key":{"compressed":"02039c4bfab0762af1aff2fe5596b037f629cf839da8c4a9c0018afedfccf519a6"},"sign":{"r":"915e749f5a780bc21a2b21821cfeb54286dc742e9f12f2387e3de9b8b1a70bc9","s":"1e583236f2630b0fe8e291645ffa35d429f14035182e19868508d4dac0e1a441"}}'
 
 ```
-help  [<string>] [-v <0|1>]
-  Print the summary of all registered commands if no arguments are given,
-  otherwise print summary of given command.
-      <string>  Name of command
-  -v, --verbose=<0|1>  If specified, list console commands with given verbose level
 
+</details>
+
+### Secure Storage
+
+- The `tee_sec_stg` command provided the the TEE secure storage service executes the following workflow -
+    1. Create and store an ECDSA `secp256r1` key pair in the TEE-protected memory space (secure storage partition)
+    2. Sign a message in the TEE, given its SHA256 digest, using the ECDSA key pair stored in the specified slot ID
+    3. Retrieve the ECDSA public key associated with the private key for the specified slot ID
+    4. Verify the generated signature in the REE
+- The `get_msg_sha256` command computes the SHA256 hash of a given message, which can be used as input for the `tee_sec_stg` command.
+
+<details>
+  <summary><b>Sample output:</b> <i>get_msg_sha256 + tee_sec_stg</i></summary>
+
+```log
+esp32c6> get_msg_sha256 "Hello World"
+I (16084) tee_sec_stg: Message digest (SHA256) -
+a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e
+esp32c6> tee_sec_stg 7 a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e
+I (61164) tee_sec_stg: Generated signature -
+731986154e409c03d2f868b4b409c30c1cd5c72e7a61d665d0e32011fa16bc8e987fbb1a4f898f32aa5152c9ba1a3d126e8f02a0daa1b9a3c5a356eeffdc1a71
+I (61174) tee_sec_stg: Public key (Uncompressed) -
+04f8162541ac5b87328f8fe79e8d59bedf1d65ebe257d09cfaf00e576dc7e73ca6006b286292cdf09c83545680951352d53e5d8b00c86825d711ab6116fd2a3524
+I (61214) tee_sec_stg: Signature verified successfully!
 ```
 
-# Running the app through `pytest`
+</details>
 
-```bash
-pytest --target <TARGET>
+### Over-the-Air updates
+
+- The TEE/REE OTA service demonstrates the following workflow:
+    1. Connect to a WiFi network (`wifi_connect` command)
+    2. Initiate the TEE/REE OTA update, fetching the _new_ application image from the given URL (`tee_ota` and `user_ota` commands)
+
+<details>
+  <summary><b>Sample output:</b> <i>wifi_connect</i></summary>
+
+```log
+esp32c6> wifi_connect myssid mypassword
+I (498) connect: Connecting to 'myssid'
+I (498) pp: pp rom version: 5b8dcfa
+I (508) net80211: net80211 rom version: 5b8dcfa
+I (518) wifi_init: rx ba win: 6
+I (518) wifi_init: tcpip mbox: 32
+I (518) wifi_init: udp mbox: 6
+I (518) wifi_init: tcp mbox: 6
+I (528) wifi_init: tcp tx win: 5760
+I (528) wifi_init: tcp rx win: 5760
+I (538) wifi_init: tcp mss: 1440
+I (538) wifi_init: WiFi IRAM OP enabled
+I (538) wifi_init: WiFi RX IRAM OP enabled
+I (548) phy_init: phy_version 290,81efd96,May  8 2024,10:42:13
+W (598) wifi:(bf)761:0x600a7cac:0x01b4b4b0
+W (598) wifi:(agc)0x600a7128:0xd2173800, min.avgNF:0xce->0xd2(dB), RCalCount:0x173, min.RRssi:0x800(-128.00)
+W (608) wifi:(TB)WDEV_PWR_TB_MCS0:19
+W (608) wifi:(TB)WDEV_PWR_TB_MCS1:19
+W (608) wifi:(TB)WDEV_PWR_TB_MCS2:19
+W (608) wifi:(TB)WDEV_PWR_TB_MCS3:19
+W (618) wifi:(TB)WDEV_PWR_TB_MCS4:19
+W (618) wifi:(TB)WDEV_PWR_TB_MCS5:19
+W (618) wifi:(TB)WDEV_PWR_TB_MCS6:18
+W (628) wifi:(TB)WDEV_PWR_TB_MCS7:18
+W (628) wifi:(TB)WDEV_PWR_TB_MCS8:17
+W (628) wifi:(TB)WDEV_PWR_TB_MCS9:15
+W (648) wifi:(TB)WDEV_PWR_TB_MCS10:15
+W (648) wifi:(TB)WDEV_PWR_TB_MCS11:15
+W (1328) wifi:<ba-add>idx:0, ifx:0, tid:0, TAHI:0x1008fe0, TALO:0xc7e45510, (ssn:0, win:64, cur_ssn:0), CONF:0xc0000005
+I (6358) esp_netif_handlers: sta ip: 192.168.1.30, mask: 255.255.255.0, gw: 192.168.1.1
+I (6358) event_handler: got ip:192.168.1.30
+I (6368) connect: Connected
+```
+
+</details>
+
+<details>
+  <summary><b>Sample output:</b> <i>tee_ota</i></summary>
+
+```log
+esp32c6> tee_ota https://192.168.1.1:4443/esp_tee/esp_tee.bin
+I (5884) ota_with_tee: Starting TEE OTA...
+esp32c6> I (1066394) esp-x509-crt-bundle: Certificate validated
+I (7424) ota_with_tee: esp_tee_ota_begin succeeded
+I (7904) ota_with_tee: Connection closed
+I (7904) ota_with_tee: esp_tee_ota_write succeeded
+I (7904) ota_with_tee: Total binary data written: 118784
+I (8064) ota_with_tee: esp_tee_ota_end succeeded
+I (8064) ota_with_tee: Prepare to restart system!
+```
+
+</details>
+
+<details>
+  <summary><b>Sample output:</b> <i>user_ota</i></summary>
+
+```log
+esp32c6> user_ota https://192.168.1.1:4443/tee_cli.bin
+I (2388) ota_with_tee: Starting User OTA task...
+I (2388) ota_with_tee: Attempting to download update from https://192.168.1.1:4443/tee_cli.bin
+I (2438) esp-x509-crt-bundle: Certificate validated
+esp32c6> I (62888) esp_https_ota: Starting OTA...
+I (2888) esp_https_ota: Writing to partition subtype 17 at offset 0x1f0000
+I (37338) esp_image: segment 0: paddr=001f0020 vaddr=420e0020 size=2ecc0h (191680) map
+I (37368) esp_image: segment 1: paddr=0021ece8 vaddr=40811000 size=01330h (  4912)
+I (37378) esp_image: segment 2: paddr=00220020 vaddr=42020020 size=b88b0h (755888) map
+I (37518) esp_image: segment 3: paddr=002d88d8 vaddr=40812330 size=14488h ( 83080)
+I (37538) esp_image: segment 4: paddr=002ecd68 vaddr=408267c0 size=032c0h ( 12992)
+I (37538) esp_image: segment 5: paddr=002f0030 vaddr=00000000 size=0ffa0h ( 65440)
+I (37568) esp_image: Verifying image signature...
+I (37568) secure_boot_v2: Take trusted digest key(s) from eFuse block(s)
+I (37568) secure_boot_v2: #0 app key digest == #0 trusted key digest
+I (37578) secure_boot_v2: Verifying with RSA-PSS...
+I (37638) secure_boot_v2_rsa: Signature verified successfully!
+I (37648) esp_image: segment 0: paddr=001f0020 vaddr=420e0020 size=2ecc0h (191680) map
+I (37678) esp_image: segment 1: paddr=0021ece8 vaddr=40811000 size=01330h (  4912)
+I (37678) esp_image: segment 2: paddr=00220020 vaddr=42020020 size=b88b0h (755888) map
+I (37828) esp_image: segment 3: paddr=002d88d8 vaddr=40812330 size=14488h ( 83080)
+I (37848) esp_image: segment 4: paddr=002ecd68 vaddr=408267c0 size=032c0h ( 12992)
+I (37848) esp_image: segment 5: paddr=002f0030 vaddr=00000000 size=0ffa0h ( 65440)
+I (37868) esp_image: Verifying image signature...
+I (37878) secure_boot_v2: Take trusted digest key(s) from eFuse block(s)
+I (37878) secure_boot_v2: #0 app key digest == #0 trusted key digest
+I (37888) secure_boot_v2: Verifying with RSA-PSS...
+I (37948) secure_boot_v2_rsa: Signature verified successfully!
+I (37998) ota_with_tee: OTA Succeed, Rebooting...
+```
+
+</details>
+
+#### Local HTTPS server for hosting OTA images
+
+- The script `https_server.py` is a helper script for the OTA service. Executing it with the `python https_server.py` command starts a local HTTPS server with the test certificates from the `test_certs` directory and serves files from the `build` directory that holds the generated binaries for the TEE and REE. Following is the script help -
+
+```
+python https_server.py --help
+usage: https_server.py [-h] [--certfile CERTFILE] [--keyfile KEYFILE] [--port PORT] [--path PATH]
+
+Start a local HTTPS server.
+
+options:
+  -h, --help           show this help message and exit
+  --certfile CERTFILE  Path to the SSL certificate file (default: test_certs/server_cert.pem)
+  --keyfile KEYFILE    Path to the SSL key file (default: test_certs/server_key.pem)
+  --port PORT          Port number to bind the server to (default: 4443)
+  --path PATH          Path to the directory to serve files from (default: build directory)
+
+E.g., python https_server.py --certfile test_certs/server_cert.pem --keyfile test_certs/server_key.pem --port 8070 --path build
 ```
