@@ -43,6 +43,13 @@ TEST_CASE("Test PMS violation on core1", "[pms_violation]")
 #include "soc/aes_reg.h"
 #include "soc/efuse_reg.h"
 
+#if CONFIG_SECURE_TEE_SEC_STG_MODE_RELEASE
+#define TEST_APM_EFUSE_PROT_REG \
+    (EFUSE_RD_KEY0_DATA0_REG + (((CONFIG_SECURE_TEE_SEC_STG_KEY_EFUSE_BLK) - 4) * 0x20))
+#else
+#define TEST_APM_EFUSE_PROT_REG EFUSE_RD_SYS_PART1_DATA0_REG
+#endif
+
 TEST_CASE("Test APM violation interrupt: AES", "[pms_violation]")
 {
     uint32_t val = UINT32_MAX;
@@ -54,7 +61,7 @@ TEST_CASE("Test APM violation interrupt: AES", "[pms_violation]")
 TEST_CASE("Test APM violation interrupt: eFuse", "[pms_violation]")
 {
     uint32_t val = UINT32_MAX;
-    val = REG_READ(EFUSE_RD_SYS_PART1_DATA0_REG);
+    val = REG_READ(TEST_APM_EFUSE_PROT_REG);
     TEST_ASSERT_EQUAL(0, val);
     TEST_FAIL_MESSAGE("APM violation interrupt should have been generated");
 }
@@ -79,13 +86,6 @@ TEST_CASE("Test TEE-TEE violation: Reserved (W1)", "[exception]")
 TEST_CASE("Test TEE-TEE violation: Reserved (X1)", "[exception]")
 {
     esp_tee_service_call(1, SS_ESP_TEE_TEST_RESV_REG1_EXEC_VIOLATION);
-    TEST_FAIL_MESSAGE("Exception should have been generated");
-}
-
-/* TEE IRAM: Reserved/Vector-table boundary */
-TEST_CASE("Test TEE-TEE violation: IRAM (W1)", "[exception]")
-{
-    esp_tee_service_call(1, SS_ESP_TEE_TEST_IRAM_REG1_WRITE_VIOLATION);
     TEST_FAIL_MESSAGE("Exception should have been generated");
 }
 

@@ -17,6 +17,18 @@ This example can be executed on any development board with a Espressif SOC chip 
 
 - Configure the secure storage slot ID for generating/fetching the ECDSA keypair for attestation token signing at `(Top) → Security features → TEE: Secure Storage slot ID for EAT signing`. If this configuration is not set, the slot with ID **0** will be used as default.
 
+- Configure the Secure Storage mode for determining which eFuse block stores the encryption key at `(Top) → Security features → Trusted Execution Environment → TEE: Secure Storage Mode`.
+  - **Development** Mode: The encryption key is fetched from the eFuse BLK2 which stores an unique Optional ID and the ADC Calibration data.
+  - **Release** Mode: The encryption key is stored in eFuse BLK4 - BLK9, depending on the `SECURE_TEE_SEC_STG_KEY_EFUSE_BLK` Kconfig option.
+    - Set the eFuse block ID to store the encryption key in `Security features → Trusted Execution Environment → TEE: Secure Storage encryption key eFuse block`.
+    - Snippet for burning the secure storage key in eFuse is given below.
+
+    ```shell
+    # Programming user key (256-bit) in eFuse
+    # Here, BLOCK_KEYx is a free eFuse key-block between BLOCK_KEY0 and BLOCK_KEY5
+    espefuse.py -p PORT burn_key BLOCK_KEYx user_key.bin USER
+    ```
+
 ### Build and Flash
 
 - Build the project and flash it to the board, then run the monitor tool to view the serial output:

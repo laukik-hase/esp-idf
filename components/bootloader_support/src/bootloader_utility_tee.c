@@ -41,18 +41,14 @@ esp_err_t esp_tee_ota_utils_write_tee_otadata_sector(esp_tee_ota_select_entry_t 
     }
 
     esp_err_t err = bootloader_flash_erase_sector(offset / FLASH_SECTOR_SIZE);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to erase otadata sector, 0x%x", err);
-        goto exit;
+    if (err == ESP_OK) {
+        bool write_encrypted = esp_flash_encryption_enabled();
+        err = bootloader_flash_write(offset, tee_otadata, sizeof(esp_tee_ota_select_entry_t), write_encrypted);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to write otadata sector, 0x%x", err);
+        }
     }
 
-    bool write_encrypted = esp_flash_encryption_enabled();
-    err = bootloader_flash_write(offset, tee_otadata, sizeof(esp_tee_ota_select_entry_t), write_encrypted);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to write otadata sector, 0x%x", err);
-        goto exit;
-    }
-exit:
     return err;
 }
 
@@ -66,7 +62,7 @@ esp_err_t esp_tee_ota_utils_read_tee_otadata(const esp_partition_pos_t *tee_ota_
         return ESP_ERR_INVALID_SIZE;
     }
 
-    ESP_LOGD(TAG, "TEE OTA data offset 0x%"PRIx32, tee_ota_info->offset);
+    ESP_LOGV(TAG, "TEE OTA data offset 0x%"PRIx32, tee_ota_info->offset);
 
     const esp_tee_ota_select_entry_t *ota_select_map = bootloader_mmap(tee_ota_info->offset, tee_ota_info->size);
     if (!ota_select_map) {
@@ -92,17 +88,13 @@ esp_err_t esp_tee_ota_utils_verify_image(esp_image_load_mode_t mode, const esp_p
 static esp_err_t write_otadata(esp_tee_ota_select_entry_t *tee_otadata, const esp_partition_pos_t *tee_ota_info)
 {
     esp_err_t err = esp_tee_ota_utils_write_tee_otadata_sector(tee_otadata, tee_ota_info->offset);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to update first otadata sector, 0x%x", err);
-        goto exit;
+    if (err == ESP_OK) {
+        err = esp_tee_ota_utils_write_tee_otadata_sector(tee_otadata, tee_ota_info->offset + FLASH_SECTOR_SIZE);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to update otadata sector, 0x%x", err);
+        }
     }
 
-    err = esp_tee_ota_utils_write_tee_otadata_sector(tee_otadata, tee_ota_info->offset + FLASH_SECTOR_SIZE);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to update second otadata sector, 0x%x", err);
-        goto exit;
-    }
-exit:
     return err;
 }
 
@@ -129,18 +121,18 @@ static esp_err_t get_valid_tee_otadata(const esp_partition_pos_t *tee_ota_info, 
             return ESP_FAIL;
         }
         memcpy(tee_otadata, &two_otadata[0], sizeof(esp_tee_ota_select_entry_t));
-        ESP_LOGD(TAG, "Both tee_otadata sectors are the same");
+        ESP_LOGV(TAG, "Both tee_otadata sectors are the same");
     } else {
         uint32_t crc_otadata0 = esp_rom_crc32_le(0, (uint8_t const *)&two_otadata[0], (sizeof(esp_tee_ota_select_entry_t) - sizeof(uint32_t)));
         uint32_t crc_otadata1 = esp_rom_crc32_le(0, (uint8_t const *)&two_otadata[1], (sizeof(esp_tee_ota_select_entry_t) - sizeof(uint32_t)));
 
         if (crc_otadata0 == two_otadata[0].crc) {
-            ESP_LOGW(TAG, "Second tee_otadata sector is invalid!");
+            ESP_LOGV(TAG, "Second tee_otadata sector is invalid!");
             // Copy contents of first tee_otadata sector into second
             esp_tee_ota_utils_write_tee_otadata_sector(&two_otadata[0], tee_ota_info->offset + FLASH_SECTOR_SIZE);
             memcpy(tee_otadata, &two_otadata[0], sizeof(esp_tee_ota_select_entry_t));
         } else if (crc_otadata1 == two_otadata[1].crc) {
-            ESP_LOGW(TAG, "First tee_otadata sector is invalid!");
+            ESP_LOGV(TAG, "First tee_otadata sector is invalid!");
             // Copy contents of second tee_otadata sector into first
             esp_tee_ota_utils_write_tee_otadata_sector(&two_otadata[1], tee_ota_info->offset);
             memcpy(tee_otadata, &two_otadata[1], sizeof(esp_tee_ota_select_entry_t));
@@ -170,7 +162,7 @@ uint8_t bootloader_utility_tee_get_boot_partition(const esp_partition_pos_t *tee
 
     esp_err_t err = get_valid_tee_otadata(tee_ota_info, &otadata);
     if (err == ESP_ERR_NOT_FOUND) {
-        ESP_LOGD(TAG, "otadata partition not found, booting from first partition");
+        ESP_LOGV(TAG, "otadata partition not found, booting from first partition");
         return default_tee_app_slot;
     }
     if (err != ESP_OK) {
@@ -179,7 +171,7 @@ uint8_t bootloader_utility_tee_get_boot_partition(const esp_partition_pos_t *tee
     }
     memset(&blank_otadata, 0xff, sizeof(esp_tee_ota_select_entry_t));
     if (!memcmp(&blank_otadata, &otadata, sizeof(esp_tee_ota_select_entry_t))) {
-        ESP_LOGD(TAG, "otadata partition empty, booting from first partition");
+        ESP_LOGV(TAG, "otadata partition empty, booting from first partition");
         /* NOTE: The first TEE partition will always be valid as it is flashed manually */
         if (update_tee_otadata(tee_ota_info, default_tee_app_slot, ESP_TEE_OTA_IMG_VALID) != ESP_OK) {
             ESP_LOGW(TAG, "Failed to setup TEE otadata as per the first partition!");

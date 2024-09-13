@@ -56,20 +56,35 @@ TEE_APM_VIOLATION_EXC_CHK = ['AES', 'eFuse']
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.run_all_single_board_cases(group='basic')
 
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_crypto_aes(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.run_all_single_board_cases(group='aes')
     dut.run_all_single_board_cases(group='aes-gcm')
 
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_crypto_sha(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.run_all_single_board_cases(group='mbedtls')
     dut.run_all_single_board_cases(group='hw_crypto')
     dut.run_all_single_board_cases(group='hmac')
@@ -79,7 +94,12 @@ def test_esp_tee_crypto_sha(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['default'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_aes_perf(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     # start test
     for i in range(24):
         if not i:
@@ -93,7 +113,12 @@ def test_esp_tee_aes_perf(dut: IdfDut) -> None:
 @pytest.mark.esp32s3
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['icache_32kb_esp32s3'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_icache_32kb_esp32s3(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.run_all_single_board_cases(group='basic')
 
 # ---------------- TEE Exceptions generation Tests ----------------
@@ -102,7 +127,12 @@ def test_esp_tee_icache_32kb_esp32s3(dut: IdfDut) -> None:
 @pytest.mark.esp32s3
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['default'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_pms_violation(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[pms_violation]')
     exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
@@ -113,7 +143,12 @@ def test_esp_tee_pms_violation(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['default'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_apm_violation(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     for check in TEE_APM_VIOLATION_EXC_CHK:
         dut.expect_exact('Press ENTER to see the list of tests')
         dut.write(f'"Test APM violation interrupt: {check}"')
@@ -124,7 +159,12 @@ def test_esp_tee_apm_violation(dut: IdfDut) -> None:
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_illegal_instruction(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write(f'"Test TEE-TEE violation: Illegal Instruction"')
     exc = dut.expect(r"Core ([01]) panic\'ed \(([^)]+)\)", timeout=30).group(2).decode()
@@ -134,7 +174,12 @@ def test_esp_tee_illegal_instruction(dut: IdfDut) -> None:
 
 @pytest.mark.generic
 @pytest.mark.parametrize('config', CONFIGS_DEFAULT, indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_violation_checks(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     checks_list = TEE_VIOLATION_TEST_EXC_RSN[dut.target]
     for test in checks_list:
         memory, access_type = test
@@ -151,7 +196,12 @@ def test_esp_tee_violation_checks(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['default'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_isolation_checks(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     checks_list = REE_ISOLATION_TEST_EXC_RSN[dut.target]
     for test in checks_list:
         memory, access_type = test
@@ -185,7 +235,12 @@ def run_multiple_stages(dut: Dut, test_case_num: int, stages: int) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_flash_prot_esp_partition_x(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     extra_data = dut.parse_test_menu()
     for test_case in extra_data:
         if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_partition_x)':
@@ -197,7 +252,12 @@ def test_esp_tee_flash_prot_esp_partition_x(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_flash_prot_esp_partition_mmap(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     extra_data = dut.parse_test_menu()
     for test_case in extra_data:
         if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_partition_mmap)':
@@ -209,7 +269,12 @@ def test_esp_tee_flash_prot_esp_partition_mmap(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_flash_prot_spi_flash_mmap(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     extra_data = dut.parse_test_menu()
     for test_case in extra_data:
         if test_case.name == 'Test REE-TEE isolation: Flash - SPI0 (spi_flash_mmap)':
@@ -221,7 +286,12 @@ def test_esp_tee_flash_prot_spi_flash_mmap(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_flash_prot_esp_flash(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     extra_data = dut.parse_test_menu()
     for test_case in extra_data:
         if test_case.name == 'Test REE-TEE isolation: Flash - SPI1 (esp_flash)':
@@ -236,14 +306,18 @@ def test_esp_tee_flash_prot_esp_flash(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_negative(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[ota_neg_1]')
     dut.expect_unity_test_output(timeout=120)
 
     # erasing TEE otadata
-    dut.serial.erase_partition('tee_otadata')
+    dut.serial.custom_erase_partition('tee_otadata')
 
 
 @pytest.mark.esp32s3
@@ -253,7 +327,7 @@ def test_esp_tee_ota_negative(dut: IdfDut) -> None:
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_corrupted_img(dut: IdfDut) -> None:
     # Flashing the TEE app to the non-secure app's passive partition
-    dut.serial.flash_with_test_tee_img()
+    dut.serial.custom_flash_w_test_tee_img_gen()
 
     # start test
     dut.expect_exact('Press ENTER to see the list of tests')
@@ -261,7 +335,7 @@ def test_esp_tee_ota_corrupted_img(dut: IdfDut) -> None:
     dut.expect_unity_test_output(timeout=120)
 
     # erasing TEE otadata
-    dut.serial.erase_partition('tee_otadata')
+    dut.serial.custom_erase_partition('tee_otadata')
 
 
 class TeeOtaStage(Enum):
@@ -292,7 +366,7 @@ def tee_ota_stage_checks(dut: IdfDut, stage: TeeOtaStage, offset: str) -> None:
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
     # Flashing the TEE app to the non-secure app's passive partition
-    dut.serial.flash_with_test_tee_img()
+    dut.serial.custom_flash_w_test_tee_img_gen()
 
     # pre-test checks
     tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
@@ -308,7 +382,7 @@ def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
     tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x10000')
 
     # erasing TEE otadata
-    dut.serial.erase_partition('tee_otadata')
+    dut.serial.custom_erase_partition('tee_otadata')
 
 
 @pytest.mark.esp32s3
@@ -318,7 +392,7 @@ def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
     # Flashing the TEE app to the non-secure app's passive partition
-    dut.serial.flash_with_test_tee_img()
+    dut.serial.custom_flash_w_test_tee_img_gen()
 
     # pre-test checks
     tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
@@ -342,7 +416,7 @@ def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
     tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x30000')
 
     # erasing TEE otadata
-    dut.serial.erase_partition('tee_otadata')
+    dut.serial.custom_erase_partition('tee_otadata')
 
 
 @pytest.mark.esp32s3
@@ -351,8 +425,8 @@ def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
-    # Flash image
-    dut.serial.flash()
+    # Flashing valid, empty TEE app to the non-secure app's passive partition
+    dut.serial.custom_flash_w_test_tee_img_rb()
 
     # pre-test checks
     tee_ota_stage_checks(dut, TeeOtaStage.PRE, '0x10000')
@@ -378,7 +452,7 @@ def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
     tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x10000')
 
     # erasing TEE otadata
-    dut.serial.erase_partition('tee_otadata')
+    dut.serial.custom_erase_partition('tee_otadata')
 
 # ---------------- TEE Secure Storage tests ----------------
 
@@ -387,7 +461,12 @@ def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
 @pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
+@pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_secure_storage(dut: IdfDut) -> None:
+    # Flash the bootloader, TEE and REE firmware
+    dut.serial.custom_flash()
+
+    # start test
     dut.run_all_single_board_cases(group='secure_storage')
 
 
@@ -399,7 +478,7 @@ def test_esp_tee_secure_storage(dut: IdfDut) -> None:
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
     # Flash image and erase the secure_storage partition
-    dut.serial.flash_with_empty_secure_storage()
+    dut.serial.custom_flash_with_empty_sec_stg()
 
     dut.expect_exact('Press ENTER to see the list of tests')
     dut.write('[secure_storage_neg]')
@@ -421,7 +500,7 @@ def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
 def test_esp_tee_attestation(dut: IdfDut) -> None:
     # Flash image and erase the secure_storage partition
-    dut.serial.flash_with_empty_secure_storage()
+    dut.serial.custom_flash_with_empty_sec_stg()
 
     # start test
     dut.run_all_single_board_cases(group='attestation')
