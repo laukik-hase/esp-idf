@@ -1,7 +1,7 @@
 # ESP-IDF Partition Table
 # Name,         Type,  SubType,     Offset, Size, Flags
-tee_0,          tee,   tee_0,       , 128K,
-tee_1,          tee,   tee_1,       , 128K,
+tee_0,          tee,   tee_0,       , 192K,
+tee_1,          tee,   tee_1,       , 192K,
 tee_otadata,    data,  tee_ota,     , 8K,
 secure_storage, data,  tee_sec_stg, , 56K,
 nvs,            data,  nvs,         , 24K,

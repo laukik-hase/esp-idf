@@ -137,6 +137,7 @@ class TEESerial(IdfSerial):
 
         if is_rollback:
             datafile = 'esp_tee_empty.bin'
+            output = 'esp_tee_signed.bin'
             flash_file = datafile
 
             with open(datafile, 'wb') as data_file:

@@ -376,7 +376,7 @@ def test_esp_tee_ota_reboot_without_ota_end(dut: IdfDut) -> None:
     dut.write('"Test TEE OTA - Reboot without ending OTA"')
 
     # OTA begin checks
-    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
+    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x40000')
 
     # after reboot
     tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x10000')
@@ -402,18 +402,18 @@ def test_esp_tee_ota_valid_img(dut: IdfDut) -> None:
     dut.write('[ota_valid_img]')
 
     # OTA begin checks
-    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
+    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x40000')
     dut.expect('TEE OTA update successful!', timeout=30)
 
     # after reboot 1
-    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x30000')
+    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x40000')
 
     # resetting device to check for image validity
     dut.serial.hard_reset()
 
     # after reboot 2
     dut.expect('TEE otadata - Current image state: VALID/UNDEFINED', timeout=30)
-    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x30000')
+    tee_ota_stage_checks(dut, TeeOtaStage.REBOOT, '0x40000')
 
     # erasing TEE otadata
     dut.serial.custom_erase_partition('tee_otadata')
@@ -436,12 +436,12 @@ def test_esp_tee_ota_rollback(dut: IdfDut) -> None:
     dut.write('[ota_rollback]')
 
     # OTA begin checks
-    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x30000')
+    tee_ota_stage_checks(dut, TeeOtaStage.BEGIN, '0x40000')
     dut.expect('TEE OTA update successful!', timeout=30)
 
     # after reboot 1
     dut.expect('TEE otadata - Current image state: NEW', timeout=10)
-    dut.expect('Loaded TEE app from partition at offset 0x30000', timeout=10)
+    dut.expect('Loaded TEE app from partition at offset 0x40000', timeout=10)
     rst_rsn = dut.expect(r'rst:(0x[0-9A-Fa-f]+) \(([^)]+)\)', timeout=30).group(2).decode()
     # NOTE: LP_WDT_SYS is for ESP32-C6 case as bootloader fails to load the dummy TEE app
     if rst_rsn not in ['RTCWDT_RTC_RST', 'LP_WDT_SYS']:
