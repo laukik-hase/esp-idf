@@ -43,8 +43,9 @@ The TEE Secure Storage feature supports two modes for determining which eFuse bl
 **Note:** Before running the example, users must program the encryption key into the configured eFuse block - refer to the snippet below. The TEE checks whether the specified eFuse block is empty or already programmed with a key. If the block is empty, an error will be returned; otherwise, the pre-programmed key will be used.
 
 ```shell
-# Burning the key in eFuse block 9
-espefuse.py -p PORT burn_key BLOCK_KEY5 user_key.bin USER
+# Programming the user key (256-bit) in eFuse
+# Here, BLOCK_KEYx is a free eFuse key-block between BLOCK_KEY0 and BLOCK_KEY5
+espefuse.py -p PORT burn_key BLOCK_KEYx user_key.bin USER
 ```
 
 ### Build and Flash
