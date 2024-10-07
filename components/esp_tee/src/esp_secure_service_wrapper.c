@@ -12,7 +12,6 @@
 #include "hal/mmu_types.h"
 #include "esp_tee.h"
 #include "esp_err.h"
-#include "esp_hmac.h"
 #include "esp_efuse.h"
 #include "esp_random.h"
 #include "soc/soc_caps.h"
@@ -168,17 +167,6 @@ int __wrap_esp_sha_512_t_init_hash(uint16_t t)
 }
 #endif
 
-esp_err_t __wrap_esp_tee_hmac_calculate(hmac_key_id_t key_id,
-                                        esp_sha_type sha_type,
-                                        const void *message,
-                                        size_t message_len,
-                                        uint8_t *hmac)
-{
-    return esp_tee_service_call(6, SS_ESP_TEE_HMAC_CALCULATE, (uint32_t)key_id, (uint32_t)sha_type,
-                                (uint32_t)message, (uint32_t)message_len,
-                                (uint32_t)hmac);
-}
-
 int __real_esp_random(void);
 void __real_esp_fill_random(void *buf, size_t len);
 
@@ -197,17 +185,6 @@ void __wrap_esp_fill_random(void *buf, size_t len)
     // esp_tee_service_call(3, SS_ESP_FILL_RANDOM, (uint32_t)buf,
     //                      (uint32_t)len);
     __real_esp_fill_random(buf, len);
-}
-
-esp_err_t esp_tee_hmac_calculate(hmac_key_id_t key_id,
-                                 esp_sha_type sha_type,
-                                 const void *message,
-                                 size_t message_len,
-                                 uint8_t *hmac)
-{
-    return esp_tee_service_call(6, SS_ESP_TEE_HMAC_CALCULATE, (uint32_t)key_id, (uint32_t)sha_type,
-                                (uint32_t)message, (uint32_t)message_len,
-                                (uint32_t)hmac);
 }
 
 esp_err_t __wrap_esp_efuse_read_field_blob(const esp_efuse_desc_t *field[], void *dst, size_t dst_size_bits)
