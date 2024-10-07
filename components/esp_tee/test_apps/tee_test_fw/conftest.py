@@ -137,7 +137,7 @@ class TEESerial(IdfSerial):
 
         if is_rollback:
             datafile = 'esp_tee_empty.bin'
-            output = 'esp_tee_signed.bin'
+            datafile_signed = 'esp_tee_empty_signed.bin'
             flash_file = datafile
 
             with open(datafile, 'wb') as data_file:
@@ -147,25 +147,23 @@ class TEESerial(IdfSerial):
                     data_file.flush()
 
             if self.app.sdkconfig.get('SECURE_BOOT'):
-                output = 'esp_tee_signed.bin'
                 keyfile = self.app.sdkconfig.get('SECURE_BOOT_SIGNING_KEY')
-
                 # Signing the image with espsecure
                 espsecure.main(
-                    f'sign_data --version 2 --append_signatures --keyfile {keyfile} --output {output} {datafile}'.split()
+                    f'sign_data --version 2 --append_signatures --keyfile {keyfile} --output {datafile_signed} {datafile}'.split()
                 )
-                flash_file = output
-
-                if os.path.exists(datafile):
-                    os.remove(datafile)
+                flash_file = datafile_signed
 
         esptool.main(
             f'{no_stub} write_flash {offs} {flash_file} {encrypt} --flash_size {flash_size}'.split(),
             esp=self.esp
         )
 
-        if is_rollback and os.path.exists(output):
-            os.remove(output)
+        if is_rollback:
+            if os.path.exists(datafile):
+                os.remove(datafile)
+            if os.path.exists(datafile_signed):
+                os.remove(datafile_signed)
 
     @EspSerial.use_esptool()
     def custom_flash(self) -> None:

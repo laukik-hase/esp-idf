@@ -9,7 +9,6 @@ list(APPEND priv_requires tee_sec_storage tee_attestation tee_ota_ops test_sec_s
 set(srcs "app_main.c")
 
 list(APPEND srcs "test_esp_tee_ctx_switch.c"
-                 "test_esp_tee_hmac.c"
                  "test_esp_tee_interrupt.c"
                  "test_esp_tee_panic.c"
                  "test_esp_tee_flash_prot.c"

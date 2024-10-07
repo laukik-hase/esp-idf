@@ -21,7 +21,6 @@
 
 #include "esp_tee_aes.h"
 #include "esp_tee_sha.h"
-#include "esp_tee_hmac.h"
 #include "esp_tee_random.h"
 #include "esp_tee_flash.h"
 #include "esp_tee_sec_storage.h"
@@ -172,16 +171,6 @@ int _ss_esp_sha_512_t_init_hash(uint16_t t)
     return esp_sha_512_t_init_hash(t);
 }
 #endif
-
-esp_err_t _ss_esp_tee_hmac_calculate(hmac_key_id_t key_id,
-                                     esp_sha_type sha_type,
-                                     const void *message,
-                                     size_t message_len,
-                                     uint8_t *hmac)
-{
-    return esp_tee_hmac_calculate(key_id, sha_type,
-                                  message, message_len, hmac);
-}
 
 uint32_t _ss_esp_random(void)
 {
