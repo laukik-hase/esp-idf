@@ -28,8 +28,11 @@
 #define SHA256_DIGEST_SZ         (32)
 #define ECDSA_SECP256R1_KEY_LEN  (32)
 
-#define ESP_ATT_TK_MAX_SIZE      (1536)
+#define ESP_ATT_TK_BUF_SIZE      (1792)
 #define ESP_ATT_TK_PSA_CERT_REF  ("0716053550477-10100")
+
+#define ESP_ATT_TK_NONCE         (0xABCD1234)
+#define ESP_ATT_TK_CLIENT_ID     (0x0FACADE0)
 
 static const char *TAG = "test_esp_tee_att";
 
@@ -250,14 +253,16 @@ static void fetch_signature(const char *token_json, esp_tee_sec_storage_sign_t *
 
 TEST_CASE("Test TEE Attestation - Generate and verify the EAT", "[attestation]")
 {
-    uint8_t *token_buf = heap_caps_calloc(ESP_ATT_TK_MAX_SIZE, sizeof(uint8_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    uint8_t *token_buf = heap_caps_calloc(ESP_ATT_TK_BUF_SIZE, sizeof(uint8_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
     TEST_ASSERT_NOT_NULL(token_buf);
 
     ESP_LOGI(TAG, "Generating EAT for all active firmwares (Bootloader, TEE and non-secure app)...");
     // Generating the attestation token
     uint32_t token_len = 0;
-    TEST_ESP_OK(esp_tee_att_generate_token(0xA1B2C3D4, 0x0FACADE0, (const char *)ESP_ATT_TK_PSA_CERT_REF,
-                                           token_buf, ESP_ATT_TK_MAX_SIZE, &token_len));
+    TEST_ESP_OK(esp_tee_att_generate_token(ESP_ATT_TK_NONCE, ESP_ATT_TK_CLIENT_ID, (const char *)ESP_ATT_TK_PSA_CERT_REF,
+                                           token_buf, ESP_ATT_TK_BUF_SIZE, &token_len));
+
+    ESP_LOGI(TAG, "EAT generated - length: %lu", token_len);
 
     // Pre-hashing the data
     uint8_t digest[SHA256_DIGEST_SZ] = {};
@@ -274,5 +279,24 @@ TEST_CASE("Test TEE Attestation - Generate and verify the EAT", "[attestation]")
     ESP_LOGI(TAG, "Verifying the generated EAT...");
     // Verifying the generated token
     TEST_ASSERT_EQUAL(0, verify_ecdsa_secp256r1_sign(digest, sizeof(digest), &pubkey_ctx, &sign_ctx));
+    free(token_buf);
+}
+
+TEST_CASE("Test TEE Attestation - Invalid token buffer", "[attestation]")
+{
+    esp_err_t err;
+    uint32_t token_len = 0;
+
+    uint8_t *token_buf = heap_caps_calloc(4, sizeof(uint8_t), MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+    TEST_ASSERT_NOT_NULL(token_buf);
+
+    err = esp_tee_att_generate_token(ESP_ATT_TK_NONCE, ESP_ATT_TK_CLIENT_ID, (const char *)ESP_ATT_TK_PSA_CERT_REF,
+                                     token_buf, 0, &token_len);
+    TEST_ESP_ERR(ESP_ERR_INVALID_SIZE, err);
+
+    err = esp_tee_att_generate_token(ESP_ATT_TK_NONCE, ESP_ATT_TK_CLIENT_ID, (const char *)ESP_ATT_TK_PSA_CERT_REF,
+                                     NULL, 0, &token_len);
+    TEST_ESP_ERR(ESP_ERR_INVALID_ARG, err);
+
     free(token_buf);
 }

@@ -495,6 +495,7 @@ def test_esp_tee_secure_storage_exc(dut: IdfDut) -> None:
 
 
 @pytest.mark.esp32s3
+@pytest.mark.esp32c6
 @pytest.mark.generic
 @pytest.mark.parametrize('config', ['ota'], indirect=True)
 @pytest.mark.parametrize('skip_autoflash', ['y'], indirect=True)
