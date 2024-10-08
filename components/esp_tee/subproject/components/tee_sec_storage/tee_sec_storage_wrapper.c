@@ -32,3 +32,8 @@ int esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
 {
     return esp_tee_service_call_with_noniram_intr_disabled(2, SS_ESP_TEE_SEC_STORAGE_IS_SLOT_EMPTY, slot_id);
 }
+
+int esp_tee_sec_storage_clear_slot(uint16_t slot_id)
+{
+    return esp_tee_service_call_with_noniram_intr_disabled(2, SS_ESP_TEE_SEC_STORAGE_CLEAR_SLOT, slot_id);
+}

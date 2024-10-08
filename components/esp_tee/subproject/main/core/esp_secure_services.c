@@ -289,6 +289,11 @@ int _ss_esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
     return esp_tee_sec_storage_is_slot_empty(slot_id);
 }
 
+int _ss_esp_tee_sec_storage_clear_slot(uint16_t slot_id)
+{
+    return esp_tee_sec_storage_clear_slot(slot_id);
+}
+
 int _ss_esp_tee_ota_begin(void)
 {
     return esp_tee_ota_begin();

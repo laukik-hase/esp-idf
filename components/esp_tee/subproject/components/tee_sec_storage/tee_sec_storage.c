@@ -54,10 +54,10 @@ typedef struct {
     uint32_t curve;
     uint8_t priv_key[MAX_ECDSA_SUPPORTED_KEY_LEN];
     uint8_t pub_key[2 * MAX_ECDSA_SUPPORTED_KEY_LEN];
-} __attribute__((aligned(4))) __attribute__((__packed__)) sec_enc_key_t;
+} __attribute__((aligned(4))) __attribute__((__packed__)) sec_stg_key_t;
 
 _Static_assert(sizeof(sec_stg_metadata_t) == 36, "Incorrect sec_stg_metadata_t size");
-_Static_assert(sizeof(sec_enc_key_t) == 100, "Incorrect sec_enc_key_t size");
+_Static_assert(sizeof(sec_stg_key_t) == 100, "Incorrect sec_stg_key_t size");
 
 // Need this buffer to read the flash data and then modify and write it back
 // esp_rom_spiflash_write requires that we erase the region before writing to it
@@ -197,7 +197,7 @@ static int _secure_storage_write(uint16_t slot_id, uint8_t *data, size_t len)
     memcpy(metadata.tag, tag, TAG_LEN);
     metadata.data_len = len;
 
-    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_stg_key_t)) * slot_id;
 
     manage_other_core_state(true);
 
@@ -235,7 +235,7 @@ exit:
 static int _secure_storage_read(uint16_t slot_id, uint8_t *data, size_t len)
 {
     sec_stg_metadata_t metadata;
-    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_stg_key_t)) * slot_id;
 
     uint8_t key[GCM_KEY_SIZE_BITS / 8];
     uint8_t flash_data[256] = {0};
@@ -317,12 +317,17 @@ int esp_tee_sec_storage_init(void)
 
 int esp_tee_sec_storage_gen_key(uint16_t slot_id)
 {
-    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
+    if (slot_id > MAX_SEC_STG_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
 
-    sec_enc_key_t keyctx;
+    if (esp_tee_sec_storage_is_slot_empty(slot_id) != 0) {
+        ESP_LOGE(TAG, "Slot already occupied - clear before reuse");
+        return -1;
+    }
+
+    sec_stg_key_t keyctx;
     ESP_LOGI(TAG, "Generating ECDSA-SECP256R1 private key...");
 
     mbedtls_ecdsa_context ctxECDSA;
@@ -364,7 +369,7 @@ exit:
 
 int esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_storage_sign_t *out_sign)
 {
-    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
+    if (slot_id > MAX_SEC_STG_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
@@ -373,8 +378,8 @@ int esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hl
         return -1;
     }
 
-    sec_enc_key_t keyctx;
-    int ret = _secure_storage_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_enc_key_t));
+    sec_stg_key_t keyctx;
+    int ret = _secure_storage_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_stg_key_t));
     if (ret != 0) {
         ESP_LOGE(TAG, "Invalid key");
         return ret;
@@ -430,14 +435,14 @@ exit:
 int esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_t *pubkey)
 {
     int ret = -1;
-    sec_enc_key_t keyctx;
+    sec_stg_key_t keyctx;
 
-    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
+    if (slot_id > MAX_SEC_STG_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return ret;
     }
 
-    ret = _secure_storage_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_enc_key_t));
+    ret = _secure_storage_read(slot_id, (uint8_t *)&keyctx, sizeof(sec_stg_key_t));
     if (ret != 0) {
         ESP_LOGE(TAG, "Invalid key");
         return ret;
@@ -451,7 +456,7 @@ int esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_
 
 int esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
 {
-    if (slot_id > MAX_SEC_ENC_SLOT_ID) {
+    if (slot_id > MAX_SEC_STG_SLOT_ID) {
         ESP_LOGE(TAG, "Invalid slot ID");
         return -1;
     }
@@ -459,7 +464,7 @@ int esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
     sec_stg_metadata_t metadata, blank_metadata;
     memset(&blank_metadata, 0xFF, sizeof(sec_stg_metadata_t));
 
-    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_enc_key_t)) * slot_id;
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_stg_key_t)) * slot_id;
 
     manage_other_core_state(true);
 
@@ -470,6 +475,48 @@ int esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
 
     if (memcmp(&metadata, &blank_metadata, sizeof(sec_stg_metadata_t)) && metadata.slot_id == slot_id) {
         ret = -1;
+        goto exit;
+    }
+
+exit:
+    manage_other_core_state(false);
+    return ret;
+}
+
+int esp_tee_sec_storage_clear_slot(uint16_t slot_id)
+{
+    if (slot_id > MAX_SEC_STG_SLOT_ID) {
+        ESP_LOGE(TAG, "Invalid slot ID");
+        return -1;
+    }
+
+    if (esp_tee_sec_storage_is_slot_empty(slot_id) == 0) {
+        return 0;
+    }
+
+    sec_stg_key_t blank_data;
+    memset(&blank_data, 0xFF, sizeof(blank_data));
+
+    sec_stg_metadata_t blank_metadata;
+    memset(&blank_metadata, 0xFF, sizeof(sec_stg_metadata_t));
+
+    uint32_t slot_offset = (sizeof(sec_stg_metadata_t) + sizeof(sec_stg_key_t)) * slot_id;
+
+    manage_other_core_state(true);
+
+    int ret = esp_tee_flash_read(part_pos.offset, (uint32_t *)tmp_buf, SECURE_STORAGE_SIZE, false);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Error reading flash contents: %d", ret);
+        goto exit;
+    }
+
+    memcpy(&tmp_buf[slot_offset], &blank_metadata, sizeof(sec_stg_metadata_t));
+    memcpy(&tmp_buf[slot_offset + sizeof(sec_stg_metadata_t)], &blank_data, sizeof(sec_stg_key_t));
+
+    ret = esp_tee_flash_erase_range(part_pos.offset, ALIGN_UP(SECURE_STORAGE_SIZE, FLASH_SECTOR_SIZE));
+    ret |= esp_tee_flash_write(part_pos.offset, (uint32_t *)tmp_buf, SECURE_STORAGE_SIZE, false);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Error clearing slot: %d", ret);
         goto exit;
     }
 

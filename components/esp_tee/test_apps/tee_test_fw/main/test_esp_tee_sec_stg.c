@@ -75,8 +75,9 @@ TEST_CASE("Test TEE Secure Storage - Sign and Verify with all key-slot IDs", "[s
 
     TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_init());
 
-    for (uint16_t slot_id = 0; slot_id <= MAX_SEC_ENC_SLOT_ID; slot_id++) {
+    for (uint16_t slot_id = 0; slot_id <= MAX_SEC_STG_SLOT_ID; slot_id++) {
         ESP_LOGI(TAG, "Slot ID: %u", slot_id);
+        TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_clear_slot(slot_id));
         TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 
         esp_tee_sec_storage_sign_t sign = {};
@@ -87,6 +88,9 @@ TEST_CASE("Test TEE Secure Storage - Sign and Verify with all key-slot IDs", "[s
 
         ESP_LOGI(TAG, "Verifying generated signature...");
         TEST_ASSERT_EQUAL(0, verify_ecdsa_secp256r1_sign(msg_digest, sizeof(msg_digest), &pubkey, &sign));
+
+        TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_clear_slot(slot_id));
+        TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_is_slot_empty(slot_id));
     }
 }
 
@@ -94,10 +98,10 @@ TEST_CASE("Test TEE Secure Storage - Invalid key-slot IDs", "[secure_storage]")
 {
     TEST_ASSERT_EQUAL(0, esp_tee_sec_storage_init());
 
-    uint16_t slot_id = MAX_SEC_ENC_SLOT_ID + 1;
+    uint16_t slot_id = MAX_SEC_STG_SLOT_ID + 1;
     TEST_ASSERT_NOT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 
-    slot_id = MIN_SEC_ENC_SLOT_ID - 1;
+    slot_id = MIN_SEC_STG_SLOT_ID - 1;
     TEST_ASSERT_NOT_EQUAL(0, esp_tee_sec_storage_gen_key(slot_id));
 }
 

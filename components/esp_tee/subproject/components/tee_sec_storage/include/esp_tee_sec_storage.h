@@ -12,8 +12,8 @@ extern "C" {
 #include <stddef.h>
 #include <stdint.h>
 
-#define MIN_SEC_ENC_SLOT_ID                 0    /*!< Minimum secure storage slot ID */
-#define MAX_SEC_ENC_SLOT_ID                 14   /*!< Maximum secure storage slot ID */
+#define MIN_SEC_STG_SLOT_ID                 0    /*!< Minimum secure storage slot ID */
+#define MAX_SEC_STG_SLOT_ID                 14   /*!< Maximum secure storage slot ID */
 
 #define MAX_ECDSA_SUPPORTED_KEY_LEN         32   /*!< Maximum supported size for the ECDSA key */
 
@@ -85,6 +85,15 @@ int esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_
  * @return int   0: slot is empty; -1 otherwise.
  */
 int esp_tee_sec_storage_is_slot_empty(uint16_t slot_id);
+
+/**
+ * @brief Erase the given secure storage slot
+ *
+ * @param slot_id secure storage slot ID
+ *
+ * @return int   0: no error; -1 otherwise.
+ */
+int esp_tee_sec_storage_clear_slot(uint16_t slot_id);
 
 #ifdef __cplusplus
 }
