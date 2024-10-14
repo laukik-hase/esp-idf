@@ -264,34 +264,46 @@ bool _ss_esp_flash_encryption_enabled(void)
     return enabled;
 }
 
-int _ss_esp_tee_sec_storage_init(void)
+esp_err_t _ss_esp_tee_sec_storage_init(void)
 {
     return esp_tee_sec_storage_init();
 }
 
-int _ss_esp_tee_sec_storage_gen_key(uint16_t slot_id)
+esp_err_t _ss_esp_tee_sec_storage_gen_key(uint16_t slot_id, uint8_t key_type)
 {
-    return esp_tee_sec_storage_gen_key(slot_id);
+    return esp_tee_sec_storage_gen_key(slot_id, key_type);
 }
 
-int _ss_esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_storage_sign_t *out_sign)
+esp_err_t _ss_esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_storage_sign_t *out_sign)
 {
     return esp_tee_sec_storage_get_signature(slot_id, hash, hlen, out_sign);
 }
 
-int _ss_esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_t *pubkey)
+esp_err_t _ss_esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_t *pubkey)
 {
     return esp_tee_sec_storage_get_pubkey(slot_id, pubkey);
 }
 
-int _ss_esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
+bool _ss_esp_tee_sec_storage_is_slot_empty(uint16_t slot_id)
 {
     return esp_tee_sec_storage_is_slot_empty(slot_id);
 }
 
-int _ss_esp_tee_sec_storage_clear_slot(uint16_t slot_id)
+esp_err_t _ss_esp_tee_sec_storage_clear_slot(uint16_t slot_id)
 {
     return esp_tee_sec_storage_clear_slot(slot_id);
+}
+
+esp_err_t _ss_esp_tee_sec_storage_encrypt(uint16_t slot_id, uint8_t *input, uint8_t len, uint8_t *aad,
+                                          uint16_t aad_len, uint8_t *tag, uint16_t tag_len, uint8_t *output)
+{
+    return esp_tee_sec_storage_encrypt(slot_id, input, len, aad, aad_len, tag, tag_len, output);
+}
+
+esp_err_t _ss_esp_tee_sec_storage_decrypt(uint16_t slot_id, uint8_t *input, uint8_t len, uint8_t *aad,
+                                          uint16_t aad_len, uint8_t *tag, uint16_t tag_len, uint8_t *output)
+{
+    return esp_tee_sec_storage_decrypt(slot_id, input, len, aad, aad_len, tag, tag_len, output);
 }
 
 int _ss_esp_tee_ota_begin(void)

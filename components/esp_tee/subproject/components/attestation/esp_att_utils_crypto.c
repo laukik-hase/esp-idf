@@ -37,32 +37,32 @@ static esp_err_t gen_ecdsa_keypair_secp256r1(esp_att_ecdsa_keypair_t *keypair)
         return ESP_ERR_INVALID_ARG;
     }
 
-    esp_err_t err = ESP_FAIL;
-    int ret = -1;
-
     memset(keypair, 0x00, sizeof(esp_att_ecdsa_keypair_t));
 
     uint16_t slot_id = ESP_ATT_TK_KEY_ID;
     esp_tee_sec_storage_pubkey_t pubkey = {0};
 
-    esp_tee_sec_storage_init();
+    esp_err_t err = esp_tee_sec_storage_init();
+    if (err != ESP_OK) {
+        goto exit;
+    }
 
-    if (esp_tee_sec_storage_is_slot_empty(slot_id) == 0) {
-        ret = esp_tee_sec_storage_gen_key(slot_id);
-        if (ret != 0) {
+    if (esp_tee_sec_storage_is_slot_empty(slot_id)) {
+        err = esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_ECDSA_SECP256R1);
+        if (err != ESP_OK) {
             goto exit;
         }
     }
 
-    ret = esp_tee_sec_storage_get_pubkey(slot_id, &pubkey);
-    if (ret != 0) {
+    err = esp_tee_sec_storage_get_pubkey(slot_id, &pubkey);
+    if (err != ESP_OK) {
         goto exit;
     }
 
     memcpy(keypair->pub_key_x, pubkey.pub_x, sizeof(pubkey.pub_x));
     memcpy(keypair->pub_key_y, pubkey.pub_y, sizeof(pubkey.pub_y));
-
     err = ESP_OK;
+
 exit:
     return err;
 }
@@ -79,9 +79,9 @@ static esp_err_t get_ecdsa_sign_secp256r1(const esp_att_ecdsa_keypair_t *keypair
     }
 
     esp_tee_sec_storage_sign_t sign = {};
-    int ret = esp_tee_sec_storage_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, &sign);
-    if (ret != 0) {
-        return ESP_FAIL;
+    esp_err_t err = esp_tee_sec_storage_get_signature(ESP_ATT_TK_KEY_ID, (uint8_t *)digest, len, &sign);
+    if (err != ESP_OK) {
+        return err;
     }
 
     memcpy(sign_r, sign.sign_r, sign_r_len);

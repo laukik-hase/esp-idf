@@ -220,17 +220,26 @@ static int tee_sec_stg_sign_verify(int argc, char **argv)
     esp_err_t err = ESP_FAIL;
     uint16_t slot_id = (uint16_t)tee_sec_stg_args.slot_id->ival[0];
 
-    esp_tee_sec_storage_init();
+    err = esp_tee_sec_storage_init();
+    if (err != ESP_OK) {
+        goto exit;
+    }
 
-    int ret = esp_tee_sec_storage_gen_key(slot_id);
-    if (ret != 0) {
+    err = esp_tee_sec_storage_clear_slot(slot_id);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to clear slot %d!", slot_id);
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_ECDSA_SECP256R1);
+    if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to generate keypair!");
         goto exit;
     }
 
     esp_tee_sec_storage_sign_t sign = {};
-    ret = esp_tee_sec_storage_get_signature(slot_id, digest, sizeof(digest), &sign);
-    if (ret != 0) {
+    err = esp_tee_sec_storage_get_signature(slot_id, digest, sizeof(digest), &sign);
+    if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to generate signature!");
         goto exit;
     }
@@ -247,8 +256,8 @@ static int tee_sec_stg_sign_verify(int argc, char **argv)
     free(sign_hexstr);
 
     esp_tee_sec_storage_pubkey_t pubkey = {};
-    ret = esp_tee_sec_storage_get_pubkey(slot_id, &pubkey);
-    if (ret != 0) {
+    err = esp_tee_sec_storage_get_pubkey(slot_id, &pubkey);
+    if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to fetch public-key!");
         goto exit;
     }

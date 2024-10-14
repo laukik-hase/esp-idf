@@ -62,3 +62,5 @@
 60          IDF         wdt_hal_init                               4
 61          IDF         wdt_hal_deinit                             1
 62          custom      esp_tee_sec_storage_clear_slot             1
+63          custom      esp_tee_sec_storage_encrypt                8
+64          custom      esp_tee_sec_storage_decrypt                8
