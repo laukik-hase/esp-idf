@@ -44,7 +44,26 @@ void register_cmd_msg_sha256(void);
  * @brief
  *
  */
-void register_srv_sec_stg(void);
+void register_srv_sec_stg_gen_key(void);
+
+/**
+ * @brief
+ *
+ */
+void register_srv_sec_stg_sign(void);
+
+/**
+ * @brief
+ *
+ */
+void register_srv_sec_stg_encrypt(void);
+
+/**
+ * @brief
+ *
+ */
+void register_srv_sec_stg_decrypt(void);
+
 
 #ifdef __cplusplus
 }

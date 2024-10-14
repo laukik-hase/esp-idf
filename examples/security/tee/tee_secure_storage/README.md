@@ -5,16 +5,22 @@
 
 ## Overview
 
-- This example demonstrates the ESP-TEE framework's Secure Storage - following is the workflow:
-    - Create and securely store a ECDSA `secp256r1` keypair in a protected memory space i.e. the secure storage partition
+- This example demonstrates the ESP-TEE framework's Secure Storage with two workflows:
+  - Signing and verification
+    - Create and securely store an ECDSA `secp256r1` keypair in a protected memory space i.e. the secure storage partition
     - Sign a message in the TEE (given its digest) using the ECDSA keypair stored in the given slot ID
     - Retrieve the ECDSA public key associated with the private key for the given slot ID
     - Verify the generated signature in the REE
+  - Encryption and decryption
+    - Generate and securely store an AES-256 key in the secure storage partition
+    - Encrypt a message in the TEE using the AES key stored in the given slot ID with the AES-256-GCM algorithm and generate an authentication tag
+    - Decrypt the ciphertext using the same AES key and validate the authentication tag
+    - Verify that the decrypted message matches the original
 
 ### Notes
 
 - This example runs only in unicore mode because flash operations from TEE are not currently supported in dual-core mode.
-- Secure Storage currently supports only the `ecdsa-secp256r1-sha256` algorithm for signing.
+- Secure Storage currently supports only the `ecdsa-secp256r1-sha256` algorithm for signing and the `aes-256-gcm` algorithm for encryption.
 
 ## How to use the example
 
@@ -63,19 +69,27 @@ See the Getting Started Guide for full steps to configure and use ESP-IDF to bui
 ### Example Output
 
 ```log
-I (419) app_start: Starting scheduler on CPU0
-I (424) main_task: Started on CPU0
 I (424) main_task: Calling app_main()
 I (424) example: TEE Secure Storage
+I (436) secure_storage: Initializing secure storage...
 I (434) example: Message-to-be-signed: Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-I (446) secure_storage: Initializing secure storage...
 I (452) secure_storage: Generating ECDSA-SECP256R1 private key...
-I (746) secure_storage: Generating ECDSA-SECP256R1 signature...
-I (934) example: Generated signature -
-I (934) example: e2 ab 8f f8 a2 6a 7d bb c0 c2 b8 e7 55 22 31 59
-I (934) example: d1 11 bb a9 11 57 a9 5e f3 07 9d 3a ab dc e4 91
-I (944) example: 66 c3 aa e5 0e 87 62 98 f3 4b 60 8d a2 4f 9a 34
-I (944) example: ae e4 d0 e5 13 fc 8b 7b c3 74 4f b2 7a a5 72 4e
-I (1094) example: Signature verified successfully!
-I (1094) main_task: Returned from app_main()
+I (798) secure_storage: Generating ECDSA-SECP256R1 signature...
+I (1074) Signature: d4 c6 1b a1 e0 a6 6a 0f 87 4e 6f b4 e3 9f 37 04
+I (1074) Signature: 7f 5b 3c 2b e5 93 b1 0a 55 7b f3 93 12 5a bf 84
+I (1074) Signature: 4d a2 fe 05 25 a8 71 1c e2 80 b7 6d 89 35 24 1f
+I (1084) Signature: fd 57 79 7a f1 1c 2a ac b4 c0 88 26 ff 05 5c a1
+I (1124) example: Signature verified successfully!
+I (1124) Plaintext: 4c 6f 72 65 6d 20 69 70 73 75 6d 20 64 6f 6c 6f
+I (1124) Plaintext: 72 20 73 69 74 20 61 6d 65 74 2c 20 63 6f 6e 73
+I (1134) Plaintext: 65 63 74 65 74 75 72 20 61 64 69 70 69 73 63 69
+I (1134) Plaintext: 6e 67 20 65 6c 69 74 2e
+I (1202) secure_storage: Generating AES-256-GCM key...
+I (1234) Encrypted data: be fb 67 29 a4 f8 be 4d 3a 99 58 ce 35 ac c3 1c
+I (1234) Encrypted data: 87 cb a0 29 93 27 cc 28 01 0a cd 4a e6 2f 53 6a
+I (1234) Encrypted data: 38 41 4b 74 b2 f4 bf 9d 0b 43 a2 c6 7a e2 72 0d
+I (1244) Encrypted data: 84 be 3a 8f 2d 3b 2d 67
+I (1244) Tag: 09 12 9e 2f fa 75 99 33 a7 54 86 21 9b a1 ae 83
+I (1254) example: Done with encryption/decryption!
+I (1264) main_task: Returned from app_main()
 ```

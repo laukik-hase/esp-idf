@@ -43,7 +43,10 @@ static void setup_console(void)
     register_srv_user_ota();
     register_srv_attestation();
     register_cmd_msg_sha256();
-    register_srv_sec_stg();
+    register_srv_sec_stg_gen_key();
+    register_srv_sec_stg_sign();
+    register_srv_sec_stg_encrypt();
+    register_srv_sec_stg_decrypt();
 
 #if defined(CONFIG_ESP_CONSOLE_UART_DEFAULT) || defined(CONFIG_ESP_CONSOLE_UART_CUSTOM)
     esp_console_dev_uart_config_t hw_config = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();

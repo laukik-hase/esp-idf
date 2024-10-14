@@ -25,7 +25,11 @@
 
 #define SHA256_DIGEST_SZ         (32)
 #define ECDSA_SECP256R1_KEY_LEN  (32)
+#define AES256_GCM_TAG_LEN       (16)
+#define AES256_GCM_AAD_LEN       (16)
+
 #define KEY_SLOT_ID              (CONFIG_EXAMPLE_TEE_SEC_STG_SLOT_ID)
+#define MAX_AES_PLAINTEXT_LEN    (128)
 
 static const char *message = "Lorem ipsum dolor sit amet, consectetur adipiscing elit.";
 
@@ -109,13 +113,7 @@ static void example_tee_sec_stg_sign_verify(void *pvParameter)
         goto exit;
     }
 
-    esp_err_t err = esp_tee_sec_storage_init();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to initialize secure storage");
-        goto exit;
-    }
-
-    err = esp_tee_sec_storage_clear_slot(KEY_SLOT_ID);
+    esp_err_t err = esp_tee_sec_storage_clear_slot(KEY_SLOT_ID);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to clear slot %d!", KEY_SLOT_ID);
         goto exit;
@@ -134,8 +132,7 @@ static void example_tee_sec_stg_sign_verify(void *pvParameter)
         goto exit;
     }
 
-    ESP_LOGI(TAG, "Generated signature -");
-    ESP_LOG_BUFFER_HEX(TAG, &sign, sizeof(sign));
+    ESP_LOG_BUFFER_HEX("Signature", &sign, sizeof(sign));
 
     esp_tee_sec_storage_pubkey_t pubkey = {};
     err = esp_tee_sec_storage_get_pubkey(KEY_SLOT_ID, &pubkey);
@@ -156,9 +153,69 @@ exit:
     vTaskDelete(NULL);
 }
 
+static void example_tee_sec_stg_encrypt_decrypt(void *pvParameter)
+{
+    char *plaintext = (char *)pvParameter;
+    const size_t plaintext_len = strnlen(plaintext, MAX_AES_PLAINTEXT_LEN);
+    ESP_LOG_BUFFER_HEX("Plaintext", plaintext, plaintext_len);
+
+    if (plaintext_len == MAX_AES_PLAINTEXT_LEN && plaintext[MAX_AES_PLAINTEXT_LEN] != '\0') {
+        ESP_LOGW(TAG, "Plaintext exceeds the max length limit - only the first %d bytes will be encrypted", MAX_AES_PLAINTEXT_LEN);
+    }
+
+    uint8_t tag[AES256_GCM_TAG_LEN];
+    esp_err_t err = ESP_FAIL;
+
+    uint8_t *ciphertext = calloc(plaintext_len + 1, sizeof(uint8_t));
+    if (ciphertext == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate memory");
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_clear_slot(KEY_SLOT_ID);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to clear slot %d!", KEY_SLOT_ID);
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_gen_key(KEY_SLOT_ID, ESP_SEC_STG_KEY_AES256);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to generate key!");
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_encrypt(KEY_SLOT_ID, (uint8_t *)plaintext, plaintext_len, NULL, 0, tag, sizeof(tag), ciphertext);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to encrypt data!");
+        goto exit;
+    }
+
+    ESP_LOG_BUFFER_HEX("Encrypted data", ciphertext, plaintext_len);
+
+    err = esp_tee_sec_storage_decrypt(KEY_SLOT_ID, (uint8_t *)ciphertext, plaintext_len, NULL, 0, tag, sizeof(tag), ciphertext);
+    if (err != ESP_OK || memcmp(ciphertext, plaintext, plaintext_len) != 0) {
+        ESP_LOGE(TAG, "Encryption verification failed!");
+        err = ESP_FAIL;
+        goto exit;
+    }
+
+    ESP_LOG_BUFFER_HEX("Tag", tag, sizeof(tag));
+    ESP_LOGI(TAG, "Done with encryption/decryption!");
+
+exit:
+    if (ciphertext != NULL) {
+        free(ciphertext);
+    }
+    vTaskDelete(NULL);
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "TEE Secure Storage");
 
+    ESP_ERROR_CHECK(esp_tee_sec_storage_init());
+
     xTaskCreate(example_tee_sec_stg_sign_verify, "tee_sec_stg_sign_verify", 4096, (void *)message, 5, NULL);
+    xTaskCreate(example_tee_sec_stg_encrypt_decrypt, "tee_sec_stg_encrypt_decrypt", 4096, (void *)message, 5, NULL);
 }

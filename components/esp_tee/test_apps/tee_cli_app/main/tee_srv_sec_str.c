@@ -24,6 +24,9 @@
 #define SHA256_DIGEST_SZ         (32)
 #define ECDSA_SECP256R1_KEY_LEN  (32)
 
+#define AES256_GCM_TAG_LEN       (16)
+#define MAX_AES_PLAINTEXT_LEN    (256)
+
 static const char *TAG = "tee_sec_stg";
 
 static esp_err_t hexstr_to_hexbuf(const char *hexstr, size_t hexstr_len, void *hexbuf, size_t hexbuf_sz)
@@ -195,30 +198,21 @@ void register_cmd_msg_sha256(void)
 
 static struct {
     struct arg_int *slot_id;
-    struct arg_str *msg_sha256;
+    struct arg_int *key_type;
     struct arg_end *end;
-} tee_sec_stg_args;
+} tee_sec_stg_gen_key_args;
 
-static int tee_sec_stg_sign_verify(int argc, char **argv)
+static int tee_sec_stg_gen_key(int argc, char **argv)
 {
-    int nerrors = arg_parse(argc, argv, (void **) &tee_sec_stg_args);
+    int nerrors = arg_parse(argc, argv, (void **)&tee_sec_stg_gen_key_args);
     if (nerrors != 0) {
-        arg_print_errors(stderr, tee_sec_stg_args.end, argv[0]);
-        return ESP_ERR_INVALID_ARG;
+        arg_print_errors(stderr, tee_sec_stg_gen_key_args.end, argv[0]);
+        return 1;
     }
-
-    const char *msg_sha256 = (const char *)tee_sec_stg_args.msg_sha256->sval[0];
-    size_t msg_sha256_len = strnlen(msg_sha256, SHA256_DIGEST_SZ * 2 + 1);
-    if (msg_sha256_len != SHA256_DIGEST_SZ * 2) {
-        ESP_LOGE(TAG, "Invalid input digest!");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    uint8_t digest[SHA256_DIGEST_SZ] = {};
-    hexstr_to_hexbuf(msg_sha256, msg_sha256_len, digest, sizeof(digest));
 
     esp_err_t err = ESP_FAIL;
-    uint16_t slot_id = (uint16_t)tee_sec_stg_args.slot_id->ival[0];
+    uint16_t slot_id = (uint16_t)tee_sec_stg_gen_key_args.slot_id->ival[0];
+    esp_tee_sec_storage_type_t key_type = (esp_tee_sec_storage_type_t)tee_sec_stg_gen_key_args.key_type->ival[0];
 
     err = esp_tee_sec_storage_init();
     if (err != ESP_OK) {
@@ -231,9 +225,66 @@ static int tee_sec_stg_sign_verify(int argc, char **argv)
         goto exit;
     }
 
-    err = esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_ECDSA_SECP256R1);
+    err = esp_tee_sec_storage_gen_key(slot_id, key_type);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to generate keypair!");
+        ESP_LOGE(TAG, "Failed to generate key!");
+        goto exit;
+    }
+
+    ESP_LOGI(TAG, "Generated %s key in slot %d",
+             (key_type == ESP_SEC_STG_KEY_ECDSA_SECP256R1) ? "ECDSA_SECP256R1" : "AES256",
+             slot_id);
+
+exit:
+    return err;
+}
+
+void register_srv_sec_stg_gen_key(void)
+{
+    tee_sec_stg_gen_key_args.slot_id = arg_int1(NULL, NULL, "<slot_id>", "TEE Secure storage slot for storing the key");
+    tee_sec_stg_gen_key_args.key_type = arg_int1(NULL, NULL, "<key_type>", "Key type (0: ECDSA_SECP256R1, 1: AES256)");
+    tee_sec_stg_gen_key_args.end = arg_end(2);
+
+    const esp_console_cmd_t tee_sec_stg = {
+        .command = "tee_sec_stg_gen_key",
+        .help = "Generate and store a new key of the specified type in the given TEE secure storage slot",
+        .hint = NULL,
+        .func = &tee_sec_stg_gen_key,
+        .argtable = &tee_sec_stg_gen_key_args,
+    };
+
+    ESP_ERROR_CHECK(esp_console_cmd_register(&tee_sec_stg));
+}
+
+static struct {
+    struct arg_int *slot_id;
+    struct arg_str *msg_sha256;
+    struct arg_end *end;
+} tee_sec_stg_sign_args;
+
+static int tee_sec_stg_sign(int argc, char **argv)
+{
+    int nerrors = arg_parse(argc, argv, (void **) &tee_sec_stg_sign_args);
+    if (nerrors != 0) {
+        arg_print_errors(stderr, tee_sec_stg_sign_args.end, argv[0]);
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    const char *msg_sha256 = (const char *)tee_sec_stg_sign_args.msg_sha256->sval[0];
+    size_t msg_sha256_len = strnlen(msg_sha256, SHA256_DIGEST_SZ * 2 + 1);
+    if (msg_sha256_len != SHA256_DIGEST_SZ * 2) {
+        ESP_LOGE(TAG, "Invalid input digest!");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint8_t digest[SHA256_DIGEST_SZ] = {};
+    hexstr_to_hexbuf(msg_sha256, msg_sha256_len, digest, sizeof(digest));
+
+    esp_err_t err = ESP_FAIL;
+    uint16_t slot_id = (uint16_t)tee_sec_stg_sign_args.slot_id->ival[0];
+
+    err = esp_tee_sec_storage_init();
+    if (err != ESP_OK) {
         goto exit;
     }
 
@@ -285,21 +336,211 @@ exit:
     return err;
 }
 
-void register_srv_sec_stg(void)
+void register_srv_sec_stg_sign(void)
 {
-    tee_sec_stg_args.slot_id = arg_int1(NULL, NULL, "<slot_id>", "TEE Secure storage slot storing the ecdsa-secp256r1 keypair");
-    tee_sec_stg_args.msg_sha256 = arg_str1(NULL, NULL, "<msg_sha256>", "SHA256 digest of the message to be signed and verified");
-    tee_sec_stg_args.end = arg_end(2);
+    tee_sec_stg_sign_args.slot_id = arg_int1(NULL, NULL, "<slot_id>", "TEE Secure storage slot storing the ecdsa-secp256r1 keypair");
+    tee_sec_stg_sign_args.msg_sha256 = arg_str1(NULL, NULL, "<msg_sha256>", "SHA256 digest of the message to be signed and verified");
+    tee_sec_stg_sign_args.end = arg_end(2);
 
     const esp_console_cmd_t tee_sec_stg = {
-        .command = "tee_sec_stg",
-        .help = "Execute the TEE secure storage example workflow - \n"
-        " 1. Create and securely store a ecdsa-secp256r1 keypair in a protected memory space i.e. the secure storage partition \n"
-        " 2. Sign a message in the TEE (given its digest) using the ECDSA keypair stored in the given slot ID \n"
-        " 3. Retrieve the ECDSA public key in the given slot ID and verify the signature in the REE\n",
+        .command = "tee_sec_stg_sign",
+        .help = "Sign a message using the ECDSA keypair stored in the given slot ID and verify the signature",
         .hint = NULL,
-        .func = &tee_sec_stg_sign_verify,
-        .argtable = &tee_sec_stg_args,
+        .func = &tee_sec_stg_sign,
+        .argtable = &tee_sec_stg_sign_args,
+    };
+
+    ESP_ERROR_CHECK(esp_console_cmd_register(&tee_sec_stg));
+}
+
+static struct {
+    struct arg_int *slot_id;
+    struct arg_str *plaintext;
+    struct arg_end *end;
+} tee_sec_stg_encrypt_args;
+
+static int tee_sec_stg_encrypt(int argc, char **argv)
+{
+    int nerrors = arg_parse(argc, argv, (void **)&tee_sec_stg_encrypt_args);
+    if (nerrors != 0) {
+        arg_print_errors(stderr, tee_sec_stg_encrypt_args.end, argv[0]);
+        return 1;
+    }
+
+    esp_err_t err = ESP_FAIL;
+    uint8_t tag[AES256_GCM_TAG_LEN];
+    uint16_t slot_id = (uint16_t)tee_sec_stg_encrypt_args.slot_id->ival[0];
+
+    const char *plaintext = tee_sec_stg_encrypt_args.plaintext->sval[0];
+    size_t plaintext_len = strnlen(plaintext, MAX_AES_PLAINTEXT_LEN);
+    if (plaintext_len == MAX_AES_PLAINTEXT_LEN && plaintext[MAX_AES_PLAINTEXT_LEN] != '\0') {
+        ESP_LOGE(TAG, "Plaintext too long (max - %d bytes)", MAX_AES_PLAINTEXT_LEN);
+        err = ESP_ERR_INVALID_ARG;
+        goto exit;
+    }
+
+    if (plaintext_len % 2 != 0) {
+        ESP_LOGE(TAG, "Invalid plaintext - should be a hex string");
+        err = ESP_ERR_INVALID_ARG;
+        goto exit;
+    }
+
+    size_t plaintext_buf_len = plaintext_len / 2;
+    uint8_t *plaintext_buf = calloc(plaintext_buf_len, sizeof(uint8_t));
+    if (plaintext_buf == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+    hexstr_to_hexbuf(plaintext, plaintext_len, plaintext_buf, plaintext_buf_len);
+
+    uint8_t *ciphertext_buf = calloc(plaintext_buf_len, sizeof(uint8_t));
+    if (ciphertext_buf == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_init();
+    if (err != ESP_OK) {
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_encrypt(slot_id, (uint8_t *)plaintext_buf, plaintext_buf_len,
+                                      NULL, 0, tag, sizeof(tag), ciphertext_buf);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to encrypt data: %s", esp_err_to_name(err));
+        goto exit;
+    }
+
+    char *ciphertext = calloc(plaintext_len + 1, sizeof(char));
+    if (ciphertext == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+    hexbuf_to_hexstr(ciphertext_buf, plaintext_buf_len, ciphertext, plaintext_len + 1);
+
+    char tag_hexstr[AES256_GCM_TAG_LEN * 2 + 1];
+    hexbuf_to_hexstr(tag, sizeof(tag), tag_hexstr, sizeof(tag_hexstr));
+
+    ESP_LOGI(TAG, "Ciphertext -\n%s", ciphertext);
+    ESP_LOGI(TAG, "Tag -\n%s", tag_hexstr);
+
+    free(plaintext_buf);
+    free(ciphertext_buf);
+    free(ciphertext);
+
+exit:
+    return err;
+}
+
+void register_srv_sec_stg_encrypt(void)
+{
+    tee_sec_stg_encrypt_args.slot_id = arg_int1(NULL, NULL, "<slot_id>", "TEE Secure storage slot storing the AES key");
+    tee_sec_stg_encrypt_args.plaintext = arg_str1(NULL, NULL, "<plaintext>", "Plaintext to be encrypted");
+    tee_sec_stg_encrypt_args.end = arg_end(2);
+
+    const esp_console_cmd_t tee_sec_stg = {
+        .command = "tee_sec_stg_encrypt",
+        .help = "Encrypt data using AES-GCM with a key from secure storage",
+        .hint = NULL,
+        .func = &tee_sec_stg_encrypt,
+        .argtable = &tee_sec_stg_encrypt_args,
+    };
+
+    ESP_ERROR_CHECK(esp_console_cmd_register(&tee_sec_stg));
+}
+
+static struct {
+    struct arg_int *slot_id;
+    struct arg_str *ciphertext;
+    struct arg_str *tag;
+    struct arg_end *end;
+} tee_sec_stg_decrypt_args;
+
+static int tee_sec_stg_decrypt(int argc, char **argv)
+{
+    int nerrors = arg_parse(argc, argv, (void **)&tee_sec_stg_decrypt_args);
+    if (nerrors != 0) {
+        arg_print_errors(stderr, tee_sec_stg_decrypt_args.end, argv[0]);
+        return 1;
+    }
+
+    esp_err_t err = ESP_FAIL;
+    uint16_t slot_id = (uint16_t)tee_sec_stg_decrypt_args.slot_id->ival[0];
+
+    const char *tag_hexstr = tee_sec_stg_decrypt_args.tag->sval[0];
+    uint8_t tag[AES256_GCM_TAG_LEN];
+    hexstr_to_hexbuf(tag_hexstr, strlen(tag_hexstr), tag, sizeof(tag));
+
+    const char *ciphertext = tee_sec_stg_decrypt_args.ciphertext->sval[0];
+    size_t ciphertext_len = strnlen(ciphertext, MAX_AES_PLAINTEXT_LEN);
+    if (ciphertext_len == MAX_AES_PLAINTEXT_LEN && ciphertext[MAX_AES_PLAINTEXT_LEN] != '\0') {
+        ESP_LOGE(TAG, "Ciphertext too long (max - %d bytes)", MAX_AES_PLAINTEXT_LEN);
+        err = ESP_ERR_INVALID_ARG;
+        goto exit;
+    }
+
+    if (ciphertext_len % 2 != 0) {
+        ESP_LOGE(TAG, "Invalid plaintext - should be a hex string");
+        err = ESP_ERR_INVALID_ARG;
+        goto exit;
+    }
+
+    size_t ciphertext_buf_len = ciphertext_len / 2;
+    uint8_t *ciphertext_buf = calloc(ciphertext_buf_len, sizeof(uint8_t));
+    if (ciphertext_buf == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+    hexstr_to_hexbuf(ciphertext, ciphertext_len, ciphertext_buf, ciphertext_buf_len);
+
+    uint8_t *plaintext_buf = calloc(ciphertext_buf_len, sizeof(uint8_t));
+    if (plaintext_buf == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_init();
+    if (err != ESP_OK) {
+        goto exit;
+    }
+
+    err = esp_tee_sec_storage_decrypt(slot_id, ciphertext_buf, ciphertext_buf_len,
+                                      NULL, 0, tag, sizeof(tag), plaintext_buf);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to decrypt data: %s", esp_err_to_name(err));
+        goto exit;
+    }
+
+    char *plaintext = calloc(ciphertext_len + 1, sizeof(char));
+    if (plaintext == NULL) {
+        err = ESP_ERR_NO_MEM;
+        goto exit;
+    }
+    hexbuf_to_hexstr(plaintext_buf, ciphertext_buf_len, plaintext, ciphertext_len + 1);
+
+    ESP_LOGI(TAG, "Decrypted plaintext -\n%s", plaintext);
+
+    free(ciphertext_buf);
+    free(plaintext_buf);
+    free(plaintext);
+
+exit:
+    return err;
+}
+
+void register_srv_sec_stg_decrypt(void)
+{
+    tee_sec_stg_decrypt_args.slot_id = arg_int1(NULL, NULL, "<slot_id>", "TEE Secure storage slot storing the AES key");
+    tee_sec_stg_decrypt_args.ciphertext = arg_str1(NULL, NULL, "<ciphertext>", "Ciphertext to be decrypted");
+    tee_sec_stg_decrypt_args.tag = arg_str1(NULL, NULL, "<tag>", "AES-GCM authentication tag");
+    tee_sec_stg_decrypt_args.end = arg_end(3);
+
+    const esp_console_cmd_t tee_sec_stg = {
+        .command = "tee_sec_stg_decrypt",
+        .help = "Decrypt data using AES-GCM with a key from secure storage",
+        .hint = NULL,
+        .func = &tee_sec_stg_decrypt,
+        .argtable = &tee_sec_stg_decrypt_args,
     };
 
     ESP_ERROR_CHECK(esp_console_cmd_register(&tee_sec_stg));

@@ -17,3 +17,4 @@ def test_example_tee_secure_storage(dut: Dut) -> None:
     # start test
     dut.expect('TEE Secure Storage', timeout=30)
     dut.expect('Signature verified successfully', timeout=30)
+    dut.expect('Done with encryption/decryption!', timeout=30)

@@ -76,18 +76,30 @@ tee_att_info
 
 get_msg_sha256  "<msg>"
   Get the SHA256 digest for the given message
-         "<msg>"  Message for SHA256 digest calculation
+       "<msg>"  Message for SHA256 digest calculation
 
-tee_sec_stg  <slot_id> <msg_sha256>
-  Execute the TEE secure storage example workflow -
-  1. Create and securely store a ecdsa-secp256r1 keypair in a protected memory
-  space i.e. the secure storage partition
-  2. Sign a message in the TEE (given its digest) using the ECDSA keypair
-  stored in the given slot ID
-  3. Retrieve the ECDSA public key in the given slot ID and verify the
-  signature in the REE
+tee_sec_stg_gen_key  <slot_id> <key_type>
+  Generate and store a new key of the specified type in the given TEE secure
+  storage slot
+     <slot_id>  TEE Secure storage slot for storing the key
+    <key_type>  Key type (0: ECDSA_SECP256R1, 1: AES256)
+
+tee_sec_stg_sign  <slot_id> <msg_sha256>
+  Sign a message using the ECDSA keypair stored in the given slot ID and verify
+  the signature
      <slot_id>  TEE Secure storage slot storing the ecdsa-secp256r1 keypair
   <msg_sha256>  SHA256 digest of the message to be signed and verified
+
+tee_sec_stg_encrypt  <slot_id> <plaintext>
+  Encrypt data using AES-GCM with a key from secure storage
+     <slot_id>  TEE Secure storage slot storing the AES key
+   <plaintext>  Plaintext to be encrypted
+
+tee_sec_stg_decrypt  <slot_id> <ciphertext> <tag>
+  Decrypt data using AES-GCM with a key from secure storage
+     <slot_id>  TEE Secure storage slot storing the AES key
+  <ciphertext>  Ciphertext to be decrypted
+         <tag>  AES-GCM authentication tag
 
 help
   Print the list of registered commands
@@ -115,26 +127,46 @@ I (8180) tee_attest: Attestation token - Data:
 
 ### Secure Storage
 
-- The `tee_sec_stg` command provided the the TEE secure storage service executes the following workflow -
-    1. Create and store an ECDSA `secp256r1` key pair in the TEE-protected memory space (secure storage partition)
-    2. Sign a message in the TEE, given its SHA256 digest, using the ECDSA key pair stored in the specified slot ID
-    3. Retrieve the ECDSA public key associated with the private key for the specified slot ID
-    4. Verify the generated signature in the REE
-- The `get_msg_sha256` command computes the SHA256 hash of a given message, which can be used as input for the `tee_sec_stg` command.
+- The TEE secure storage service provides the following commands:
+    - `tee_sec_stg_gen_key`: Generate and store a new key (ECDSA or AES) in a specified TEE secure storage slot
+    - `tee_sec_stg_sign`: Sign a message using an ECDSA `secp256r1` key pair stored in a specified slot and verify the signature
+    - `tee_sec_stg_encrypt`: Encrypt data with AES256-GCM using the key from the specified slot and outputs the ciphertext and tag
+    - `tee_sec_stg_decrypt`: Decrypt ciphertext using key from the specified slot and tag for integrity verification
+- The `get_msg_sha256` command computes the SHA256 hash of a given message, which can be used as input for the `tee_sec_stg_sign` command.
 
 <details>
-  <summary><b>Sample output:</b> <i>get_msg_sha256 + tee_sec_stg</i></summary>
+  <summary><b>Sample output:</b> <i>tee_sec_stg_gen_key + get_msg_sha256 + tee_sec_stg_sign</i></summary>
 
 ```log
-esp32c6> get_msg_sha256 "Hello World"
-I (16084) tee_sec_stg: Message digest (SHA256) -
-a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e
-esp32c6> tee_sec_stg 7 a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e
-I (61164) tee_sec_stg: Generated signature -
-731986154e409c03d2f868b4b409c30c1cd5c72e7a61d665d0e32011fa16bc8e987fbb1a4f898f32aa5152c9ba1a3d126e8f02a0daa1b9a3c5a356eeffdc1a71
-I (61174) tee_sec_stg: Public key (Uncompressed) -
-04f8162541ac5b87328f8fe79e8d59bedf1d65ebe257d09cfaf00e576dc7e73ca6006b286292cdf09c83545680951352d53e5d8b00c86825d711ab6116fd2a3524
-I (61214) tee_sec_stg: Signature verified successfully!
+esp32c6> tee_sec_stg_gen_key 7 0
+I (2964) tee_sec_stg: Generated ECDSA_SECP256R1 key in slot 7
+esp32c6> get_msg_sha256 "hello world"
+I (3984) tee_sec_stg: Message digest (SHA256) -
+b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
+esp32c6> tee_sec_stg_sign 7 b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
+I (5384) tee_sec_stg: Generated signature -
+944684f6ddcf4c268ac6b65e34ccb8d95bd2849567a87867101bc1f09208f0885d935d7b3ba9d46014f28e4c7c988d68c775431fcb2cb2d4ca5c6862db771088
+I (6404) tee_sec_stg: Public key (Uncompressed) -
+04a515bf1c43766cc34980dd6934b9ff54fd3d5d70fe7a694b1fea7a0bbc74434d008c7c3117ce0a5216ffdb2b807f2668cce9c973d524c038ab47b4344064dbbf
+I (6444) tee_sec_stg: Signature verified successfully!
+```
+
+</details>
+
+<details>
+  <summary><b>Sample output:</b> <i>tee_sec_stg_gen_key + tee_sec_stg_encrypt + tee_sec_stg_decrypt</i></summary>
+
+```log
+esp32c6> tee_sec_stg_gen_key 8 1
+I (2784) tee_sec_stg: Generated AES256 key in slot 8
+esp32c6> tee_sec_stg_encrypt 8 b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
+I (3084) tee_sec_stg: Ciphertext -
+58054310a96d48c2dccdf2e34005aa63b40817723d3ec3d597ab362efea084c1
+I (3594) tee_sec_stg: Tag -
+caeedb43e08dc3b4e35a58b2412908cc
+esp32c6> tee_sec_stg_decrypt 8 58054310a96d48c2dccdf2e34005aa63b40817723d3ec3d597ab362efea084c1 caeedb43e08dc3b4e35a58b2412908cc
+I (4314) tee_sec_stg: Decrypted plaintext -
+b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
 ```
 
 </details>

@@ -161,7 +161,7 @@ TEST_CASE("Test TEE Secure Storage - Operations with invalid/non-existent keys",
     const uint16_t slot_id = 7;
     ESP_LOGI(TAG, "Slot ID: %u - Trying AES operation with ECDSA key...", slot_id);
     TEST_ESP_OK(esp_tee_sec_storage_clear_slot(slot_id));
-    TEST_ESP_OK(esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_AES256));
+    TEST_ESP_OK(esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_ECDSA_SECP256R1));
 
     TEST_ESP_ERR(ESP_ERR_NOT_FOUND, esp_tee_sec_storage_encrypt(slot_id, plaintext, SZ, aad, sizeof(aad),
                                                                 tag, sizeof(tag), ciphertext));
@@ -169,7 +169,7 @@ TEST_CASE("Test TEE Secure Storage - Operations with invalid/non-existent keys",
     // Test AES key with ECDSA operation
     ESP_LOGI(TAG, "Slot ID: %u - Trying ECDSA operation with AES key...", slot_id);
     TEST_ESP_OK(esp_tee_sec_storage_clear_slot(slot_id));
-    TEST_ESP_OK(esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_ECDSA_SECP256R1));
+    TEST_ESP_OK(esp_tee_sec_storage_gen_key(slot_id, ESP_SEC_STG_KEY_AES256));
 
     esp_tee_sec_storage_sign_t sign = {};
     TEST_ESP_ERR(ESP_ERR_NOT_FOUND, esp_tee_sec_storage_get_signature(slot_id, msg_digest, sizeof(msg_digest), &sign));
