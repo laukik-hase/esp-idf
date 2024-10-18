@@ -1,8 +1,0 @@
-# ESP-IDF Partition Table
-# Name,         Type,  SubType,     Offset, Size, Flags
-tee,            tee,   tee_0,       , 192K,
-# TBD: Required for ROM read API workaround
-secure_storage, data,  tee_sec_stg, , 64K,
-nvs,            data,  nvs,         , 24K,
-phy_init,       data,  phy,         , 4K,
-factory,        app,   factory,     , 1M,
