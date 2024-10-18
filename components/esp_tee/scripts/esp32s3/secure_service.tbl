@@ -34,3 +34,6 @@
 32          IDF         efuse_hal_get_flash_type                   0
 33          IDF         efuse_hal_get_mac                          1
 34          IDF         efuse_hal_get_chip_ver_pkg                 1
+35          custom      esp_tee_sec_storage_clear_slot             1
+36          custom      esp_tee_sec_storage_encrypt                8
+37          custom      esp_tee_sec_storage_decrypt                8

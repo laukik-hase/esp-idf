@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -24,15 +24,6 @@
 #include "esp_attestation_utils.h"
 
 #define DIGEST_HEXSTR_LEN           (MAX_DIGEST_SZ * 2 + 1)
-
-#define ESP_ATT_HDR_JSON_MAX_SZ     (128)
-
-#define ESP_ATT_EAT_DEV_ID_SZ       (32)
-#define ESP_ATT_CLAIM_JSON_MAX_SZ   (384)
-#define ESP_ATT_EAT_JSON_MAX_SZ     (1152)
-
-#define ESP_ATT_PUBKEY_JSON_MAX_SZ  (192)
-#define ESP_ATT_SIGN_JSON_MAX_SZ    (192)
 
 static const char *TAG = "esp_att_utils_json";
 

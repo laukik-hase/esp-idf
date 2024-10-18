@@ -173,8 +173,13 @@ exit:
 esp_err_t esp_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
                                  uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
 {
-    if (token_buf == NULL || token_buf_size == 0 || token_len == NULL) {
+    if (token_buf == NULL || token_len == NULL || psa_cert_ref == NULL) {
         return ESP_ERR_INVALID_ARG;
+    }
+
+    if (token_buf_size < ESP_ATT_TK_MIN_SIZE) {
+        ESP_LOGE(TAG, "EAT buffer too small: got %luB, need > %dB", token_buf_size, ESP_ATT_TK_MIN_SIZE);
+        return ESP_ERR_INVALID_SIZE;
     }
 
     esp_err_t err = populate_sw_claim_data();

@@ -5,7 +5,10 @@ Overview
 --------
 
 - The TEE Secure Storage service offers a persistent storage for securely holding sensitive data, such as cryptographic keys, cloud credentials or any other general-purpose information. It utilizes a dedicated flash partition of type ``data`` and subtype ``tee_sec_stg``. The confidentiality and integrity of the data is ensured by the TEE.
-- For enhanced security, data stored in the secure storage is encrypted using a device-specific encryption key with ``AES-256-GCM`` algorithm. Additionally, secure storage provides the interface to securely sign messages in the TEE using the key material present in the secure storage.
+- For enhanced security, data stored in the secure storage is encrypted using a device-specific encryption key with ``AES-256-GCM`` algorithm. Additionally, the secure storage provides interfaces for performing the following cryptographic services from the TEE using securely stored key material:
+
+  #. Message signing and public key retrieval with the ``ecdsa_secp256r1`` algorithm
+  #. Authenticated encryption and decryption using the ``aes256_gcm`` algorithm
 
 Internals
 ---------
@@ -37,6 +40,8 @@ Internals
       - IV for the encryption algorithm
     * - Encryption: Tag
       - Tag for the encryption algorithm
+    * - Data Type
+      - Type of data stored in this slot
     * - Data Length
       - Actual data length
 
@@ -61,20 +66,34 @@ Internals
 
 .. note::
 
-  - Currently, the TEE secure storage only supports the storage of ``ecdsa_secp256r1`` curve key-pairs (structure given below) and the ``ecdsa_secp256r1_sha256`` signing algorithm. Support for other key material and general-purpose data would be added in the future.
+  - Currently, the TEE secure storage supports the storage of two types of cryptographic keys:
+
+    #. ``ecdsa_secp256r1`` curve key-pairs (includes both private and public key components)
+    #. ``aes256_gcm`` keys (includes the key and initialization vector (IV))
+
+  The internal structures for these key types are as follows:
 
   .. code-block:: c
 
-    #define MAX_ECDSA_SUPPORTED_KEY_LEN   (32)
+    #define ECDSA_SECP256R1_KEY_LEN  32
+    #define AES256_GCM_KEY_LEN       32
+    #define AES256_GCM_IV_LEN        12
 
     typedef struct {
-        /* ECDSA curve */
-        uint32_t curve;
         /* Private key */
-        uint8_t priv_key[MAX_ECDSA_SUPPORTED_KEY_LEN];
-        /* Public key */
-        uint8_t pub_key[2 * MAX_ECDSA_SUPPORTED_KEY_LEN];
-    } sec_enc_key_t;
+        uint8_t priv_key[ECDSA_SECP256R1_KEY_LEN];
+        /* Public key - X and Y components */
+        uint8_t pub_key[2 * ECDSA_SECP256R1_KEY_LEN];
+    } sec_stg_ecdsa_secp256r1_t;
+
+    typedef struct {
+        /* Key */
+        uint8_t key[AES256_GCM_KEY_LEN];
+        /* Initialization Vector */
+        uint8_t iv[AES256_GCM_IV_LEN];
+    } sec_stg_aes256_gcm_t;
+
+  - Future updates may include support for additional key types and general-purpose data storage.
 
 
 API Reference

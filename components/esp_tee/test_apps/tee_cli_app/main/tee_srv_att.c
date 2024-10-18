@@ -19,10 +19,10 @@
 
 static const char *TAG = "tee_attest";
 
-#define ESP_ATT_TK_MAX_SIZE      (1536)
+#define ESP_ATT_TK_BUF_SIZE      (1792)
 #define ESP_ATT_TK_PSA_CERT_REF  ("0716053550477-10100")
 
-static uint8_t token_buf[ESP_ATT_TK_MAX_SIZE] = {0};
+static uint8_t token_buf[ESP_ATT_TK_BUF_SIZE] = {0};
 
 static int tee_dump_att_token(int argc, char **argv)
 {
