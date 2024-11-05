@@ -18,6 +18,8 @@ Overview
 
         Sample flash partition layout with TEE and application OTA support
 
+.. _tee_ota_data_partition:
+
 TEE OTA Data Partition
 ^^^^^^^^^^^^^^^^^^^^^^
 
