@@ -378,6 +378,22 @@ Enabling the TEE framework
 
     Modify the above values at your own risk as it might cause build as well as runtime failures.
 
+* The partition table must be configured with at least one TEE app slot partition (i.e., type ``tee`` and subtype ``tee_0``) of size at least 192 KB.
+
+Example partition table is given below: ::
+
+  # ESP-IDF Partition Table
+  # Name,         Type, SubType,     Offset,   Size, Flags
+  tee_0,          tee,  tee_0,       0x10000,  192K,
+  secure_storage, data, tee_sec_stg, 0x40000,  64K,
+  factory,        app,  factory,     0x50000,  1M,
+  nvs,            data, nvs,         0x150000, 24K,
+  phy_init,       data, phy,         0x156000, 4K,
+
+.. note::
+
+    The partition following the TEE app must be aligned to the configured MMU page size. This alignment is required to prevent secure boot verification failures when validating the user application (REE) image.
+
 Application Examples
 ====================
 

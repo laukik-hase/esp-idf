@@ -76,15 +76,31 @@ Type Field
 
 Partition type field can be specified as ``app`` (0x00) or ``data`` (0x01). Or it can be a number 0-254 (or as hex 0x00-0xFE). Types 0x00-0x3F are reserved for ESP-IDF core functions.
 
+.. only:: esp32s3 or esp32c6
+
+    When :doc:`ESP-TEE <../security/tee/tee>` is enabled, ``tee`` (0x02) partition type is also available.
+
 If your app needs to store data in a format not already supported by ESP-IDF, then please add a custom partition type value in the range 0x40-0xFE.
 
-See :cpp:type:`esp_partition_type_t` for the enum definitions for ``app`` and ``data`` partitions.
+.. only:: esp32s3 or esp32c6
+
+    See :cpp:type:`esp_partition_type_t` for the enum definitions for ``app``, ``data`` and ``tee`` partitions.
+
+.. only:: not (esp32s3 or esp32c6)
+
+    See :cpp:type:`esp_partition_type_t` for the enum definitions for ``app`` and ``data`` partitions.
 
 If writing in C++ then specifying a application-defined partition type requires casting an integer to :cpp:type:`esp_partition_type_t` in order to use it with the :ref:`partition API<api-reference-partition-table>`. For example::
 
     static const esp_partition_type_t APP_PARTITION_TYPE_A = (esp_partition_type_t)0x40;
 
-The ESP-IDF bootloader ignores any partition types other than ``app`` (0x00) and ``data`` (0x01).
+.. only:: esp32s3 or esp32c6
+
+    The ESP-IDF bootloader ignores any partition types other than ``app`` (0x00), ``data`` (0x01), and when :doc:`ESP-TEE <../security/tee/tee>` is enabled, ``tee`` (0x02).
+
+.. only:: not (esp32s3 or esp32c6)
+
+    The ESP-IDF bootloader ignores any partition types other than ``app`` (0x00) and ``data`` (0x01).
 
 SubType
 ~~~~~~~
@@ -103,6 +119,10 @@ See enum :cpp:type:`esp_partition_subtype_t` for the full list of subtypes defin
 
   - ``ota_0`` (0x10) ... ``ota_15`` (0x1F) are the OTA app slots. When :doc:`OTA <../api-reference/system/ota>` is in use, the OTA data partition configures which app slot the bootloader should boot. When using OTA, an application should have at least two OTA application slots (``ota_0`` & ``ota_1``). Refer to the :doc:`OTA documentation <../api-reference/system/ota>` for more details.
   - ``test`` (0x20) is a reserved subtype for factory test procedures. It will be used as the fallback boot partition if no other valid app partition is found. It is also possible to configure the bootloader to read a GPIO input during each boot, and boot this partition if the GPIO is held low, see :ref:`bootloader_boot_from_test_firmware`.
+
+.. only:: esp32s3 or esp32c6
+
+  * When type is ``tee``, the SubType field can be specified as ``tee_0`` (0x00) or ``tee_1`` (0x01). These are the TEE OTA app slots used for updating the TEE application. When :doc:`TEE OTA <../security/tee/tee_ota>` is in use, the TEE OTA data partition configures which TEE app slot the bootloader should boot. Refer to the :doc:`TEE OTA documentation <../security/tee/tee_ota>` for more details.
 
 * When type is ``data``, the subtype field can be specified as ``ota`` (0x00), ``phy`` (0x01), ``nvs`` (0x02), nvs_keys (0x04), or a range of other component-specific subtypes (see :cpp:type:`subtype enum <esp_partition_subtype_t>`).
 
@@ -126,6 +146,11 @@ See enum :cpp:type:`esp_partition_subtype_t` for the full list of subtypes defin
 
     - It is used to store NVS encryption keys when `NVS Encryption` feature is enabled.
     - The size of this partition should be 4096 bytes (minimum partition size).
+
+.. only:: esp32s3 or esp32c6
+
+    - ``tee_ota`` (0x90) is the :ref:`TEE OTA data partition <tee_ota_data_partition>` which stores information about the currently selected TEE OTA app slot. This partition should be 0x2000 bytes in size. Refer to the :doc:`TEE OTA documentation <../security/tee/tee_ota>` for more details.
+    - ``tee_sec_stg`` (0x91) is the TEE secure storage partition which stores encrypted data that can only be accessed by the TEE application. This partition is used by the :doc:`TEE Secure Storage <../security/tee/tee_sec_storage>` to store sensitive data like cryptographic keys. The size of this partition depends on the application requirements.
 
   - There are other predefined data subtypes for data storage supported by ESP-IDF. These include :doc:`FAT filesystem </api-reference/storage/fatfs>` (:cpp:enumerator:`ESP_PARTITION_SUBTYPE_DATA_FAT`), :doc:`SPIFFS </api-reference/storage/spiffs>` (:cpp:enumerator:`ESP_PARTITION_SUBTYPE_DATA_SPIFFS`), etc.
 
