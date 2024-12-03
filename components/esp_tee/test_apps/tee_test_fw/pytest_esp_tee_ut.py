@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2023-2024 Espressif Systems (Shanghai) CO LTD
+# SPDX-FileCopyrightText: 2023-2025 Espressif Systems (Shanghai) CO LTD
 # SPDX-License-Identifier: Apache-2.0
 from enum import Enum
 from typing import Any
@@ -223,10 +223,10 @@ def run_multiple_stages(dut: Dut, test_case_num: int, stages: int) -> None:
         dut.write(str(stage))
 
         if 1 < stage <= stages:
-            rst_rsn = dut.expect(r'rst:(0x[0-9A-Fa-f]+) \(([^)]+)\)', timeout=30).group(2).decode()
-            # NOTE: Fault assert check produces this reset reason
-            if rst_rsn != 'LP_SW_HPSYS':
-                raise RuntimeError('Incorrect reset reason observed after TEE image failure!')
+                rst_rsn = dut.expect(r'rst:(0x[0-9A-Fa-f]+) \(([^)]+)\)', timeout=30).group(2).decode()
+                # NOTE: Fault assert check produces this reset reason
+                if rst_rsn != 'LP_SW_HPSYS' and rst_rsn != 'SW_CPU':
+                    raise RuntimeError('Incorrect reset reason observed after TEE image failure!')
 
         if stage != stages:
             dut.expect_exact('Press ENTER to see the list of tests.')

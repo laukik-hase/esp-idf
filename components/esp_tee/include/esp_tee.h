@@ -27,6 +27,7 @@ extern "C" {
 #ifdef CONFIG_IDF_TARGET_ARCH_RISCV
 #include "riscv/rv_utils.h"
 #endif
+#include "soc/ext_mem_defs.h"
 
 /**
  * @brief CPU privilege mode
@@ -65,6 +66,7 @@ typedef struct {
     void *ns_int_handler;
     void *ns_iram_end;
     void *ns_irom_end;
+    void *ns_drom_start;
     void *ns_drom_end;
 #if CONFIG_IDF_TARGET_ESP32S3
     void *ns_call_start_cpu1;

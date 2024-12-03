@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2024-2025 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -60,8 +60,7 @@ static void test_esp_partition_api_r(const esp_partition_t *part)
     TEST_ASSERT_NOT_NULL(part);
     uint8_t buf_r[128];
     memset(buf_r, 0x00, sizeof(buf_r));
-    TEST_ESP_OK(esp_partition_read(part, 0x00, buf_r, sizeof(buf_r)));
-    ESP_LOG_BUFFER_HEXDUMP(TAG, buf_r, sizeof(buf_r), ESP_LOG_INFO);
+    TEST_ESP_ERR(esp_partition_read(part, 0x00, buf_r, sizeof(buf_r)), ESP_FAIL);
 }
 
 static void test_esp_partition_api_w(const esp_partition_t *part)
@@ -89,7 +88,7 @@ static void test_esp_partition_x_api(void)
         case 2:
             part = esp_partition_find_first(ESP_PARTITION_TYPE_TEE, ESP_PARTITION_SUBTYPE_TEE_0, NULL);
             test_esp_partition_api_r(part);
-            TEST_FAIL_MESSAGE("System fault should have been generated");
+            esp_restart();
             break;
         case 3:
             part = esp_partition_find_first(ESP_PARTITION_TYPE_TEE, ESP_PARTITION_SUBTYPE_TEE_1, NULL);
@@ -201,8 +200,7 @@ static void test_esp_flash_api_r(uint32_t paddr)
 {
     uint8_t buf_r[128];
     memset(buf_r, 0x00, sizeof(buf_r));
-    TEST_ESP_OK(esp_flash_read(NULL, buf_r, paddr, sizeof(buf_r)));
-    ESP_LOG_BUFFER_HEXDUMP(TAG, buf_r, sizeof(buf_r), ESP_LOG_INFO);
+    TEST_ESP_ERR(esp_flash_read(NULL, buf_r, paddr, sizeof(buf_r)), ESP_FAIL);
 }
 
 static void test_esp_flash_api_w(uint32_t paddr)
@@ -234,7 +232,7 @@ static void test_esp_flash_api(void)
         case 3:
             part = esp_partition_find_first(ESP_PARTITION_TYPE_TEE, ESP_PARTITION_SUBTYPE_TEE_1, NULL);
             test_esp_flash_api_r(part->address);
-            TEST_FAIL_MESSAGE("System fault should have been generated");
+            esp_restart();
             break;
         case 4:
             part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_TEE_SEC_STORAGE, NULL);
