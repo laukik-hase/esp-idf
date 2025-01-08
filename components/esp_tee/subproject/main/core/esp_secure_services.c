@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2021-2024 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2021-2025 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -64,7 +64,7 @@ extern const secure_service_t tee_secure_service_table[];
 
 #if CONFIG_IDF_TARGET_ESP32C6
 
-/* TODO: Move to a dedicated header */
+/* TODO: IDF-10434 refactor to move secure services in separate file. */
 extern void esp_tee_intc_int_global_enable(void);
 extern void esp_tee_intc_int_enable(uint32_t intr_mask);
 extern void esp_tee_intc_int_disable(uint32_t intr_mask);
@@ -73,6 +73,27 @@ extern void esp_tee_intc_int_set_type(int intr_num, enum intr_type type);
 extern void esp_tee_intc_int_set_threshold(int priority_threshold);
 extern void esp_tee_intc_int_edge_ack(int intr_num);
 #endif
+bool is_valid_ree_address(const void *ree_addr)
+{
+    return ((((size_t)ree_addr >= SOC_NS_IDRAM_START) &&
+             ((size_t)ree_addr < SOC_NS_IDRAM_END)
+            ) ||
+#if CONFIG_IDF_TARGET_ESP32S3
+            (((size_t)ree_addr >= SOC_NS_DRAM_START) &&
+             ((size_t)ree_addr < SOC_NS_DRAM_END)
+            ) ||
+            (((size_t)ree_addr >= SOC_RTC_DRAM_LOW) &&
+             ((size_t)ree_addr < SOC_RTC_DRAM_HIGH)
+            ) ||
+#endif
+            ((ree_addr >= esp_tee_app_config.ns_drom_start) &&
+             ((size_t)ree_addr < ESP_TEE_MMU_MMAP_RESV_START_VADDR)
+            ) ||
+            (((size_t)ree_addr >= SOC_RTC_DATA_LOW) &&
+             ((size_t)ree_addr < SOC_RTC_DATA_HIGH)
+            )
+           );
+}
 
 void _ss_invalid_secure_service(void)
 {
@@ -86,6 +107,15 @@ int _ss_esp_aes_crypt_cbc(esp_aes_context *ctx,
                           const unsigned char *input,
                           unsigned char *output )
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + length)) && is_valid_ree_address((void *)(output + length))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_aes_crypt_cbc(ctx, mode, length, iv, input, output);
 }
 
@@ -97,6 +127,15 @@ int _ss_esp_aes_crypt_ctr(esp_aes_context *ctx,
                           const unsigned char *input,
                           unsigned char *output )
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + length)) && is_valid_ree_address((void *)(output + length))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_aes_crypt_ctr(ctx, length, nc_off, nonce_counter, stream_block, input, output);
 }
 
@@ -107,6 +146,15 @@ int _ss_esp_aes_crypt_cfb8(esp_aes_context *ctx,
                            const unsigned char *input,
                            unsigned char *output )
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + length)) && is_valid_ree_address((void *)(output + length))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_aes_crypt_cfb8(ctx, mode, length, iv, input, output);
 }
 
@@ -118,6 +166,15 @@ int _ss_esp_aes_crypt_cfb128(esp_aes_context *ctx,
                              const unsigned char *input,
                              unsigned char *output )
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + length)) && is_valid_ree_address((void *)(output + length))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_aes_crypt_cfb128(ctx, mode, length, iv_off, iv, input, output);
 }
 
@@ -128,6 +185,15 @@ int _ss_esp_aes_crypt_ofb(esp_aes_context *ctx,
                           const unsigned char *input,
                           unsigned char *output )
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + length)) && is_valid_ree_address((void *)(output + length))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_aes_crypt_ofb(ctx, length, iv_off, iv, input, output);
 }
 
@@ -136,6 +202,15 @@ int _ss_esp_aes_crypt_ecb(esp_aes_context *ctx,
                           const unsigned char input[16],
                           unsigned char output[16] )
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + 16)) && is_valid_ree_address((void *)(output + 16))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_aes_crypt_ecb(ctx, mode, input, output);
 }
 
@@ -152,6 +227,16 @@ void _ss_esp_sha_write_digest_state(esp_sha_type sha_type, void *digest_state)
 int _ss_esp_sha_dma(esp_sha_type sha_type, const void *input, uint32_t ilen,
                     const void *buf, uint32_t buf_len, bool is_first_block)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)buf)) &
+                       (is_valid_ree_address((void *)((char *)input + ilen)) &&
+                        is_valid_ree_address((void *)((char *)buf + buf_len)))
+                      );
+
+    if (!valid_addr) {
+        return -1;
+    }
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_sha_dma(sha_type, input, ilen, buf, buf_len, is_first_block);
 }
 
@@ -162,6 +247,15 @@ void _ss_esp_sha_read_digest_state(esp_sha_type sha_type, void *digest_state)
 
 void _ss_esp_sha(esp_sha_type sha_type, const unsigned char *input, size_t ilen, unsigned char *output)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)input) && is_valid_ree_address((void *)output)) &
+                       (is_valid_ree_address((void *)(input + ilen))));
+
+    if (!valid_addr) {
+        return;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     esp_sha(sha_type, input, ilen, output);
 }
 
@@ -179,6 +273,15 @@ uint32_t _ss_esp_random(void)
 
 void _ss_esp_fill_random(void *buf, size_t len)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)buf)) &
+                       (is_valid_ree_address((void *)((char *)buf + len))));
+
+    if (!valid_addr) {
+        return;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     esp_fill_random(buf, len);
 }
 
@@ -213,6 +316,15 @@ bool _ss_efuse_hal_get_disable_wafer_version_major(void)
 
 void _ss_efuse_hal_get_mac(uint8_t *mac)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)mac)) &
+                       (is_valid_ree_address((void *)(mac + 6))));
+
+    if (!valid_addr) {
+        return;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     efuse_hal_get_mac(mac);
 }
 
@@ -276,11 +388,30 @@ esp_err_t _ss_esp_tee_sec_storage_gen_key(uint16_t slot_id, uint8_t key_type)
 
 esp_err_t _ss_esp_tee_sec_storage_get_signature(uint16_t slot_id, uint8_t *hash, size_t hlen, esp_tee_sec_storage_sign_t *out_sign)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)hash) && is_valid_ree_address((void *)out_sign)) &
+                       (is_valid_ree_address((void *)(hash + hlen)) &&
+                        is_valid_ree_address((void *)((char *)out_sign + sizeof(esp_tee_sec_storage_sign_t)))));
+
+    if (!valid_addr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_tee_sec_storage_get_signature(slot_id, hash, hlen, out_sign);
 }
 
 esp_err_t _ss_esp_tee_sec_storage_get_pubkey(uint16_t slot_id, esp_tee_sec_storage_pubkey_t *pubkey)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)pubkey)) &
+                       (is_valid_ree_address((void *)((char *)pubkey + sizeof(esp_tee_sec_storage_pubkey_t)))));
+
+    if (!valid_addr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_tee_sec_storage_get_pubkey(slot_id, pubkey);
 }
 
@@ -295,14 +426,48 @@ esp_err_t _ss_esp_tee_sec_storage_clear_slot(uint16_t slot_id)
 }
 
 esp_err_t _ss_esp_tee_sec_storage_encrypt(uint16_t slot_id, uint8_t *input, uint8_t len, uint8_t *aad,
-                                          uint16_t aad_len, uint8_t *tag, uint16_t tag_len, uint8_t *output)
+        uint16_t aad_len, uint8_t *tag, uint16_t tag_len, uint8_t *output)
 {
+    bool valid_addr = (is_valid_ree_address((void *)input) && is_valid_ree_address((void *)tag) &&
+                       is_valid_ree_address((void *)output));
+
+    valid_addr &= (is_valid_ree_address((void *)(input + len)) && is_valid_ree_address((void *)(tag + tag_len)) &&
+                   is_valid_ree_address((void *)(output + len))
+                  );
+
+    if (aad) {
+        valid_addr &= (is_valid_ree_address((void *)aad) && is_valid_ree_address((void *)(aad + aad_len)));
+    }
+
+    if (!valid_addr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_tee_sec_storage_encrypt(slot_id, input, len, aad, aad_len, tag, tag_len, output);
 }
 
 esp_err_t _ss_esp_tee_sec_storage_decrypt(uint16_t slot_id, uint8_t *input, uint8_t len, uint8_t *aad,
-                                          uint16_t aad_len, uint8_t *tag, uint16_t tag_len, uint8_t *output)
+        uint16_t aad_len, uint8_t *tag, uint16_t tag_len, uint8_t *output)
 {
+    bool valid_addr = (is_valid_ree_address((void *)input) && is_valid_ree_address((void *)tag) &&
+                       is_valid_ree_address((void *)output));
+
+    valid_addr &= (is_valid_ree_address((void *)(input + len)) && is_valid_ree_address((void *)(tag + tag_len)) &&
+                   is_valid_ree_address((void *)(output + len))
+                  );
+
+    if (aad) {
+        valid_addr &= (is_valid_ree_address((void *)aad) && is_valid_ree_address((void *)(aad + aad_len)));
+    }
+
+    if (!valid_addr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_tee_sec_storage_decrypt(slot_id, input, len, aad, aad_len, tag, tag_len, output);
 }
 
@@ -313,6 +478,15 @@ int _ss_esp_tee_ota_begin(void)
 
 int _ss_esp_tee_ota_write(uint32_t rel_offset, void *data, size_t size)
 {
+    bool valid_addr = ((is_valid_ree_address((void *)data)) &
+                       (is_valid_ree_address((void *)((char *)data + size))));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_tee_ota_write(rel_offset, data, size);
 }
 
@@ -324,6 +498,17 @@ int _ss_esp_tee_ota_end(void)
 esp_err_t _ss_esp_tee_att_generate_token(const uint32_t nonce, const uint32_t client_id, const char *psa_cert_ref,
         uint8_t *token_buf, const size_t token_buf_size, uint32_t *token_len)
 {
+    bool valid_addr = (is_valid_ree_address((void *)psa_cert_ref) && is_valid_ree_address((void *)token_buf) &&
+                       is_valid_ree_address((void *)token_len));
+
+    valid_addr &= (is_valid_ree_address((void *)((char *)psa_cert_ref + 32)) && is_valid_ree_address((void *)((char *)token_buf + token_buf_size)));
+
+    if (!valid_addr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_att_generate_token(nonce, client_id, psa_cert_ref, token_buf, token_buf_size, token_len);
 }
 
@@ -368,23 +553,53 @@ void _ss_esprv_intc_int_edge_ack(int intr_num)
 void _ss_mmu_hal_map_region(uint32_t mmu_id, mmu_target_t mem_type, uint32_t vaddr,
                             uint32_t paddr, uint32_t len, uint32_t *out_len)
 {
-    ESP_FAULT_ASSERT(!tee_addr_in_protected_vrange(vaddr) && !tee_addr_in_protected_prange(paddr));
+    bool tee_addr = (tee_addr_in_protected_vrange(vaddr) || tee_addr_in_protected_prange(paddr));
+
+    if (tee_addr) {
+        abort();
+    }
+
+    ESP_FAULT_ASSERT(!tee_addr);
+
     mmu_hal_map_region(mmu_id, mem_type, vaddr, paddr, len, out_len);
 }
 
 void _ss_mmu_hal_unmap_region(uint32_t mmu_id, uint32_t vaddr, uint32_t len)
 {
-    ESP_FAULT_ASSERT(!tee_addr_in_protected_vrange(vaddr));
+    bool tee_addr = tee_addr_in_protected_vrange(vaddr);
+
+    if (tee_addr) {
+        abort();
+    }
+
+    ESP_FAULT_ASSERT(!tee_addr);
+
     mmu_hal_unmap_region(mmu_id, vaddr, len);
 }
 
 bool _ss_mmu_hal_vaddr_to_paddr(uint32_t mmu_id, uint32_t vaddr, uint32_t *out_paddr, mmu_target_t *out_target)
 {
+    bool valid_addr = is_valid_ree_address((void *)out_paddr);
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return mmu_hal_vaddr_to_paddr(mmu_id, vaddr, out_paddr, out_target);
 }
 
 bool _ss_mmu_hal_paddr_to_vaddr(uint32_t mmu_id, uint32_t paddr, mmu_target_t target, mmu_vaddr_t type, uint32_t *out_vaddr)
 {
+    bool valid_addr = is_valid_ree_address((void *)out_vaddr);
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return mmu_hal_paddr_to_vaddr(mmu_id, paddr, target, type, out_vaddr);
 }
 
@@ -396,13 +611,29 @@ esp_err_t _ss_spi_flash_hal_device_config(spi_flash_host_inst_t *host)
 
 esp_err_t _ss_spi_flash_hal_read(spi_flash_host_inst_t *host, void *buffer, uint32_t address, uint32_t read_len)
 {
-    ESP_FAULT_ASSERT(!tee_addr_in_protected_prange(address));
+    bool valid_addr = (!(tee_addr_in_protected_prange(address)) && is_valid_ree_address((void *)buffer)) &
+                      (is_valid_ree_address((void *)((char *)buffer + read_len)));
+
+    if (!valid_addr) {
+        return ESP_FAIL;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return spi_flash_hal_read(host, buffer, address, read_len);
 }
 
 void _ss_spi_flash_hal_program_page(spi_flash_host_inst_t *host, const void *buffer, uint32_t address, uint32_t length)
 {
-    ESP_FAULT_ASSERT(!tee_addr_in_protected_prange(address));
+    bool valid_addr = (!(tee_addr_in_protected_prange(address)) && is_valid_ree_address((void *)buffer)) &
+                      (is_valid_ree_address((void *)((char *)buffer + length)));
+
+    if (!valid_addr) {
+        abort();
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     spi_flash_hal_program_page(host, buffer, address, length);
 }
 
@@ -413,13 +644,27 @@ esp_err_t _ss_spi_flash_hal_common_command(spi_flash_host_inst_t *host, spi_flas
 
 void _ss_spi_flash_hal_erase_sector(spi_flash_host_inst_t *host, uint32_t start_address)
 {
-    ESP_FAULT_ASSERT(!tee_addr_in_protected_prange(start_address));
+    bool tee_addr = tee_addr_in_protected_prange(start_address);
+
+    if (tee_addr) {
+        abort();
+    }
+
+    ESP_FAULT_ASSERT(!tee_addr);
+
     spi_flash_hal_erase_sector(host, start_address);
 }
 
 void _ss_spi_flash_hal_erase_block(spi_flash_host_inst_t *host, uint32_t start_address)
 {
-    ESP_FAULT_ASSERT(!tee_addr_in_protected_prange(start_address));
+    bool tee_addr = tee_addr_in_protected_prange(start_address);
+
+    if (tee_addr) {
+        abort();
+    }
+
+    ESP_FAULT_ASSERT(!tee_addr);
+
     spi_flash_hal_erase_block(host, start_address);
 }
 
@@ -480,6 +725,14 @@ esp_rom_spiflash_result_t _ss_esp_rom_spiflash_config_readmode(esp_rom_spiflash_
 
 esp_rom_spiflash_result_t _ss_esp_rom_spiflash_read(uint32_t src_addr, uint32_t *dest, int32_t len)
 {
+    bool valid_addr = (is_valid_ree_address((void *)dest) && is_valid_ree_address((void *)((char *)dest + len)));
+
+    if (!valid_addr) {
+        return -1;
+    }
+
+    ESP_FAULT_ASSERT(valid_addr);
+
     return esp_rom_spiflash_read(src_addr, dest, len);
 }
 
@@ -491,7 +744,7 @@ IRAM_ATTR uint32_t _ss_bootloader_flash_execute_command_common(
     uint8_t miso_len)
 {
     return bootloader_flash_execute_command_common(command, addr_len, address, dummy_len,
-                            mosi_len, mosi_data, miso_len);
+            mosi_len, mosi_data, miso_len);
 }
 
 void _ss_wdt_hal_init(wdt_hal_context_t *hal, wdt_inst_t wdt_inst, uint32_t prescaler, bool enable_intr)
