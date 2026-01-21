@@ -1,0 +1,4 @@
+# ESP-IDF Partition Table
+# Name,         Type,  SubType,     Offset, Size, Flags
+nvs,            data,  nvs,         , 64K,
+factory,        app,   factory,     , 1M
